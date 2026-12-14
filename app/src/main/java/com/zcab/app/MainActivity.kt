@@ -360,6 +360,51 @@ class MainActivity : Activity() {
         listenTrips(list, "admin")
     }
 
+    private fun showEditTripDialog(
+        tripId: String,
+        currentChild: String,
+        currentRoute: String,
+        currentPickup: String
+    ) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val child = input("Child / passenger name").apply { setText(currentChild) }
+        val route = input("Route or school / college").apply { setText(currentRoute) }
+        val pickup = input("Pickup time").apply { setText(currentPickup) }
+        listOf(child, route, pickup).forEach {
+            form.addView(it)
+            form.addView(space(10))
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Edit trip details")
+            .setView(form)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE") { _, _ ->
+                val childValue = child.text.toString().trim()
+                val routeValue = route.text.toString().trim()
+                val pickupValue = pickup.text.toString().trim()
+                if (childValue.isBlank() || routeValue.isBlank() || pickupValue.isBlank()) {
+                    toast("Child, route and pickup time are required")
+                } else {
+                    db.collection("trips").document(tripId).update(
+                        mapOf(
+                            "child" to childValue,
+                            "route" to routeValue,
+                            "pickup" to pickupValue,
+                            "updatedAt" to Timestamp.now()
+                        )
+                    ).addOnSuccessListener { toast("Trip details updated") }
+                        .addOnFailureListener { error ->
+                            toast("Edit failed: ${error.localizedMessage}")
+                        }
+                }
+            }
+            .show()
+    }
+
     private fun approveAccount(uid: String, role: String) {
         if (currentRole != "admin") {
             toast("Only Admin can approve accounts")
@@ -416,6 +461,17 @@ class MainActivity : Activity() {
                 item.addView(label(doc.getString("update") ?: "", 12f, Color.LTGRAY))
                 if (role == "admin") {
                     item.addView(space(8))
+                    item.addView(button("EDIT TRIP DETAILS").apply {
+                        setOnClickListener {
+                            showEditTripDialog(
+                                tripId = doc.id,
+                                currentChild = childName,
+                                currentRoute = doc.getString("route") ?: "",
+                                currentPickup = doc.getString("pickup") ?: ""
+                            )
+                        }
+                    })
+                    item.addView(space(6))
                     item.addView(button("DELETE CLOUD TRIP").apply {
                         setOnClickListener {
                             db.collection("trips").document(doc.id).delete()
