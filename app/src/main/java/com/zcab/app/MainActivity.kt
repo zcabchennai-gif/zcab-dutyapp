@@ -1,5 +1,9 @@
 package com.zcab.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
@@ -13,6 +17,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.zcab.app.location.LocationTrackingService
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,6 +41,8 @@ class MainActivity : Activity() {
     private var tripListener: ListenerRegistration? = null
     private var usersListener: ListenerRegistration? = null
     private var approvalsListener: ListenerRegistration? = null
+    private var pendingGpsTripId: String? = null
+    private var pendingGpsStudentName: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +52,48 @@ class MainActivity : Activity() {
         if (user == null) renderAuth() else loadProfile(user.uid)
     }
 
+    companion object { private const val GPS_PERMISSION_REQUEST = 731 }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == GPS_PERMISSION_REQUEST) {
+            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            val id = pendingGpsTripId
+            if (granted && !id.isNullOrBlank()) startGpsService(id, pendingGpsStudentName)
+            else toast("Location permission denied. Live GPS is not shared.")
+            pendingGpsTripId = null
+            pendingGpsStudentName = ""
+        }
+    }
+
+    private fun requestGpsForTrip(tripId: String, studentName: String) {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) { startGpsService(tripId, studentName); return }
+        pendingGpsTripId = tripId
+        pendingGpsStudentName = studentName
+        val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) requested.add(Manifest.permission.POST_NOTIFICATIONS)
+        requestPermissions(requested.toTypedArray(), GPS_PERMISSION_REQUEST)
+    }
+
+    private fun startGpsService(tripId: String, studentName: String) {
+        val intent = Intent(this, LocationTrackingService::class.java).apply {
+            action = LocationTrackingService.ACTION_START
+            putExtra(LocationTrackingService.EXTRA_TRIP_ID, tripId)
+            putExtra(LocationTrackingService.EXTRA_STUDENT_NAME, studentName)
+        }
+        try { ContextCompat.startForegroundService(this, intent) }
+        catch (e: Exception) { toast("Unable to start GPS: ${e.localizedMessage}") }
+    }
+
+    private fun stopGpsService(tripId: String) {
+        val intent = Intent(this, LocationTrackingService::class.java).apply {
+            action = LocationTrackingService.ACTION_STOP
+            putExtra(LocationTrackingService.EXTRA_TRIP_ID, tripId)
+        }
+        try { startService(intent) } catch (_: Exception) { }
+    }
     override fun onDestroy() {
         tripListener?.remove()
         usersListener?.remove()
@@ -459,6 +509,24 @@ class MainActivity : Activity() {
                 if (role != "parent") item.addView(label("Driver: ${doc.getString("driverName") ?: ""}", 12f, Color.LTGRAY))
                 item.addView(label("Status: ${doc.getString("status") ?: "Assigned"}", 14f, Color.WHITE, true))
                 item.addView(label(doc.getString("update") ?: "", 12f, Color.LTGRAY))
+                if (role == "parent") {
+                    val lat = doc.getDouble("driverLat")
+                    val lng = doc.getDouble("driverLng")
+                    val speed = doc.getDouble("driverSpeedKmh") ?: 0.0
+                    val live = doc.getBoolean("isTrackingLive") == true
+                    if (lat != null && lng != null) {
+                        item.addView(space(8))
+                        item.addView(label(if (live) "GPS LIVE • ${"%.1f".format(speed)} km/h" else "LAST KNOWN LOCATION", 13f, gold, true))
+                        item.addView(label("Coordinates: ${"%.5f".format(lat)}, ${"%.5f".format(lng)}", 12f, Color.LTGRAY))
+                        item.addView(button("OPEN VEHICLE LOCATION").apply {
+                            setOnClickListener {
+                                val uri = android.net.Uri.parse("geo:$lat,$lng?q=$lat,$lng(Z-CAB)")
+                                try { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                catch (_: Exception) { toast("No map application is available.") }
+                            }
+                        })
+                    } else item.addView(label("Waiting for driver GPS signal…", 12f, Color.LTGRAY))
+                }
                 if (role == "admin") {
                     item.addView(space(8))
                     item.addView(button("EDIT TRIP DETAILS").apply {
@@ -489,14 +557,19 @@ class MainActivity : Activity() {
                         item.addView(space(8))
                         item.addView(button(captions[step]).apply {
                             setOnClickListener {
-                                val update = mapOf(
+                                val update = mutableMapOf<String, Any>(
                                     "step" to step + 1,
                                     "status" to statuses[step],
                                     "update" to "${messages[step]} • ${now()}",
                                     "updatedAt" to Timestamp.now()
                                 )
+                                if (step == 2) update["isTrackingLive"] = false
                                 db.collection("trips").document(doc.id).update(update)
-                                    .addOnSuccessListener { toast("Journey update synced") }
+                                    .addOnSuccessListener {
+                                        if (step == 0) requestGpsForTrip(doc.id, childName)
+                                        if (step == 2) stopGpsService(doc.id)
+                                        toast("Journey update synced")
+                                    }
                                     .addOnFailureListener { e -> toast("Update failed: ${e.localizedMessage}") }
                             }
                         }, LinearLayout.LayoutParams(-1, dp(46)))
