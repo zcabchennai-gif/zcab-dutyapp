@@ -18,15 +18,28 @@ service cloud.firestore {
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.role == 'pending'
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt']);
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.email is string
+        && request.resource.data.createdAt is timestamp;
 
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
 
-      allow update: if isAdmin()
+      // Admins may approve accounts as Parent or Driver, but cannot create another Admin role.
+      // Users may edit only their own display name; role and UID remain immutable to them.
+      allow update: if (
+          isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'displayName'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+            || request.resource.data.role in ['pending', 'parent', 'driver'])
+        )
         || (signedIn()
           && request.auth.uid == userId
           && request.resource.data.role == resource.data.role
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']));
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && request.resource.data.displayName is string);
 
       allow delete: if isAdmin();
     }
@@ -37,9 +50,24 @@ service cloud.firestore {
           'child', 'driverName', 'driverUid', 'parentUid', 'route', 'pickup',
           'step', 'status', 'update', 'createdAt', 'updatedAt', 'createdBy'
         ])
-        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'child', 'driverName', 'driverUid', 'parentUid', 'route', 'pickup',
+          'step', 'status', 'update', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.child is string
+        && request.resource.data.child.size() > 0
+        && request.resource.data.driverName is string
+        && request.resource.data.driverUid is string
+        && request.resource.data.parentUid is string
+        && request.resource.data.route is string
+        && request.resource.data.route.size() > 0
+        && request.resource.data.pickup is string
         && request.resource.data.step == 0
         && request.resource.data.status == 'Assigned'
+        && request.resource.data.update is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid
         && userRole(request.resource.data.driverUid) == 'driver'
         && userRole(request.resource.data.parentUid) == 'parent';
 
@@ -48,19 +76,45 @@ service cloud.firestore {
           || resource.data.driverUid == request.auth.uid
           || resource.data.parentUid == request.auth.uid);
 
-      allow delete: if isAdmin();
+      // Admins can edit assignment details only before a Driver starts the trip.
+      // Assigned Driver/Parent identities and audit fields cannot be changed here.
+      allow update: if (
+          isAdmin()
+          && resource.data.status == 'Assigned'
+          && resource.data.step == 0
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['child', 'route', 'pickup', 'updatedAt'])
+          && request.resource.data.child is string
+          && request.resource.data.child.size() > 0
+          && request.resource.data.route is string
+          && request.resource.data.route.size() > 0
+          && request.resource.data.pickup is string
+          && request.resource.data.updatedAt is timestamp
+        )
+        || (
+          signedIn()
+          && resource.data.driverUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'step', 'update', 'updatedAt'])
+          && request.resource.data.driverUid == resource.data.driverUid
+          && request.resource.data.parentUid == resource.data.parentUid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.step == resource.data.step + 1
+          && request.resource.data.update is string
+          && request.resource.data.updatedAt is timestamp
+          && (
+            (resource.data.step == 0 && request.resource.data.step == 1
+              && request.resource.data.status == 'Pickup started')
+            || (resource.data.step == 1 && request.resource.data.step == 2
+              && request.resource.data.status == 'Child onboard')
+            || (resource.data.step == 2 && request.resource.data.step == 3
+              && request.resource.data.status == 'Reached destination')
+            || (resource.data.step == 3 && request.resource.data.step == 4
+              && request.resource.data.status == 'Completed')
+          )
+        );
 
-      allow update: if signedIn()
-        && resource.data.driverUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'step', 'update', 'updatedAt'])
-        && request.resource.data.driverUid == resource.data.driverUid
-        && request.resource.data.parentUid == resource.data.parentUid
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.step == resource.data.step + 1
-        && request.resource.data.status in [
-          'Pickup started', 'Child onboard', 'Reached destination', 'Completed'
-        ];
+      allow delete: if isAdmin();
     }
   }
 }
