@@ -27,6 +27,7 @@ import com.google.firebase.firestore.Query
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class MainActivity : Activity() {
     private val gold = Color.rgb(212, 175, 55)
@@ -551,23 +552,41 @@ class MainActivity : Activity() {
                 if (role != "parent") item.addView(label("Driver: ${doc.getString("driverName") ?: ""}", 12f, Color.LTGRAY))
                 item.addView(label("Status: ${doc.getString("status") ?: "Assigned"}", 14f, Color.WHITE, true))
                 item.addView(label(doc.getString("update") ?: "", 12f, Color.LTGRAY))
+                val journeyStep = (doc.getLong("step") ?: 0L).toInt().coerceIn(0, 4)
+                val checkpoints = listOf("Pickup started", "Child onboard", "Reached destination", "Trip completed")
+                item.addView(space(8))
+                item.addView(label("JOURNEY TIMELINE", 11f, gold, true))
+                checkpoints.forEachIndexed { index, checkpoint ->
+                    val complete = index < journeyStep
+                    item.addView(label("${if (complete) "✓" else "○"}  $checkpoint", 12f, if (complete) gold else Color.GRAY, complete))
+                }
                 if (role == "parent") {
                     val lat = doc.getDouble("driverLat")
                     val lng = doc.getDouble("driverLng")
                     val speed = doc.getDouble("driverSpeedKmh") ?: 0.0
-                    val live = doc.getBoolean("isTrackingLive") == true
+                    val trackingFlag = doc.getBoolean("isTrackingLive") == true
+                    val locationTime = doc.getTimestamp("locationUpdatedAt")?.toDate()
+                    val locationAgeMs = locationTime?.let { (System.currentTimeMillis() - it.time).coerceAtLeast(0L) }
+                    val isFresh = locationAgeMs != null && locationAgeMs <= 60_000L
+                    val completed = journeyStep >= 4 || doc.getString("status") == "Completed"
+                    item.addView(space(8))
+                    when {
+                        completed -> item.addView(label("TRIP COMPLETED • GPS SHARING STOPPED", 12f, gold, true))
+                        trackingFlag && isFresh -> item.addView(label("GPS LIVE • ${"%.1f".format(Locale.ENGLISH, speed)} km/h", 13f, gold, true))
+                        lat != null && lng != null -> item.addView(label("LAST KNOWN LOCATION • SIGNAL STALE", 12f, Color.LTGRAY, true))
+                        else -> item.addView(label("Waiting for driver GPS signal…", 12f, Color.LTGRAY))
+                    }
+                    if (locationTime != null) item.addView(label("Last GPS update: ${formatIst(locationTime)}", 11f, Color.LTGRAY))
                     if (lat != null && lng != null) {
-                        item.addView(space(8))
-                        item.addView(label(if (live) "GPS LIVE • ${"%.1f".format(speed)} km/h" else "LAST KNOWN LOCATION", 13f, gold, true))
-                        item.addView(label("Coordinates: ${"%.5f".format(lat)}, ${"%.5f".format(lng)}", 12f, Color.LTGRAY))
-                        item.addView(button("OPEN VEHICLE LOCATION").apply {
+                        item.addView(label("Coordinates: ${"%.5f".format(Locale.ENGLISH, lat)}, ${"%.5f".format(Locale.ENGLISH, lng)}", 12f, Color.LTGRAY))
+                        item.addView(button("OPEN VEHICLE LOCATION IN MAPS").apply {
                             setOnClickListener {
-                                val uri = android.net.Uri.parse("geo:$lat,$lng?q=$lat,$lng(Z-CAB)")
+                                val uri = android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=$lat,$lng")
                                 try { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                                 catch (_: Exception) { toast("No map application is available.") }
                             }
                         })
-                    } else item.addView(label("Waiting for driver GPS signal…", 12f, Color.LTGRAY))
+                    }
                 }
                 if (role == "admin") {
                     item.addView(space(8))
@@ -591,7 +610,7 @@ class MainActivity : Activity() {
                     })
                 }
                 if (role == "driver") {
-                    val step = (doc.getLong("step") ?: 0L).toInt()
+                    val step = journeyStep
                     val captions = listOf("START PICKUP", "CHILD ONBOARD", "REACHED DESTINATION", "COMPLETE TRIP")
                     val statuses = listOf("Pickup started", "Child onboard", "Reached destination", "Completed")
                     val messages = listOf("Pickup started", "Child onboard", "Reached destination", "Trip completed")
@@ -640,7 +659,14 @@ class MainActivity : Activity() {
         text = value; textSize = size; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
-    private fun now(): String = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+    // Display all journey event times in India Standard Time regardless of device timezone.
+    private fun now(): String = SimpleDateFormat("hh:mm a", Locale.ENGLISH).apply {
+        timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+    }.format(Date())
+
+    private fun formatIst(date: Date): String = SimpleDateFormat("dd MMM, hh:mm a", Locale.ENGLISH).apply {
+        timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+    }.format(date)
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
