@@ -26,13 +26,35 @@ service cloud.firestore {
 
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
 
-      // Admins may approve accounts as Parent or Driver, but cannot create another Admin role.
+      // Admins may manage other accounts, including assigning the Admin role.
+      // Role changes record approval time; returning an account to Pending removes approvedAt.
+      // An administrator cannot change their own role from the client app.
       // Users may edit only their own display name; role and UID remain immutable to them.
       allow update: if (
           isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'displayName'])
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
-            || request.resource.data.role in ['pending', 'parent', 'driver'])
+          && userId != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['role', 'displayName', 'approvedAt'])
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+            || request.resource.data.role in ['pending', 'parent', 'driver', 'admin']
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+            || (
+              request.resource.data.role == 'pending'
+              ? !request.resource.data.keys().hasAny(['approvedAt'])
+              : request.resource.data.approvedAt is timestamp
+            )
+          )
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['approvedAt'])
+            || (
+              request.resource.data.role == 'pending'
+              ? !request.resource.data.keys().hasAny(['approvedAt'])
+              : request.resource.data.approvedAt is timestamp
+            )
+          )
         )
         || (signedIn()
           && request.auth.uid == userId
