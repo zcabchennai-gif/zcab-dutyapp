@@ -1,55 +1,57 @@
-# Z-CAB V3 Firebase setup
+# Z-CAB V3.1 — Firestore Cloud Trip Management
 
-## Firebase project linked
-- Firebase project ID: z-cab-project
-- Android package: com.zcab.app
-- Android config file: app/google-services.json
-- Android Firebase SDKs: Firebase Auth and Cloud Firestore
-- Firebase BoM: 35.3.0
-- Google Services Gradle plugin: 4.6.0
+## Firebase project
+- Project: `z-cab-project`
+- Android package: `com.zcab.app`
+- Auth: Firebase Email/Password
+- Database: Cloud Firestore
 
-## Required one-time Firebase Console steps
+## Enable Firebase services
+1. In Firebase Console, enable Authentication → Email/Password.
+2. Create Firestore Database in Production mode.
+3. Publish the rules from `firestore.rules`.
 
-### 1. Enable email/password sign-in
-1. Open Firebase Console and select the `z-cab-project` project.
-2. Open **Authentication** → **Sign-in method** (or **Sign-in providers**).
-3. Enable **Email/Password** and save.
+## First administrator
+Create the first Admin in Firebase Authentication, then create `users/{AUTH_UID}` in Firestore with:
+- `uid`: exact Auth UID (string)
+- `displayName`: administrator name (string)
+- `email`: email address (string)
+- `role`: `admin` (string)
+- `createdAt`: timestamp
 
-### 2. Create the Firestore database
-1. Open **Firestore Database**.
-2. Create the database in the region appropriate for your service and users.
-3. Choose production mode.
-4. Open the **Rules** tab.
-5. Publish the rules from this repository's `firestore.rules` file.
+## Approve Parent and Driver accounts
+1. Parent and Driver each register in the app.
+2. Each new account creates a `users/{uid}` document with role `pending`.
+3. Admin verifies the person in Firebase Console.
+4. Admin changes that user's `role` field to exactly `parent` or `driver`.
+5. Copy each user's Authentication UID. The Admin needs the Parent UID and Driver UID when creating a trip.
 
-### 3. Bootstrap the first administrator securely
-The app deliberately does not let a person choose their own role during registration.
+Only trusted administrators should edit roles. Never allow users to choose or change their own role.
 
-1. In Firebase Console → Authentication → Users, create the first administrator account with an email and password.
-2. Copy that account's Firebase Authentication UID.
-3. In Firestore, create a document in the `users` collection whose document ID is exactly that UID.
-4. Add these fields:
-   - `uid` (string): the same UID
-   - `displayName` (string): administrator's name
-   - `email` (string): the administrator's email
-   - `role` (string): `admin`
-   - `createdAt` (timestamp): current timestamp
+## Cloud trip workflow
+1. Admin opens Admin workspace and creates a trip.
+2. Enter passenger/child name, driver display name, exact Driver Firebase UID, exact Parent Firebase UID, route and pickup time.
+3. Firestore rules confirm that the selected accounts have the `driver` and `parent` roles.
+4. The trip is stored in the `trips` collection.
+5. The assigned Driver sees only trips where `driverUid` matches their signed-in UID.
+6. The assigned Parent sees only trips where `parentUid` matches their signed-in UID.
+7. Driver checkpoint updates are written to Firestore and appear in the Admin and Parent views through real-time listeners.
 
-Do not create an admin role from the Android app. The first admin is provisioned through the trusted Firebase Console.
+## Firestore data
+Each trip contains:
+- `child`, `driverName`, `driverUid`, `parentUid`
+- `route`, `pickup`
+- `step`, `status`, `update`
+- `createdAt`, `updatedAt`, `createdBy`
 
-## How registration works
-- A user registers with name, email and password.
-- Firebase Authentication creates the account.
-- The app creates `users/{uid}` with role `pending`.
-- Pending users cannot enter Admin, Parent or Driver workspaces.
-- An administrator must verify the person and assign the appropriate role in Firestore: `admin`, `parent`, or `driver`.
-
-## Important implementation status
-- Firebase email/password sign-in and registration are wired in the Android app.
-- Role lookup is performed from Firestore and the app only displays the workspace matching the assigned role.
-- Firestore rules protect user profiles and role assignment from self-escalation.
-- Trip assignment and checkpoint data in the current app are still local SharedPreferences data. The Firestore trip rules are a security foundation for the next integration; cloud trip sync is not yet implemented.
-- Parent-child linking, trusted driver assignment, live GPS, push notifications, account recovery and production security testing remain future work.
+## Security notes and limitations
+- Firestore rules restrict trip creation/deletion to Admin.
+- Driver can only update the status/checkpoint fields of their own assigned trips.
+- Parent can read only trips assigned to their UID.
+- Admin can read all trips.
+- Parent-child linkage is currently established by the Admin selecting a Parent UID on the trip; a separate invitation/verification flow is not yet implemented.
+- Live GPS, geofencing, push notifications, offline conflict handling and production security testing are not included.
+- Do not use for real child transport operations until the parent relationship and identity verification process has been validated and the complete system has undergone security testing.
 
 ## Build
-Push to `main` or manually run the GitHub Actions workflow **Build Z-CAB Duty APK**. Download the `zcab-duty-debug-apk` artifact after the run succeeds.
+Push to `main` or manually run **Build Z-CAB Duty APK** in GitHub Actions. Download `zcab-duty-debug-apk` after a successful run.
