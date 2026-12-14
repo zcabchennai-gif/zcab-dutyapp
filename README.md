@@ -1,5 +1,12 @@
 # Z-CAB Duty
 
+## V3.5 live journey tracking
+- Parent workspace shows the four-step journey timeline and distinguishes completed trips from active GPS tracking.
+- Parent workspace displays the latest GPS update time in Asia/Kolkata and flags stale location signals.
+- Parent can open the last reported vehicle coordinates in Google Maps.
+- Journey event labels are formatted in India Standard Time (IST).
+- Existing Firebase Authentication, Firestore authorization, driver checkpoints and foreground GPS service are retained.
+
 Android school and college transport duty-management app with a luxury black-and-gold interface.
 
 ## Current V3 authentication work
