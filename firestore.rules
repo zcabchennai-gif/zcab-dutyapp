@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /users/{userId} {
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'pending'
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt']);
+
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']));
+
+      allow delete: if isAdmin();
+    }
+
+    match /trips/{tripId} {
+      allow create, delete: if isAdmin();
+
+      allow read: if signedIn()
+        && (isAdmin()
+          || resource.data.driverUid == request.auth.uid
+          || resource.data.parentUid == request.auth.uid);
+
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.driverUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'step', 'update', 'updatedAt'])
+          && request.resource.data.driverUid == resource.data.driverUid
+          && request.resource.data.parentUid == resource.data.parentUid);
+    }
+  }
+}
