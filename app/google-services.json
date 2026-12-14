@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "870159287325",
+    "project_id": "z-cab-project",
+    "storage_bucket": "z-cab-project.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:870159287325:android:3a3da5cdff05ef9cb1b2f4",
+        "android_client_info": {
+          "package_name": "com.zcab.app"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyCllruvfnX45AvVBUYfKMZjSkTm6ae7Ek8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
