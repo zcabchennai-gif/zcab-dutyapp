@@ -95,7 +95,7 @@ service cloud.firestore {
           signedIn()
           && resource.data.driverUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'step', 'update', 'updatedAt'])
+            .hasOnly(['status', 'step', 'update', 'updatedAt', 'isTrackingLive'])
           && request.resource.data.driverUid == resource.data.driverUid
           && request.resource.data.parentUid == resource.data.parentUid
           && request.resource.data.createdBy == resource.data.createdBy
@@ -108,10 +108,27 @@ service cloud.firestore {
             || (resource.data.step == 1 && request.resource.data.step == 2
               && request.resource.data.status == 'Child onboard')
             || (resource.data.step == 2 && request.resource.data.step == 3
-              && request.resource.data.status == 'Reached destination')
+              && request.resource.data.status == 'Reached destination'
+              && request.resource.data.isTrackingLive == false)
             || (resource.data.step == 3 && request.resource.data.step == 4
               && request.resource.data.status == 'Completed')
           )
+        )
+        || (
+          signedIn()
+          && resource.data.driverUid == request.auth.uid
+          && resource.data.step in [1, 2]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'driverLat', 'driverLng', 'driverSpeedKmh', 'isTrackingLive', 'locationUpdatedAt'
+          ])
+          && request.resource.data.driverLat is number
+          && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90
+          && request.resource.data.driverLng is number
+          && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180
+          && request.resource.data.driverSpeedKmh is number
+          && request.resource.data.driverSpeedKmh >= 0
+          && request.resource.data.isTrackingLive == true
+          && request.resource.data.locationUpdatedAt is timestamp
         );
 
       allow delete: if isAdmin();
