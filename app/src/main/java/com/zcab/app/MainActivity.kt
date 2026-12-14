@@ -312,7 +312,7 @@ class MainActivity : Activity() {
                 )
             }
             availableDrivers.clear()
-            availableDrivers.addAll(all.filter { it.role == "driver" || (it.role == "admin" && it.uid == auth.currentUser?.uid) })
+            availableDrivers.addAll(all.filter { it.role == "driver" })
             availableParents.clear()
             availableParents.addAll(all.filter { it.role == "parent" })
         }
