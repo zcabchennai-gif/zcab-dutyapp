@@ -27,6 +27,7 @@ import com.google.firebase.firestore.Query
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class MainActivity : Activity() {
     private val gold = Color.rgb(212, 175, 55)
@@ -509,6 +510,19 @@ class MainActivity : Activity() {
                 if (role != "parent") item.addView(label("Driver: ${doc.getString("driverName") ?: ""}", 12f, Color.LTGRAY))
                 item.addView(label("Status: ${doc.getString("status") ?: "Assigned"}", 14f, Color.WHITE, true))
                 item.addView(label(doc.getString("update") ?: "", 12f, Color.LTGRAY))
+                val journeyStep = (doc.getLong("step") ?: 0L).toInt().coerceIn(0, 4)
+                val checkpoints = listOf("Pickup started", "Child onboard", "Reached destination", "Trip completed")
+                item.addView(space(8))
+                item.addView(label("JOURNEY TIMELINE", 11f, gold, true))
+                checkpoints.forEachIndexed { index, checkpoint ->
+                    val completed = index < journeyStep
+                    item.addView(label(
+                        "${if (completed) "✓" else "○"}  $checkpoint",
+                        12f,
+                        if (completed) gold else Color.GRAY,
+                        completed
+                    ))
+                }
                 if (role == "parent") {
                     val lat = doc.getDouble("driverLat")
                     val lng = doc.getDouble("driverLng")
@@ -549,7 +563,7 @@ class MainActivity : Activity() {
                     })
                 }
                 if (role == "driver") {
-                    val step = (doc.getLong("step") ?: 0L).toInt()
+                    val step = journeyStep
                     val captions = listOf("START PICKUP", "CHILD ONBOARD", "REACHED DESTINATION", "COMPLETE TRIP")
                     val statuses = listOf("Pickup started", "Child onboard", "Reached destination", "Completed")
                     val messages = listOf("Pickup started", "Child onboard", "Reached destination", "Trip completed")
@@ -598,7 +612,10 @@ class MainActivity : Activity() {
         text = value; textSize = size; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
-    private fun now(): String = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+    // All journey event labels use Chennai/India time, independent of device locale or timezone settings.
+    private fun now(): String = SimpleDateFormat("hh:mm a", Locale.ENGLISH).apply {
+        timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+    }.format(Date())
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
