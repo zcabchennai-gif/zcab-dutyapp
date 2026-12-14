@@ -12,6 +12,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -23,19 +26,154 @@ class MainActivity : Activity() {
     private val background = Color.rgb(13, 13, 15)
     private val panel = Color.rgb(29, 29, 33)
     private val prefs by lazy { getSharedPreferences("zcab_local_v2", MODE_PRIVATE) }
+    private val auth by lazy { FirebaseAuth.getInstance() }
+    private val db by lazy { FirebaseFirestore.getInstance() }
     private lateinit var body: LinearLayout
     private var currentWorkspace: String? = null
+    private var currentRole: String = "pending"
+    private var currentName: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = background
         window.navigationBarColor = background
-        renderHome()
+        val user = auth.currentUser
+        if (user == null) renderAuth() else loadProfile(user.uid)
     }
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (currentWorkspace != null) renderHome() else super.onBackPressed()
+    }
+
+    private fun renderAuth(message: String = "") {
+        currentWorkspace = null
+        renderShell("Secure sign in", "Z-CAB account access • Admin, Parent and Driver", false)
+        body.addView(label("EMAIL ADDRESS", 12f, gold, true))
+        val email = input("Enter email address")
+        body.addView(email)
+        body.addView(space(10))
+        body.addView(label("PASSWORD", 12f, gold, true))
+        val password = input("Enter password")
+        password.inputType = 129
+        body.addView(password)
+        body.addView(space(14))
+        if (message.isNotBlank()) body.addView(label(message, 13f, gold))
+        val login = button("SIGN IN")
+        login.setOnClickListener {
+            val e = email.text.toString().trim()
+            val p = password.text.toString()
+            if (e.isBlank() || p.isBlank()) toast("Enter email and password")
+            else {
+                login.isEnabled = false
+                auth.signInWithEmailAndPassword(e, p).addOnCompleteListener { task ->
+                    login.isEnabled = true
+                    if (task.isSuccessful) {
+                        val uid = auth.currentUser?.uid
+                        if (uid != null) loadProfile(uid)
+                    } else toast(task.exception?.localizedMessage ?: "Sign in failed")
+                }
+            }
+        }
+        body.addView(login, LinearLayout.LayoutParams(-1, dp(52)))
+        body.addView(space(10))
+        val register = button("CREATE ACCOUNT")
+        register.setOnClickListener { renderRegistration() }
+        body.addView(register, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(18))
+        body.addView(label("New accounts remain PENDING until an administrator assigns a role. Registration does not grant Admin, Parent or Driver access.", 12f, Color.LTGRAY))
+    }
+
+    private fun renderRegistration() {
+        renderShell("Create account", "Register with your email. Admin approval is required.", true)
+        val name = input("Full name")
+        val email = input("Email address")
+        val password = input("Password (minimum 6 characters)")
+        password.inputType = 129
+        val confirm = input("Confirm password")
+        confirm.inputType = 129
+        listOf(name, email, password, confirm).forEach { body.addView(it); body.addView(space(10)) }
+        val create = button("REGISTER")
+        create.setOnClickListener {
+            val n = name.text.toString().trim()
+            val e = email.text.toString().trim()
+            val p = password.text.toString()
+            if (n.isBlank() || e.isBlank() || p.length < 6 || p != confirm.text.toString()) {
+                toast("Check name, email and matching password (6+ characters)")
+            } else {
+                create.isEnabled = false
+                auth.createUserWithEmailAndPassword(e, p).addOnCompleteListener { task ->
+                    if (!task.isSuccessful) {
+                        create.isEnabled = true
+                        toast(task.exception?.localizedMessage ?: "Registration failed")
+                    } else {
+                        val user = auth.currentUser
+                        if (user == null) {
+                            create.isEnabled = true
+                            toast("Account created. Please sign in.")
+                        } else {
+                            val profile = hashMapOf<String, Any>(
+                                "uid" to user.uid,
+                                "displayName" to n,
+                                "email" to e,
+                                "role" to "pending",
+                                "createdAt" to Timestamp.now()
+                            )
+                            db.collection("users").document(user.uid).set(profile)
+                                .addOnSuccessListener {
+                                    currentRole = "pending"
+                                    currentName = n
+                                    renderPending()
+                                }
+                                .addOnFailureListener { error ->
+                                    create.isEnabled = true
+                                    toast("Account created but profile setup failed: ${error.localizedMessage}")
+                                }
+                        }
+                    }
+                }
+            }
+        }
+        body.addView(create, LinearLayout.LayoutParams(-1, dp(52)))
+    }
+
+    private fun loadProfile(uid: String) {
+        db.collection("users").document(uid).get()
+            .addOnSuccessListener { doc ->
+                if (!doc.exists()) {
+                    auth.signOut()
+                    renderAuth("Account profile is missing. Contact the Z-CAB administrator.")
+                } else {
+                    currentRole = doc.getString("role") ?: "pending"
+                    currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
+                    if (currentRole !in listOf("admin", "parent", "driver")) renderPending()
+                    else renderHome()
+                }
+            }
+            .addOnFailureListener { error ->
+                toast("Unable to load account profile: ${error.localizedMessage}")
+                renderAuth("Check your internet connection and try again.")
+            }
+    }
+
+    private fun renderPending() {
+        renderShell("Approval pending", "Your account has been created.", false)
+        body.addView(label("Hello, $currentName", 18f, Color.WHITE, true))
+        body.addView(space(10))
+        body.addView(label("Your Z-CAB role has not been assigned yet. An administrator must approve your account and set your role before you can access a workspace.", 14f, Color.LTGRAY))
+        body.addView(space(18))
+        val signOut = button("SIGN OUT")
+        signOut.setOnClickListener { auth.signOut(); currentRole = "pending"; renderAuth() }
+        body.addView(signOut, LinearLayout.LayoutParams(-1, dp(50)))
+    }
+
+    private fun signOutButton(): Button = button("SIGN OUT").apply {
+        setOnClickListener {
+            auth.signOut()
+            currentRole = "pending"
+            currentName = ""
+            renderAuth()
+        }
     }
 
     private fun renderShell(title: String, subtitle: String, showBack: Boolean) {
@@ -56,6 +194,8 @@ class MainActivity : Activity() {
             val back = button("HOME")
             back.setOnClickListener { renderHome() }
             heading.addView(back)
+        } else if (auth.currentUser != null && title != "Approval pending") {
+            heading.addView(signOutButton())
         }
         root.addView(heading)
         root.addView(space(20))
@@ -69,7 +209,7 @@ class MainActivity : Activity() {
             addView(body)
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(label("LOCAL V2 BUILD • Data is stored on this device only.", 10f, Color.GRAY))
+        root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.GRAY))
         setContentView(root)
         body.addView(label(title, 24f, Color.WHITE, true))
         body.addView(label(subtitle, 14f, Color.LTGRAY))
@@ -78,32 +218,36 @@ class MainActivity : Activity() {
 
     private fun renderHome() {
         currentWorkspace = null
-        renderShell("Welcome", "Your school and college transport companion.", false)
+        renderShell("Welcome, $currentName", "Your school and college transport companion.", false)
         val started = prefs.getBoolean("duty_started", false)
         val time = prefs.getString("duty_time", "") ?: ""
         val statusCard = card()
         statusCard.addView(label("TODAY'S DUTY", 12f, gold, true))
         statusCard.addView(label(if (started) "Duty started • $time" else "No duty started", 19f, Color.WHITE, true))
-        statusCard.addView(label("Trip and checkpoint updates appear in the workspaces.", 13f, Color.LTGRAY))
+        statusCard.addView(label("Trip and checkpoint updates appear in your workspace.", 13f, Color.LTGRAY))
         body.addView(statusCard)
         body.addView(space(22))
-        body.addView(label("Choose your workspace", 18f, Color.WHITE, true))
+        body.addView(label("YOUR WORKSPACE", 18f, Color.WHITE, true))
         body.addView(space(10))
-        addRole("Admin", "Create trip assignments and manage the duty list")
-        addRole("Parent", "Find your child and view journey updates")
-        addRole("Driver", "View assigned trips and update duty checkpoints")
-        body.addView(space(10))
-        val start = button(if (started) "DUTY STARTED" else "START DUTY")
-        start.isEnabled = !started
-        start.setOnClickListener {
-            val now = now()
-            prefs.edit().putBoolean("duty_started", true).putString("duty_time", now).apply()
-            Toast.makeText(this, "Duty started", Toast.LENGTH_SHORT).show()
-            renderHome()
+        when (currentRole) {
+            "admin" -> addRole("Admin", "Create trip assignments and manage the duty list")
+            "parent" -> addRole("Parent", "Find your child and view journey updates")
+            "driver" -> addRole("Driver", "View assigned trips and update duty checkpoints")
         }
-        body.addView(start, LinearLayout.LayoutParams(-1, dp(54)))
         body.addView(space(10))
-        body.addView(label("Firebase, multi-device sync and live GPS are not connected in this build.", 11f, Color.GRAY))
+        if (currentRole == "admin" || currentRole == "driver") {
+            val start = button(if (started) "DUTY STARTED" else "START DUTY")
+            start.isEnabled = !started
+            start.setOnClickListener {
+                val now = now()
+                prefs.edit().putBoolean("duty_started", true).putString("duty_time", now).apply()
+                toast("Duty started")
+                renderHome()
+            }
+            body.addView(start, LinearLayout.LayoutParams(-1, dp(54)))
+        }
+        body.addView(space(10))
+        body.addView(label("V3 authentication is connected. Trip data is still local until Firestore trip sync is implemented.", 11f, Color.GRAY))
     }
 
     private fun addRole(title: String, subtitle: String) {
@@ -132,23 +276,13 @@ class MainActivity : Activity() {
         listOf(child, driver, route, pickup).forEach { body.addView(it); body.addView(space(8)) }
         val save = button("SAVE TRIP")
         save.setOnClickListener {
-            if (child.text.isBlank() || driver.text.isBlank() || route.text.isBlank()) {
-                toast("Enter child, driver and route")
-            } else {
-                val trip = JSONObject()
-                    .put("id", System.currentTimeMillis().toString())
-                    .put("child", child.text.toString().trim())
-                    .put("driver", driver.text.toString().trim())
-                    .put("route", route.text.toString().trim())
-                    .put("pickup", pickup.text.toString().trim().ifBlank { "Not set" })
-                    .put("step", 0)
-                    .put("status", "Assigned")
-                    .put("update", "Trip assigned • ${now()}")
-                val trips = getTrips()
-                trips.add(trip)
-                saveTrips(trips)
-                toast("Trip assignment saved")
-                renderAdmin()
+            if (child.text.isBlank() || driver.text.isBlank() || route.text.isBlank()) toast("Enter child, driver and route")
+            else {
+                val trip = JSONObject().put("id", System.currentTimeMillis().toString())
+                    .put("child", child.text.toString().trim()).put("driver", driver.text.toString().trim())
+                    .put("route", route.text.toString().trim()).put("pickup", pickup.text.toString().trim().ifBlank { "Not set" })
+                    .put("step", 0).put("status", "Assigned").put("update", "Trip assigned • ${now()}")
+                val trips = getTrips(); trips.add(trip); saveTrips(trips); toast("Trip assignment saved"); renderAdmin()
             }
         }
         body.addView(save, LinearLayout.LayoutParams(-1, dp(50)))
@@ -163,15 +297,8 @@ class MainActivity : Activity() {
             item.addView(label("Driver: ${trip.optString("driver")}", 13f, Color.LTGRAY))
             item.addView(label("${trip.optString("status")} — ${trip.optString("update")}", 12f, gold))
             val remove = button("DELETE ASSIGNMENT")
-            remove.setOnClickListener {
-                saveTrips(getTrips().filterNot { it.optString("id") == trip.optString("id") })
-                toast("Assignment deleted")
-                renderAdmin()
-            }
-            item.addView(space(8))
-            item.addView(remove)
-            body.addView(item)
-            body.addView(space(10))
+            remove.setOnClickListener { saveTrips(getTrips().filterNot { it.optString("id") == trip.optString("id") }); toast("Assignment deleted"); renderAdmin() }
+            item.addView(space(8)); item.addView(remove); body.addView(item); body.addView(space(10))
         }
     }
 
@@ -179,21 +306,18 @@ class MainActivity : Activity() {
         currentWorkspace = "Parent"
         renderShell("Parent workspace", "Search using the child's name to see their latest journey update.", true)
         val search = input("Enter child's name")
-        body.addView(search)
-        body.addView(space(8))
+        body.addView(search); body.addView(space(8))
         val find = button("VIEW JOURNEY")
         body.addView(find, LinearLayout.LayoutParams(-1, dp(48)))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(space(16))
-        body.addView(results)
+        body.addView(space(16)); body.addView(results)
         find.setOnClickListener {
             results.removeAllViews()
             val query = search.text.toString().trim()
-            if (query.isBlank()) {
-                results.addView(empty("Enter the child's name first."))
-            } else {
+            if (query.isBlank()) results.addView(empty("Enter the child's name first."))
+            else {
                 val matches = getTrips().filter { it.optString("child").equals(query, true) }
-                if (matches.isEmpty()) results.addView(empty("No matching trip found. Check the name with the Z-CAB admin."))
+                if (matches.isEmpty()) results.addView(empty("No matching trip found."))
                 matches.forEach { trip ->
                     val item = card()
                     item.addView(label(trip.optString("child"), 18f, gold, true))
@@ -201,23 +325,17 @@ class MainActivity : Activity() {
                     item.addView(label("Driver: ${trip.optString("driver")}", 13f, Color.LTGRAY))
                     item.addView(label("Status: ${trip.optString("status")}", 15f, Color.WHITE, true))
                     item.addView(label(trip.optString("update"), 13f, Color.LTGRAY))
-                    results.addView(item)
-                    results.addView(space(10))
+                    results.addView(item); results.addView(space(10))
                 }
             }
         }
-        body.addView(space(14))
-        body.addView(label("For this local test, parent and driver views use the same device data.", 11f, Color.GRAY))
     }
 
     private fun renderDriver() {
         currentWorkspace = "Driver"
         renderShell("Driver workspace", "Open an assigned trip and record each journey checkpoint.", true)
         val trips = getTrips()
-        if (trips.isEmpty()) {
-            body.addView(empty("No trips assigned yet. Ask Admin to create a trip assignment."))
-            return
-        }
+        if (trips.isEmpty()) { body.addView(empty("No trips assigned yet. Ask Admin to create a trip assignment.")); return }
         trips.forEach { trip ->
             val item = card()
             item.addView(label(trip.optString("child"), 18f, gold, true))
@@ -234,92 +352,51 @@ class MainActivity : Activity() {
                     val index = updated.indexOfFirst { it.optString("id") == trip.optString("id") }
                     if (index >= 0) {
                         val next = updated[index]
-                        val messages = listOf(
-                            "Pickup started • ${now()}",
-                            "Child onboard • ${now()}",
-                            "Reached destination • ${now()}",
-                            "Trip completed • ${now()}"
-                        )
+                        val messages = listOf("Pickup started • ${now()}", "Child onboard • ${now()}", "Reached destination • ${now()}", "Trip completed • ${now()}")
                         val statuses = listOf("Pickup started", "Child onboard", "Reached destination", "Completed")
-                        next.put("step", step + 1)
-                        next.put("status", statuses[step])
-                        next.put("update", messages[step])
-                        saveTrips(updated)
-                        toast("Journey update saved")
-                        renderDriver()
+                        next.put("step", step + 1).put("status", statuses[step]).put("update", messages[step])
+                        saveTrips(updated); toast("Journey update saved"); renderDriver()
                     }
                 }
-                item.addView(space(8))
-                item.addView(action, LinearLayout.LayoutParams(-1, dp(46)))
-            } else {
-                item.addView(label("This trip is complete.", 13f, gold, true))
-            }
-            body.addView(item)
-            body.addView(space(12))
+                item.addView(space(8)); item.addView(action, LinearLayout.LayoutParams(-1, dp(46)))
+            } else item.addView(label("This trip is complete.", 13f, gold, true))
+            body.addView(item); body.addView(space(12))
         }
     }
 
     private fun getTrips(): MutableList<JSONObject> {
         val array = try { JSONArray(prefs.getString("trips", "[]")) } catch (_: Exception) { JSONArray() }
         val result = mutableListOf<JSONObject>()
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i)
-            if (item != null) result.add(item)
-        }
+        for (i in 0 until array.length()) array.optJSONObject(i)?.let { result.add(it) }
         return result
     }
 
     private fun saveTrips(trips: List<JSONObject>) {
-        val array = JSONArray()
-        trips.forEach { array.put(it) }
+        val array = JSONArray(); trips.forEach { array.put(it) }
         prefs.edit().putString("trips", array.toString()).apply()
     }
 
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText
-        setHintTextColor(Color.GRAY)
-        setTextColor(Color.WHITE)
-        textSize = 14f
-        setSingleLine(true)
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        setBackgroundColor(panel)
+        hint = hintText; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE)
+        textSize = 14f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
     }
 
     private fun button(textValue: String) = Button(this).apply {
-        text = textValue
-        textSize = 12f
-        setTextColor(Color.BLACK)
-        setBackgroundColor(gold)
-        isAllCaps = false
+        text = textValue; textSize = 12f; setTextColor(Color.BLACK); setBackgroundColor(gold); isAllCaps = false
     }
 
     private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        setBackgroundColor(panel)
-        elevation = dp(2).toFloat()
+        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); setBackgroundColor(panel); elevation = dp(2).toFloat()
     }
 
     private fun empty(message: String) = label(message, 13f, Color.LTGRAY)
 
-    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
-        TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-        }
-
-    private fun space(height: Int) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(height))
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value; textSize = size; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
 
-    private fun now(): String =
-        SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
-
-    private fun toast(message: String) =
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
+    private fun now(): String = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
