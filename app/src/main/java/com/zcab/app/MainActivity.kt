@@ -287,7 +287,8 @@ class MainActivity : Activity() {
         approvalsListener?.remove()
         renderShell("Admin workspace", "Approve accounts and create cloud trip assignments.", true)
 
-        body.addView(label("PENDING ACCOUNT APPROVALS", 13f, gold, true))
+        body.addView(label("USER APPROVAL & ROLE MANAGEMENT", 13f, gold, true))
+        body.addView(label("Review every account and assign or change its access role.", 12f, Color.LTGRAY))
         val approvals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(approvals)
         approvalsListener = db.collection("users").addSnapshotListener { snapshot, error ->
@@ -296,24 +297,30 @@ class MainActivity : Activity() {
                 approvals.addView(empty("Unable to load accounts: ${error.localizedMessage}"))
                 return@addSnapshotListener
             }
-            val pending = snapshot?.documents.orEmpty().filter { it.getString("role") == "pending" }
-            if (pending.isEmpty()) approvals.addView(empty("No accounts are waiting for approval."))
-            pending.forEach { user ->
+            val accounts = snapshot?.documents.orEmpty().sortedWith(
+                compareBy<com.google.firebase.firestore.DocumentSnapshot> {
+                    if (it.getString("role") == "pending") 0 else 1
+                }.thenBy { it.getString("displayName") ?: it.getString("email") ?: it.id }
+            )
+            if (accounts.isEmpty()) approvals.addView(empty("No registered accounts yet."))
+            accounts.forEach { user ->
                 val account = card()
                 val name = user.getString("displayName") ?: "New account"
                 val email = user.getString("email") ?: ""
+                val role = user.getString("role") ?: "pending"
+                val isSelf = user.id == auth.currentUser?.uid
                 account.addView(label(name, 16f, Color.WHITE, true))
                 account.addView(label(email, 12f, Color.LTGRAY))
-                account.addView(space(8))
-                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                actions.addView(button("APPROVE PARENT").apply {
-                    setOnClickListener { approveAccount(user.id, "parent") }
-                }, LinearLayout.LayoutParams(0, dp(44), 1f))
-                actions.addView(space(6))
-                actions.addView(button("APPROVE DRIVER").apply {
-                    setOnClickListener { approveAccount(user.id, "driver") }
-                }, LinearLayout.LayoutParams(0, dp(44), 1f))
-                account.addView(actions)
+                account.addView(space(5))
+                account.addView(label("CURRENT ROLE: ${role.uppercase(Locale.getDefault())}", 12f, gold, true))
+                if (isSelf) {
+                    account.addView(label("Your signed-in administrator account is protected from role changes.", 11f, Color.LTGRAY))
+                } else {
+                    account.addView(space(6))
+                    account.addView(button(if (role == "pending") "APPROVE / ASSIGN ROLE" else "CHANGE ROLE").apply {
+                        setOnClickListener { showRoleDialog(user.id, role) }
+                    }, LinearLayout.LayoutParams(-1, dp(44)))
+                }
                 approvals.addView(account)
                 approvals.addView(space(8))
             }
@@ -455,14 +462,49 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun approveAccount(uid: String, role: String) {
+    private fun showRoleDialog(uid: String, currentAccountRole: String) {
         if (currentRole != "admin") {
-            toast("Only Admin can approve accounts")
+            toast("Only Admin can manage account roles")
             return
         }
-        db.collection("users").document(uid).update("role", role)
-            .addOnSuccessListener { toast("Account approved as ${role.uppercase(Locale.getDefault())}") }
-            .addOnFailureListener { error -> toast("Approval failed: ${error.localizedMessage}") }
+        if (uid == auth.currentUser?.uid) {
+            toast("You cannot change your own administrator role")
+            return
+        }
+        val roles = arrayOf("Pending", "Parent", "Driver", "Admin")
+        val values = arrayOf("pending", "parent", "driver", "admin")
+        val selected = values.indexOf(currentAccountRole).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Assign account role")
+            .setSingleChoiceItems(roles, selected) { dialog, which ->
+                dialog.dismiss()
+                updateAccountRole(uid, values[which])
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun updateAccountRole(uid: String, role: String) {
+        if (currentRole != "admin" || uid == auth.currentUser?.uid) {
+            toast("This role change is not permitted")
+            return
+        }
+        val approvedAt: Any = if (role == "pending") {
+            com.google.firebase.firestore.FieldValue.delete()
+        } else {
+            Timestamp.now()
+        }
+        val changes = hashMapOf<String, Any>(
+            "role" to role,
+            "approvedAt" to approvedAt
+        )
+        db.collection("users").document(uid).update(changes)
+            .addOnSuccessListener {
+                toast(if (role == "pending") "Account returned to Pending" else "Account role set to ${role.uppercase(Locale.getDefault())}")
+            }
+            .addOnFailureListener { error ->
+                toast("Role update failed: ${error.localizedMessage}")
+            }
     }
 
     private fun renderParent() {
