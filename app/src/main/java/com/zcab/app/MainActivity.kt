@@ -33,6 +33,7 @@ class MainActivity : Activity() {
         renderHome()
     }
 
+    @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (currentWorkspace != null) renderHome() else super.onBackPressed()
     }
@@ -40,7 +41,7 @@ class MainActivity : Activity() {
     private fun renderShell(title: String, subtitle: String, showBack: Boolean) {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
             setPadding(dp(22), dp(20), dp(22), dp(12))
         }
         val heading = LinearLayout(this).apply {
@@ -63,9 +64,8 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(16))
         }
         val scroll = ScrollView(this).apply {
-            fillViewport = true
             isFillViewport = true
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
             addView(body)
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -280,7 +280,7 @@ class MainActivity : Activity() {
         setHintTextColor(Color.GRAY)
         setTextColor(Color.WHITE)
         textSize = 14f
-        singleLine = true
+        setSingleLine(true)
         setPadding(dp(14), dp(10), dp(14), dp(10))
         setBackgroundColor(panel)
     }
