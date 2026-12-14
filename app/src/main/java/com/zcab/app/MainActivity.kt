@@ -1,6 +1,7 @@
 package com.zcab.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
     private var currentRole = "pending"
     private var currentName = ""
     private var tripListener: ListenerRegistration? = null
+    private var usersListener: ListenerRegistration? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +45,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         tripListener?.remove()
+        usersListener?.remove()
         super.onDestroy()
     }
 
@@ -157,7 +160,9 @@ class MainActivity : Activity() {
 
     private fun signOut() {
         tripListener?.remove()
+        usersListener?.remove()
         tripListener = null
+        usersListener = null
         auth.signOut()
         currentRole = "pending"
         currentName = ""
@@ -220,47 +225,146 @@ class MainActivity : Activity() {
         body.addView(box); body.addView(space(10))
     }
 
+    private data class AccountOption(val uid: String, val name: String, val email: String, val role: String) {
+        fun display(): String = name.ifBlank { email.substringBefore("@").ifBlank { uid.take(8) } }
+    }
+
     private fun renderAdmin() {
         currentWorkspace = "Admin"
-        renderShell("Admin workspace", "Create cloud trip assignments and manage duty.", true)
+        usersListener?.remove()
+        renderShell("Admin workspace", "Approve accounts and create cloud trip assignments.", true)
+
+        body.addView(label("PENDING ACCOUNT APPROVALS", 13f, gold, true))
+        val approvals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(approvals)
+        usersListener = db.collection("users").addSnapshotListener { snapshot, error ->
+            approvals.removeAllViews()
+            if (error != null) {
+                approvals.addView(empty("Unable to load accounts: ${error.localizedMessage}"))
+                return@addSnapshotListener
+            }
+            val pending = snapshot?.documents.orEmpty().filter { it.getString("role") == "pending" }
+            if (pending.isEmpty()) approvals.addView(empty("No accounts are waiting for approval."))
+            pending.forEach { user ->
+                val account = card()
+                val name = user.getString("displayName") ?: "New account"
+                val email = user.getString("email") ?: ""
+                account.addView(label(name, 16f, Color.WHITE, true))
+                account.addView(label(email, 12f, Color.LTGRAY))
+                account.addView(space(8))
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(button("APPROVE PARENT").apply {
+                    setOnClickListener { approveAccount(user.id, "parent") }
+                }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                actions.addView(space(6))
+                actions.addView(button("APPROVE DRIVER").apply {
+                    setOnClickListener { approveAccount(user.id, "driver") }
+                }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                account.addView(actions)
+                approvals.addView(account)
+                approvals.addView(space(8))
+            }
+        }
+
+        body.addView(space(18))
         body.addView(label("NEW CLOUD TRIP", 13f, gold, true))
         val child = input("Child / passenger name")
-        val driverName = input("Driver display name")
-        val driverUid = input("Driver Firebase UID")
-        val parentUid = input("Parent Firebase UID")
         val route = input("Route or school / college")
         val pickup = input("Pickup time (e.g. 7:00 AM)")
-        listOf(child, driverName, driverUid, parentUid, route, pickup).forEach { body.addView(it); body.addView(space(8)) }
-        body.addView(label("Use the exact Firebase Authentication UID for the assigned Driver and Parent accounts.", 11f, Color.LTGRAY))
+        val driverChoice = button("SELECT APPROVED DRIVER")
+        val parentChoice = button("SELECT APPROVED PARENT")
+        var selectedDriver: AccountOption? = null
+        var selectedParent: AccountOption? = null
+        val availableDrivers = mutableListOf<AccountOption>()
+        val availableParents = mutableListOf<AccountOption>()
+
+        driverChoice.setOnClickListener {
+            if (availableDrivers.isEmpty()) toast("No approved Driver accounts. Approve one above first.")
+            else AlertDialog.Builder(this).setTitle("Select Driver")
+                .setItems(availableDrivers.map { "${it.display()} • ${it.email}" }.toTypedArray()) { _, which ->
+                    selectedDriver = availableDrivers[which]
+                    driverChoice.text = "DRIVER: ${selectedDriver!!.display()}"
+                }.show()
+        }
+        parentChoice.setOnClickListener {
+            if (availableParents.isEmpty()) toast("No approved Parent accounts. Approve one above first.")
+            else AlertDialog.Builder(this).setTitle("Select Parent")
+                .setItems(availableParents.map { "${it.display()} • ${it.email}" }.toTypedArray()) { _, which ->
+                    selectedParent = availableParents[which]
+                    parentChoice.text = "PARENT: ${selectedParent!!.display()}"
+                }.show()
+        }
+
+        val tripUsersListener = db.collection("users").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                toast("Account list error: ${error.localizedMessage}")
+                return@addSnapshotListener
+            }
+            val all = snapshot?.documents.orEmpty().map { doc ->
+                AccountOption(
+                    uid = doc.getString("uid") ?: doc.id,
+                    name = doc.getString("displayName") ?: "",
+                    email = doc.getString("email") ?: "",
+                    role = doc.getString("role") ?: "pending"
+                )
+            }
+            availableDrivers.clear()
+            availableDrivers.addAll(all.filter { it.role == "driver" || (it.role == "admin" && it.uid == auth.currentUser?.uid) })
+            availableParents.clear()
+            availableParents.addAll(all.filter { it.role == "parent" })
+        }
+        usersListener?.remove()
+        usersListener = tripUsersListener
+
+        listOf(child, driverChoice, parentChoice, route, pickup).forEach {
+            body.addView(it)
+            body.addView(space(8))
+        }
+        body.addView(label("Select approved accounts by name. Their Firebase UIDs are saved automatically.", 11f, Color.LTGRAY))
         body.addView(space(8))
         val save = button("SAVE CLOUD TRIP")
         save.setOnClickListener {
             val c = child.text.toString().trim()
-            val dn = driverName.text.toString().trim()
-            val du = driverUid.text.toString().trim()
-            val pu = parentUid.text.toString().trim()
+            val driver = selectedDriver
+            val parent = selectedParent
             val rt = route.text.toString().trim()
             val pt = pickup.text.toString().trim().ifBlank { "Not set" }
-            if (c.isBlank() || dn.isBlank() || du.isBlank() || pu.isBlank() || rt.isBlank()) {
-                toast("Complete child, driver, Driver UID, Parent UID and route")
+            if (c.isBlank() || rt.isBlank() || driver == null || parent == null) {
+                toast("Enter passenger and route, then select both accounts.")
             } else {
                 save.isEnabled = false
                 val trip = hashMapOf<String, Any>(
-                    "child" to c, "driverName" to dn, "driverUid" to du, "parentUid" to pu,
-                    "route" to rt, "pickup" to pt, "step" to 0, "status" to "Assigned",
-                    "update" to "Trip assigned • ${now()}", "createdAt" to Timestamp.now(),
-                    "updatedAt" to Timestamp.now(), "createdBy" to auth.currentUser!!.uid
+                    "child" to c, "driverName" to driver.display(),
+                    "driverUid" to driver.uid, "parentUid" to parent.uid,
+                    "route" to rt, "pickup" to pt, "step" to 0,
+                    "status" to "Assigned", "update" to "Trip assigned • ${now()}",
+                    "createdAt" to Timestamp.now(), "updatedAt" to Timestamp.now(),
+                    "createdBy" to auth.currentUser!!.uid
                 )
                 db.collection("trips").add(trip)
                     .addOnSuccessListener { toast("Cloud trip assigned"); renderAdmin() }
-                    .addOnFailureListener { error -> save.isEnabled = true; toast("Save failed: ${error.localizedMessage}") }
+                    .addOnFailureListener { error ->
+                        save.isEnabled = true
+                        toast("Save failed: ${error.localizedMessage}")
+                    }
             }
         }
         body.addView(save, LinearLayout.LayoutParams(-1, dp(50)))
-        body.addView(space(22)); body.addView(label("CLOUD TRIP ASSIGNMENTS", 13f, gold, true))
+        body.addView(space(22))
+        body.addView(label("CLOUD TRIP ASSIGNMENTS", 13f, gold, true))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
         listenTrips(list, "admin")
+    }
+
+    private fun approveAccount(uid: String, role: String) {
+        if (currentRole != "admin") {
+            toast("Only Admin can approve accounts")
+            return
+        }
+        db.collection("users").document(uid).update("role", role)
+            .addOnSuccessListener { toast("Account approved as ${role.uppercase(Locale.getDefault())}") }
+            .addOnFailureListener { error -> toast("Approval failed: ${error.localizedMessage}") }
     }
 
     private fun renderParent() {
