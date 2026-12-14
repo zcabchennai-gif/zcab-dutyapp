@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private var currentName = ""
     private var tripListener: ListenerRegistration? = null
     private var usersListener: ListenerRegistration? = null
+    private var approvalsListener: ListenerRegistration? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         tripListener?.remove()
         usersListener?.remove()
+        approvalsListener?.remove()
         super.onDestroy()
     }
 
@@ -232,12 +234,13 @@ class MainActivity : Activity() {
     private fun renderAdmin() {
         currentWorkspace = "Admin"
         usersListener?.remove()
+        approvalsListener?.remove()
         renderShell("Admin workspace", "Approve accounts and create cloud trip assignments.", true)
 
         body.addView(label("PENDING ACCOUNT APPROVALS", 13f, gold, true))
         val approvals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(approvals)
-        usersListener = db.collection("users").addSnapshotListener { snapshot, error ->
+        approvalsListener = db.collection("users").addSnapshotListener { snapshot, error ->
             approvals.removeAllViews()
             if (error != null) {
                 approvals.addView(empty("Unable to load accounts: ${error.localizedMessage}"))
