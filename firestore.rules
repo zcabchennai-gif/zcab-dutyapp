@@ -5,9 +5,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function userRole(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+
     function isAdmin() {
-      return signedIn()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return signedIn() && userRole(request.auth.uid) == 'admin';
     }
 
     match /users/{userId} {
@@ -29,20 +32,35 @@ service cloud.firestore {
     }
 
     match /trips/{tripId} {
-      allow create, delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'child', 'driverName', 'driverUid', 'parentUid', 'route', 'pickup',
+          'step', 'status', 'update', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.step == 0
+        && request.resource.data.status == 'Assigned'
+        && userRole(request.resource.data.driverUid) == 'driver'
+        && userRole(request.resource.data.parentUid) == 'parent';
 
       allow read: if signedIn()
         && (isAdmin()
           || resource.data.driverUid == request.auth.uid
           || resource.data.parentUid == request.auth.uid);
 
-      allow update: if isAdmin()
-        || (signedIn()
-          && resource.data.driverUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'step', 'update', 'updatedAt'])
-          && request.resource.data.driverUid == resource.data.driverUid
-          && request.resource.data.parentUid == resource.data.parentUid);
+      allow delete: if isAdmin();
+
+      allow update: if signedIn()
+        && resource.data.driverUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'step', 'update', 'updatedAt'])
+        && request.resource.data.driverUid == resource.data.driverUid
+        && request.resource.data.parentUid == resource.data.parentUid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.step == resource.data.step + 1
+        && request.resource.data.status in [
+          'Pickup started', 'Child onboard', 'Reached destination', 'Completed'
+        ];
     }
   }
 }
