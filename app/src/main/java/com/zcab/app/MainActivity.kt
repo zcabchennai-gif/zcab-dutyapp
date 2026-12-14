@@ -612,7 +612,10 @@ class MainActivity : Activity() {
         text = value; textSize = size; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
-    // All journey event labels use Chennai/India time, independent of device locale or timezone settings.\n    private fun now(): String = SimpleDateFormat("hh:mm a", Locale.ENGLISH).apply {\n        timeZone = TimeZone.getTimeZone("Asia/Kolkata")\n    }.format(Date())
+    // All journey event labels use Chennai/India time, independent of device locale or timezone settings.
+    private fun now(): String = SimpleDateFormat("hh:mm a", Locale.ENGLISH).apply {
+        timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+    }.format(Date())
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
