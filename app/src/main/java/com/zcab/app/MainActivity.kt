@@ -867,6 +867,7 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
+    // Parent-owned booking requests are stored in Firestore and reviewed by Admin.
     private fun showBooking() {
         if (currentRole != "parent") {
             toast("Only approved Parent accounts can request a booking.")
