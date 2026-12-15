@@ -701,9 +701,6 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Duty Group"
         renderShell(groupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
-        val savedTitle = groupRef.get().addOnSuccessListener { saved ->
-            saved.getString("dutyTitle")?.takeIf { it.isNotBlank() }?.let { renderShell(it, "Driver assigned group • maximum 10 students • pickup and drop schedule", true) }
-        }
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
         val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
         body.addView(groupName)
