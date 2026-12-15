@@ -32,6 +32,16 @@ data class ZCabUserItem(
     val role: String
 )
 
+data class ZCabTripItem(
+    val id: String,
+    val child: String,
+    val route: String,
+    val pickup: String,
+    val driver: String,
+    val status: String,
+    val update: String
+)
+
 @Composable
 fun ZCabDutyDashboardScreen(
     userName: String,
@@ -41,6 +51,7 @@ fun ZCabDutyDashboardScreen(
     isDutyOn: Boolean,
     planLabel: String,
     users: List<ZCabUserItem>,
+    trips: List<ZCabTripItem>,
     onToggleDuty: (Boolean) -> Unit,
     onOpenMap: () -> Unit,
     onOpenMyTrips: () -> Unit,
@@ -52,6 +63,7 @@ fun ZCabDutyDashboardScreen(
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(true) }
+    var tripsExpanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val drivers = users.count { it.role.equals("driver", true) }
     val parents = users.count { it.role.equals("parent", true) }
@@ -204,9 +216,35 @@ fun ZCabDutyDashboardScreen(
                             }
                         }
                         GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth())
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.weight(1f))
-                            GoldActionButton("ALL TRIPS", onAllTrips, Modifier.weight(1f))
+                        GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
+                        GoldActionButton(
+                            if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
+                            { tripsExpanded = !tripsExpanded },
+                            Modifier.fillMaxWidth()
+                        )
+                        if (tripsExpanded) {
+                            Text("ALL CLOUD TRIPS • ${trips.size}", color = ZCabGold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                            if (trips.isEmpty()) {
+                                Text("No cloud trips found yet.", color = ZCabMuted, fontSize = 12.sp)
+                            } else {
+                                trips.forEach { trip ->
+                                    Surface(
+                                        color = ZCabInnerCardBg,
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(1.dp, ZCabBorder),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(trip.child, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text(trip.route, color = ZCabMuted, fontSize = 11.sp)
+                                            Text("Pickup: ${trip.pickup}", color = ZCabMuted, fontSize = 11.sp)
+                                            Text("Driver: ${trip.driver.ifBlank { "Not assigned" }}", color = ZCabMuted, fontSize = 11.sp)
+                                            Text("Status: ${trip.status}", color = ZCabGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            if (trip.update.isNotBlank()) Text(trip.update, color = ZCabMuted, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
