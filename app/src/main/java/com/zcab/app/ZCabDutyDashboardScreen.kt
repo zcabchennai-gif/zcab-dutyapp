@@ -65,9 +65,6 @@ fun ZCabDutyDashboardScreen(
     var adminExpanded by remember { mutableStateOf(true) }
     var tripsExpanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    val drivers = users.count { it.role.equals("driver", true) }
-    val parents = users.count { it.role.equals("parent", true) }
-    val pending = users.count { it.role.equals("pending", true) }
 
     Column(
         Modifier.fillMaxSize()
@@ -188,11 +185,7 @@ fun ZCabDutyDashboardScreen(
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Approve accounts, manage roles and assign school / college trips.", color = ZCabMuted, fontSize = 11.sp)
-                        Text("USERS ${users.size} • DRIVERS $drivers • PARENTS $parents • PENDING $pending",
-                            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-
-                        users.forEach { member ->
+                        Text("Manage school / college trips and driver schedules.", color = ZCabMuted, fontSize = 11.sp)
                             Surface(
                                 color = ZCabInnerCardBg,
                                 shape = RoundedCornerShape(6.dp),
