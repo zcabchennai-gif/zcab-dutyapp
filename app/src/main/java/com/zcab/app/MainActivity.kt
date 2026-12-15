@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity() {
         brand.addView(label("Z-CAB", 32f, gold, true))
         brand.addView(label("DUTY MANAGEMENT", 11f, Color.LTGRAY, true))
         heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        if (showBack) heading.addView(button("HOME").apply { setOnClickListener { renderHome() } })
+        if (showBack) heading.addView(dutyOutlineButton("HOME") { renderHome() })
         else if (auth.currentUser != null && title != "Approval pending") heading.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } })
         root.addView(heading); root.addView(space(20))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(16)) }
@@ -499,67 +499,121 @@ class MainActivity : ComponentActivity() {
         val uid = auth.currentUser?.uid ?: return
         db.collection("dutySchedules").whereEqualTo("driverUid", uid).get()
             .addOnSuccessListener { snapshot ->
-                val schedules = snapshot.documents.sortedBy { it.getString("scheduleKey") ?: "" }
-                if (schedules.isEmpty()) {
-                    AlertDialog.Builder(this)
-                        .setTitle("My Duty Schedules")
-                        .setMessage("No school or college schedules have been assigned to your driver account yet.")
-                        .setPositiveButton("OK", null).show()
-                    return@addOnSuccessListener
-                }
-                val names = schedules.map { doc ->
-                    val title = doc.getString("title") ?: "Duty"
-                    val month = doc.getString("monthLabel") ?: "Legacy schedule"
-                    val student = doc.getString("studentName") ?: "Student"
-                    "$title • $month • $student"
-                }.toTypedArray()
-                AlertDialog.Builder(this)
-                    .setTitle("WHICH DUTY SCHEDULE?")
-                    .setItems(names) { _, index -> showScheduleRouteSteps(schedules[index]) }
-                    .setNegativeButton("CLOSE", null)
-                    .show()
+                val schedules = snapshot.documents.sortedWith(
+                    compareBy({ it.getString("scheduleKey") ?: "" }, { it.getString("pickupTime") ?: "" })
+                )
+                renderDriverDutySchedules(schedules)
             }
             .addOnFailureListener { e -> toast("Unable to load schedules: ${e.localizedMessage}") }
     }
 
-    private fun showScheduleRouteSteps(doc: com.google.firebase.firestore.DocumentSnapshot) {
-        val title = doc.getString("title") ?: "Duty"
-        val month = doc.getString("monthLabel") ?: "Month not specified"
-        val student = doc.getString("studentName") ?: "Student"
-        val url = doc.getString("locationUrl").orEmpty()
-        val pickup = doc.getString("pickupTime") ?: "Not set"
-        val drop = doc.getString("dropTime") ?: "Not set"
-        val steps = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(4))
-        }
-        steps.addView(label("MONTH: $month", 13f, gold, true))
-        steps.addView(label("STUDENT: $student", 16f, Color.WHITE, true))
-        steps.addView(space(8))
-        steps.addView(label("STEP 1 • PICKUP", 14f, gold, true))
-        steps.addView(label("Pickup time: $pickup", 13f, Color.LTGRAY))
-        steps.addView(space(8))
-        steps.addView(label("STEP 2 • DROP", 14f, gold, true))
-        steps.addView(label("Drop time: $drop", 13f, Color.LTGRAY))
-        steps.addView(space(8))
-        steps.addView(label("LOCATION URL", 12f, gold, true))
-        steps.addView(label(url.ifBlank { "No location URL saved." }, 11f, Color.LTGRAY))
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(steps)
-            .setNegativeButton("CLOSE", null)
-            .setNeutralButton("OPEN PICKUP MAP", null)
-            .setPositiveButton("OPEN DROP MAP", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                openScheduleLocation(url, "pickup")
+    private fun renderDriverDutySchedules(schedules: List<com.google.firebase.firestore.DocumentSnapshot>) {
+        currentWorkspace = "Driver Duty Schedules"
+        renderShell("MY DUTY SCHEDULES", "PICKUP & DROP • Your assigned school and college duties.", true)
+
+        body.addView(label("SCHOOL & COLLEGE STUDENTS", 18f, Color.WHITE, true))
+        body.addView(label("Pickup and drop timings are highlighted. Map links stay hidden; use the navigation buttons.", 12f, Color.LTGRAY))
+        body.addView(space(12))
+
+        if (schedules.isEmpty()) {
+            val emptyCard = card()
+            emptyCard.addView(label("NO DUTY SCHEDULES ASSIGNED", 15f, gold, true))
+            emptyCard.addView(label("Your administrator has not assigned a school or college schedule yet.", 12f, Color.LTGRAY))
+            body.addView(emptyCard)
+        } else {
+            schedules.forEach { doc ->
+                val title = doc.getString("title") ?: "School / College Duty"
+                val month = doc.getString("monthLabel") ?: "Month not specified"
+                val student = doc.getString("studentName") ?: "Student"
+                val url = doc.getString("locationUrl").orEmpty()
+                val pickup = doc.getString("pickupTime") ?: "Not set"
+                val drop = doc.getString("dropTime") ?: "Not set"
+
+                val scheduleCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(13), dp(14), dp(13))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(panel)
+                        setStroke(dp(1), Color.rgb(139, 91, 28))
+                        cornerRadius = dp(14).toFloat()
+                    }
+                    elevation = dp(2).toFloat()
+                }
+                val heading = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                heading.addView(label("◆  $title", 15f, Color.WHITE, true),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                heading.addView(label("SCHOOL DUTY", 9f, gold, true))
+                scheduleCard.addView(heading)
+                scheduleCard.addView(space(4))
+                scheduleCard.addView(label("$student  •  $month", 11f, Color.LTGRAY))
+                scheduleCard.addView(space(12))
+
+                val times = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                fun timeColumn(caption: String, value: String): LinearLayout {
+                    return LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(4), dp(7), dp(4), dp(7))
+                        addView(label(caption, 11f, gold, true).apply { gravity = Gravity.CENTER })
+                        addView(space(4))
+                        addView(label(value, 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+                    }
+                }
+                times.addView(timeColumn("PICKUP TIME", pickup), LinearLayout.LayoutParams(0, -2, 1f))
+                val divider = View(this).apply {
+                    setBackgroundColor(Color.rgb(139, 91, 28))
+                }
+                times.addView(divider, LinearLayout.LayoutParams(dp(1), dp(44)))
+                times.addView(timeColumn("DROP TIME", drop), LinearLayout.LayoutParams(0, -2, 1f))
+                scheduleCard.addView(times)
+                scheduleCard.addView(space(10))
+
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                }
+                actions.addView(dutyOutlineButton("NAVIGATE TO PICKUP") {
+                    openScheduleLocation(url, "pickup")
+                }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                actions.addView(space(8))
+                actions.addView(dutyOutlineButton("NAVIGATE TO DROP") {
+                    openScheduleLocation(url, "drop")
+                }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                scheduleCard.addView(actions)
+                body.addView(scheduleCard, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(12)
+                })
             }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                openScheduleLocation(url, "drop")
-            }
         }
-        dialog.show()
+
+        body.addView(space(4))
+        body.addView(dutyOutlineButton("←  BACK TO DUTY DASHBOARD") { renderHome() },
+            LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
+        return Button(this).apply {
+            text = textValue
+            textSize = 10f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(gold)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), Color.rgb(154, 99, 29))
+                cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            minHeight = dp(42)
+            stateListAnimator = null
+            setOnClickListener { onAction() }
+        }
     }
 
     private fun openScheduleLocation(url: String, leg: String) {
