@@ -123,13 +123,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'bookingType', 'monthLabel', 'passengerName', 'institutionName',
           'contactNumber', 'pickupAddress', 'dropAddress', 'pickupTime',
-          'dropTime', 'notes', 'parentUid', 'parentName', 'status',
+          'dropTime', 'notes', 'parentUid', 'parentName', 'requesterRole', 'status',
           'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
           'bookingType', 'monthLabel', 'passengerName', 'institutionName',
           'contactNumber', 'pickupAddress', 'dropAddress', 'pickupTime',
-          'dropTime', 'parentUid', 'parentName', 'status', 'createdAt', 'updatedAt'
+          'dropTime', 'parentUid', 'parentName', 'requesterRole', 'status', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.bookingType in ['School', 'College', 'Office']
         && request.resource.data.monthLabel is string
@@ -142,6 +142,8 @@ service cloud.firestore {
         && request.resource.data.dropTime is string
         && request.resource.data.parentUid == request.auth.uid
         && request.resource.data.parentName is string
+        && request.resource.data.requesterRole == userRole(request.auth.uid)
+        && request.resource.data.requesterRole in ['parent', 'student']
         && request.resource.data.status == 'Pending'
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
