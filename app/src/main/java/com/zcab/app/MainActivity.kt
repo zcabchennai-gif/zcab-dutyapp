@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -240,7 +242,19 @@ class MainActivity : ComponentActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
-            setPadding(dp(22), dp(20), dp(22), dp(12))
+        }
+        // Edge-to-edge is enabled for the activity. Keep app content below the
+        // status bar and above the navigation bar on phones with gesture or
+        // three-button navigation, including devices with display cutouts.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+            val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(
+                dp(22) + systemBars.left,
+                dp(20) + systemBars.top,
+                dp(22) + systemBars.right,
+                dp(12) + systemBars.bottom
+            )
+            windowInsets
         }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
