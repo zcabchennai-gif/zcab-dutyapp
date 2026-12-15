@@ -9,6 +9,8 @@
     <application
         android:allowBackup="false"
         android:label="Z-CAB Duty"
+        android:icon="@drawable/zcab_launcher"
+        android:roundIcon="@drawable/zcab_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
