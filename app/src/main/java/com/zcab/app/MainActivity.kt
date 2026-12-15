@@ -435,6 +435,30 @@ class MainActivity : ComponentActivity() {
             }
         }
         body.addView(createGroup, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(6))
+        fun createPresetGroup(presetName: String) {
+            val driver = selectedDriver
+            if (driver == null) { toast("Select an approved driver first."); return }
+            db.collection("dutyGroups").whereEqualTo("driverUid", driver.uid).whereEqualTo("groupName", presetName).get()
+                .addOnSuccessListener { existing ->
+                    if (!existing.isEmpty) { toast(presetName + " already exists for this driver."); return@addOnSuccessListener }
+                    val now = Timestamp.now()
+                    val data = hashMapOf<String, Any>(
+                        "groupName" to presetName, "driverUid" to driver.uid, "driverName" to driver.display(),
+                        "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to now, "updatedAt" to now
+                    )
+                    db.collection("dutyGroups").add(data)
+                        .addOnSuccessListener { toast(presetName + " group created") }
+                        .addOnFailureListener { e -> toast("Group creation failed: " + e.localizedMessage) }
+                }.addOnFailureListener { e -> toast("Could not check existing groups: " + e.localizedMessage) }
+        }
+        body.addView(button("👥  CREATE ANJUMAN SCHOOL STUDENTS").apply {
+            setOnClickListener { createPresetGroup("ANJUMAN SCHOOL STUDENTS") }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(6))
+        body.addView(button("🎓  CREATE SIET COLLEGE MORNING").apply {
+            setOnClickListener { createPresetGroup("SIET COLLEGE MORNING") }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
         body.addView(space(16))
         body.addView(label("DUTY GROUPS • MANAGE COLUMNS", 15f, gold, true))
         val groupsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -448,7 +472,7 @@ class MainActivity : ComponentActivity() {
                 val groupId = group.id
                 val name = group.getString("groupName") ?: "Duty group"
                 val groupCard = card()
-                groupCard.addView(label(name, 16f, gold, true))
+                groupCard.addView(label((name.contains("ANJUMAN", true) ? "👥  " : name.contains("SIET", true) ? "🎓  " : "▦  ") + name, 16f, gold, true))
                 groupCard.addView(label("DRIVER: " + (group.getString("driverName") ?: "Not assigned"), 11f, Color.LTGRAY))
                 groupCard.addView(space(8))
                 val month = input("Month and year")
@@ -560,7 +584,7 @@ class MainActivity : ComponentActivity() {
             groups.forEach { group ->
                 val groupCard = card()
                 val name = group.getString("groupName") ?: "Duty group"
-                groupCard.addView(label("▦  " + name, 16f, gold, true))
+                groupCard.addView(label((name.contains("ANJUMAN", true) ? "👥  " : name.contains("SIET", true) ? "🎓  " : "▦  ") + name, 16f, gold, true))
                 groupCard.addView(label("Assigned driver: " + (group.getString("driverName") ?: currentName), 11f, Color.LTGRAY))
                 groupCard.addView(button("OPEN PICKUP & DROP SCHEDULES").apply {
                     setOnClickListener { showDriverDutyGroup(group.id, name) }
