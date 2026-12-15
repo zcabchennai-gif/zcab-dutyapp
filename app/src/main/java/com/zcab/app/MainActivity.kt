@@ -356,7 +356,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onOpenMap = { openDriverMap() },
-                    onOpenMyTrips = { showDriverTrips() },
+                    onOpenMyTrips = { if (currentRole == "parent") renderParent() else showDriverTrips() },
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
