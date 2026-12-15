@@ -316,6 +316,10 @@ class MainActivity : Activity() {
             driverCard.addView(space(8))
             driverCard.addView(driverActions)
             driverCard.addView(space(6))
+            driverCard.addView(button("MY DUTY SCHEDULES  •  PICKUP & DROP").apply {
+                setOnClickListener { showDriverDutySchedules() }
+            }, LinearLayout.LayoutParams(-1, dp(48)))
+            driverCard.addView(space(6))
             driverCard.addView(label("Location sharing starts with an assigned trip and required permission.", 11f, Color.LTGRAY))
             body.addView(space(14))
         }
@@ -386,9 +390,13 @@ class MainActivity : Activity() {
             adminCard.addView(space(8))
             adminCard.addView(adminActions)
             adminCard.addView(space(8))
-            adminCard.addView(button("ADMIN DUTY & SCHOOL SCHEDULES").apply {
-                setOnClickListener { renderDutyAdmin() }
-            }, LinearLayout.LayoutParams(-1, dp(48)))
+            val adminSwitch = button("ADMIN WORKSPACE  OFF  ○")
+            adminCard.addView(adminSwitch, LinearLayout.LayoutParams(-1, dp(48)))
+            adminSwitch.setOnClickListener {
+                adminSwitch.isEnabled = false
+                adminSwitch.text = "ADMIN WORKSPACE  ON  ●"
+                renderDutyAdmin()
+            }
         }
 
         if (currentRole == "parent") {
@@ -534,6 +542,87 @@ class MainActivity : Activity() {
         val back = button("BACK TO DASHBOARD")
         back.setOnClickListener { renderHome() }
         body.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun showDriverDutySchedules() {
+        val uid = auth.currentUser?.uid ?: return
+        db.collection("dutySchedules").whereEqualTo("driverUid", uid).get()
+            .addOnSuccessListener { snapshot ->
+                val schedules = snapshot.documents.sortedBy { it.getString("scheduleKey") ?: "" }
+                if (schedules.isEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setTitle("My Duty Schedules")
+                        .setMessage("No school or college schedules have been assigned to your driver account yet.")
+                        .setPositiveButton("OK", null).show()
+                    return@addOnSuccessListener
+                }
+                val names = schedules.map { doc ->
+                    val title = doc.getString("title") ?: "Duty"
+                    val student = doc.getString("studentName") ?: "Student"
+                    "$title • $student"
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle("WHICH DUTY SCHEDULE?")
+                    .setItems(names) { _, index -> showScheduleRouteSteps(schedules[index]) }
+                    .setNegativeButton("CLOSE", null)
+                    .show()
+            }
+            .addOnFailureListener { e -> toast("Unable to load schedules: ${e.localizedMessage}") }
+    }
+
+    private fun showScheduleRouteSteps(doc: com.google.firebase.firestore.DocumentSnapshot) {
+        val title = doc.getString("title") ?: "Duty"
+        val student = doc.getString("studentName") ?: "Student"
+        val url = doc.getString("locationUrl").orEmpty()
+        val pickup = doc.getString("pickupTime") ?: "Not set"
+        val drop = doc.getString("dropTime") ?: "Not set"
+        val steps = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+        }
+        steps.addView(label("STUDENT: $student", 16f, Color.WHITE, true))
+        steps.addView(space(8))
+        steps.addView(label("STEP 1 • PICKUP", 14f, gold, true))
+        steps.addView(label("Pickup time: $pickup", 13f, Color.LTGRAY))
+        steps.addView(space(8))
+        steps.addView(label("STEP 2 • DROP", 14f, gold, true))
+        steps.addView(label("Drop time: $drop", 13f, Color.LTGRAY))
+        steps.addView(space(8))
+        steps.addView(label("LOCATION URL", 12f, gold, true))
+        steps.addView(label(url.ifBlank { "No location URL saved." }, 11f, Color.LTGRAY))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(steps)
+            .setNegativeButton("CLOSE", null)
+            .setNeutralButton("OPEN PICKUP MAP", null)
+            .setPositiveButton("OPEN DROP MAP", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                openScheduleLocation(url, "pickup")
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                openScheduleLocation(url, "drop")
+            }
+        }
+        dialog.show()
+    }
+
+    private fun openScheduleLocation(url: String, leg: String) {
+        if (url.isBlank()) {
+            toast("Admin has not added a location URL for this schedule.")
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            intent.setPackage("com.google.android.apps.maps")
+            if (intent.resolveActivity(packageManager) == null) {
+                intent.setPackage(null)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            toast("Unable to open $leg navigation: ${e.localizedMessage}")
+        }
     }
 
     private fun stopDriverGpsByUid(driverUid: String) {
