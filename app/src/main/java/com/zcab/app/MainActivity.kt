@@ -4,7 +4,14 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
@@ -41,6 +48,8 @@ class MainActivity : ComponentActivity() {
     private var currentWorkspace: String? = null
     private var currentRole = "pending"
     private var currentName = ""
+    private var composeUsers by mutableStateOf<List<ZCabUserItem>>(emptyList())
+    private var composeDutyOn by mutableStateOf(false)
     private var tripListener: ListenerRegistration? = null
     private var usersListener: ListenerRegistration? = null
     private var approvalsListener: ListenerRegistration? = null
@@ -49,8 +58,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(background)
+        )
         val user = auth.currentUser
         if (user == null) renderAuth() else loadProfile(user.uid)
     }
