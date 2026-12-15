@@ -61,7 +61,16 @@ service cloud.firestore {
           && request.resource.data.role == resource.data.role
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
-          && request.resource.data.displayName is string);
+          && request.resource.data.displayName is string)
+        || (signedIn()
+          && request.auth.uid == userId
+          && resource.data.role in ['driver', 'admin']
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['dutyStatus', 'dutyUpdatedAt'])
+          && request.resource.data.dutyStatus in ['on', 'off']
+          && request.resource.data.dutyUpdatedAt is timestamp);
 
       allow delete: if isAdmin();
     }
@@ -135,6 +144,14 @@ service cloud.firestore {
             || (resource.data.step == 3 && request.resource.data.step == 4
               && request.resource.data.status == 'Completed')
           )
+        )
+        || (
+          signedIn()
+          && resource.data.driverUid == request.auth.uid
+          && resource.data.step in [1, 2]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrackingLive', 'locationUpdatedAt'])
+          && request.resource.data.isTrackingLive == false
+          && request.resource.data.locationUpdatedAt is timestamp
         )
         || (
           signedIn()
