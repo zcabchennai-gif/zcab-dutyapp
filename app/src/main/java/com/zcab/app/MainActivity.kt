@@ -526,113 +526,102 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(14), dp(16), dp(12))
-            setBackgroundColor(this@MainActivity.background)
+            setPadding(dp(18), dp(12), dp(14), dp(10))
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(label("Z-CAB", 28f, gold, true))
+        brand.addView(label("Z-CAB", 29f, gold, true))
         brand.addView(label("DRIVER DUTY", 11f, Color.LTGRAY, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(button("ADMIN").apply {
-            visibility = if (currentRole == "admin") View.VISIBLE else View.GONE
-            setOnClickListener { renderAdmin() }
-        }, LinearLayout.LayoutParams(dp(104), dp(44)))
-        header.addView(space(8))
-        header.addView(button("●  2").apply {
-            contentDescription = "Notifications"
-            setOnClickListener { toast("No new duty notifications.") }
-        }, LinearLayout.LayoutParams(dp(72), dp(44)))
+        header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
         root.addView(header)
+
+        // Admins may switch workspaces without changing their Firebase-authorized role.
+        if (currentRole == "admin") {
+            val rolePanel = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setBackgroundColor(panel)
+            }
+            rolePanel.addView(button("◉  DRIVER").apply {
+                setOnClickListener { renderDriver() }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            rolePanel.addView(space(8))
+            rolePanel.addView(button("▦  ADMIN").apply {
+                setOnClickListener { renderAdmin() }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            root.addView(rolePanel)
+        }
+
+        var dutyOn = false
         val dutyPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(14))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             setBackgroundColor(panel)
         }
-        val statusLabel = label("OFF DUTY", 13f, gold, true).apply { gravity = Gravity.CENTER }
-        val statusTrack = LinearLayout(this).apply {
+        val dutyText = label("DUTY OFF", 15f, gold, true)
+        dutyPanel.addView(dutyText, LinearLayout.LayoutParams(0, -2, 1f))
+        val dutyToggle = button("OFF  ○").apply { textSize = 14f }
+        dutyPanel.addView(dutyToggle, LinearLayout.LayoutParams(dp(126), dp(48)))
+        root.addView(dutyPanel)
+
+        val progress = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(dp(10), dp(12), dp(10), dp(12))
         }
-        var dutyState = "OFF DUTY"
-        val off = button("◉").apply { textSize = 20f }
-        val on = button("●").apply { textSize = 20f }
-        val go = button("➜").apply { textSize = 20f }
-        fun refreshDuty() {
-            statusLabel.text = dutyState
-            listOf(off, on, go).forEach { it.alpha = 0.45f }
-            when (dutyState) {
-                "OFF DUTY" -> off.alpha = 1f
-                "ON DUTY" -> on.alpha = 1f
-                else -> go.alpha = 1f
-            }
+        listOf("◉\nOFF DUTY", "●\nON DUTY", "➜\nGO TO").forEachIndexed { index, item ->
+            progress.addView(label(item, 13f, if (index == 0) gold else Color.LTGRAY, true).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
-        off.setOnClickListener { dutyState = "OFF DUTY"; refreshDuty(); toast("You are Off Duty") }
-        on.setOnClickListener { dutyState = "ON DUTY"; refreshDuty(); toast("You are On Duty") }
-        go.setOnClickListener {
-            dutyState = "GO TO"
-            refreshDuty()
-            openDriverMap()
-        }
-        listOf(off, on, go).forEachIndexed { index, control ->
-            statusTrack.addView(control, LinearLayout.LayoutParams(0, dp(48), 1f))
-            if (index < 2) statusTrack.addView(label("━━━━━━━━", 12f, gold, true))
-        }
-        dutyPanel.addView(statusTrack)
-        dutyPanel.addView(statusLabel)
-        root.addView(dutyPanel)
+        root.addView(progress)
 
         val mapFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(24, 29, 39))
-            setPadding(dp(12), dp(16), dp(12), dp(16))
+            setPadding(dp(16), dp(24), dp(16), dp(24))
         }
-        val mapTitle = label("LIVE DRIVER LOCATION", 12f, gold, true).apply { gravity = Gravity.CENTER }
-        mapFrame.addView(mapTitle)
-        mapFrame.addView(space(12))
-        mapFrame.addView(label("┄ ┄ ┄ ┄ ┄  •  ┄ ┄ ┄ ┄ ┄", 18f, Color.rgb(87, 99, 119), true).apply { gravity = Gravity.CENTER })
-        mapFrame.addView(space(12))
-        mapFrame.addView(label("       ▰       ┃       ▰", 24f, Color.rgb(57, 67, 84), true).apply { gravity = Gravity.CENTER })
-        mapFrame.addView(label("  ▰       ● YOU ARE HERE       ▰", 15f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
-        mapFrame.addView(label("       ▰       ┃       ▰", 24f, Color.rgb(57, 67, 84), true).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("LIVE DRIVER LOCATION", 13f, gold, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(button("◎  OPEN LIVE MAP").apply {
-            setOnClickListener { openDriverMap() }
-        }, LinearLayout.LayoutParams(-1, dp(48)))
+        mapFrame.addView(label("●  YOUR LOCATION", 19f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(space(16))
+        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(space(16))
+        mapFrame.addView(button("◎  OPEN LIVE MAP").apply { setOnClickListener { openDriverMap() } },
+            LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(mapFrame, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val quickActions = LinearLayout(this).apply {
+        val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            setBackgroundColor(this@MainActivity.background)
         }
-        quickActions.addView(button("⌃").apply {
-            setOnClickListener { renderHome() }
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        quickActions.addView(button("HELP").apply {
+        quick.addView(button("⌃  HOME").apply { setOnClickListener { renderHome() } },
+            LinearLayout.LayoutParams(0, dp(48), 1f))
+        quick.addView(space(8))
+        quick.addView(button("HELP").apply {
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity).setTitle("Z-CAB Driver Help")
                     .setMessage("For duty or trip assistance, contact your Z-CAB administrator.")
                     .setPositiveButton("OK", null).show()
             }
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        root.addView(quickActions)
-        val subscription = button("♟  SUBSCRIPTION PLANS     ›").apply {
+        root.addView(quick)
+        root.addView(button("♛  SUBSCRIPTION PLANS  ›").apply {
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity).setTitle("Subscription Plans")
                     .setMessage("Ride at 0% commission. Contact Z-CAB administration for available plans.")
                     .setPositiveButton("OK", null).show()
             }
-        }
-        root.addView(subscription, LinearLayout.LayoutParams(-1, dp(58)))
+        }, LinearLayout.LayoutParams(-1, dp(58)))
+
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(6), dp(8), dp(6), dp(8))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
             setBackgroundColor(Color.rgb(8, 8, 10))
         }
-        val navItems = listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE")
-        navItems.forEach { item ->
+        listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
             nav.addView(button(item).apply {
                 textSize = 9f
                 setOnClickListener {
@@ -643,11 +632,55 @@ class MainActivity : Activity() {
                         "EARNINGS" -> toast("Earnings dashboard will be available in a future update.")
                     }
                 }
-            }, LinearLayout.LayoutParams(0, dp(50), 1f))
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
         root.addView(nav)
         setContentView(root)
-        refreshDuty()
+
+        fun paintDuty() {
+            dutyText.text = if (dutyOn) "DUTY ON" else "DUTY OFF"
+            dutyText.setTextColor(if (dutyOn) Color.rgb(80, 210, 130) else gold)
+            dutyToggle.text = if (dutyOn) "ON  ●" else "OFF  ○"
+        }
+        dutyToggle.setOnClickListener {
+            val next = !dutyOn
+            val uid = auth.currentUser?.uid ?: return@setOnClickListener
+            dutyToggle.isEnabled = false
+            db.collection("users").document(uid).update(
+                mapOf("dutyStatus" to if (next) "on" else "off", "dutyUpdatedAt" to Timestamp.now())
+            ).addOnSuccessListener {
+                dutyOn = next
+                paintDuty()
+                dutyToggle.isEnabled = true
+                if (!next) stopAllDriverGps()
+                toast(if (next) "Duty switched ON" else "Duty switched OFF; GPS tracking stopped")
+            }.addOnFailureListener { error ->
+                dutyToggle.isEnabled = true
+                toast("Could not update duty: ${error.localizedMessage}")
+            }
+        }
+        auth.currentUser?.uid?.let { uid ->
+            db.collection("users").document(uid).get().addOnSuccessListener { doc ->
+                dutyOn = doc.getString("dutyStatus") == "on"
+                paintDuty()
+            }
+        }
+    }
+
+    private fun stopAllDriverGps() {
+        val uid = auth.currentUser?.uid ?: return
+        db.collection("trips").whereEqualTo("driverUid", uid).get()
+            .addOnSuccessListener { snapshot ->
+                snapshot.documents.filter { it.getLong("step") in listOf(1L, 2L) }.forEach { trip ->
+                    stopGpsService(trip.id)
+                    trip.reference.update(
+                        mapOf("isTrackingLive" to false, "locationUpdatedAt" to Timestamp.now())
+                    )
+                }
+            }
+            .addOnFailureListener { error ->
+                toast("Duty is OFF, but active trip GPS cleanup needs retry: ${error.localizedMessage}")
+            }
     }
 
     private fun openDriverMap() {
