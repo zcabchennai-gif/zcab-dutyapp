@@ -361,50 +361,38 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun renderDutyAdmin() {
-        if (currentRole != "admin") {
-            toast("Only an administrator can manage driver duty schedules")
-            return
-        }
+        if (currentRole != "admin") { toast("Only Admin can manage duty schedules"); return }
         currentWorkspace = "Admin Duty"
-        renderShell("ADMIN WORKSPACE", "Driver duty control and school / college schedules.", true)
+        renderShell("MY DUTY SCHEDULES • PICKUP & DROP", "Create groups and manage student pickup and drop columns.", true)
 
         val driverCard = card()
         driverCard.addView(label("DRIVER DUTY CONTROL", 15f, gold, true))
         val driverChoice = button("SELECT APPROVED DRIVER")
         val dutyStatus = label("Select a driver to view duty status.", 13f, Color.LTGRAY)
-        driverCard.addView(driverChoice)
-        driverCard.addView(space(8))
-        driverCard.addView(dutyStatus)
-        driverCard.addView(space(8))
-        val dutySwitch = button("DUTY ON / OFF").apply { textSize = 12f }
-        driverCard.addView(dutySwitch, LinearLayout.LayoutParams(-1, dp(38)))
-        body.addView(driverCard)
-        body.addView(space(14))
+        val dutySwitch = button("DUTY ON / OFF")
+        driverCard.addView(driverChoice); driverCard.addView(space(8)); driverCard.addView(dutyStatus)
+        driverCard.addView(space(8)); driverCard.addView(dutySwitch, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(driverCard); body.addView(space(14))
 
         val drivers = mutableListOf<AccountOption>()
         var selectedDriver: AccountOption? = null
         db.collection("users").whereEqualTo("role", "driver").addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                toast("Unable to load drivers: ${error.localizedMessage}")
-                return@addSnapshotListener
-            }
+            if (error != null) { toast("Unable to load drivers: " + error.localizedMessage); return@addSnapshotListener }
             drivers.clear()
             drivers.addAll(snapshot?.documents.orEmpty().map { doc ->
-                AccountOption(doc.getString("uid") ?: doc.id,
-                    doc.getString("displayName") ?: "",
-                    doc.getString("email") ?: "", "driver")
+                AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
             })
-            if (selectedDriver == null) driverChoice.text = "SELECT APPROVED DRIVER (${drivers.size})"
+            if (selectedDriver == null) driverChoice.text = "SELECT APPROVED DRIVER (" + drivers.size + ")"
         }
         driverChoice.setOnClickListener {
             if (drivers.isEmpty()) toast("No approved Driver accounts found.")
             else AlertDialog.Builder(this).setTitle("Select Driver")
                 .setItems(drivers.map { it.display() + " • " + it.email }.toTypedArray()) { _, which ->
                     selectedDriver = drivers[which]
-                    dutyStatus.text = "Selected: ${selectedDriver!!.display()}"
+                    dutyStatus.text = "Selected: " + selectedDriver!!.display()
                     db.collection("users").document(selectedDriver!!.uid).get().addOnSuccessListener { doc ->
                         val on = doc.getString("dutyStatus") == "on"
-                        dutyStatus.text = "DRIVER: ${selectedDriver!!.display()} • DUTY ${if (on) "ON" else "OFF"}"
+                        dutyStatus.text = "DRIVER: " + selectedDriver!!.display() + " • DUTY " + if (on) "ON" else "OFF"
                         dutySwitch.text = if (on) "SWITCH DUTY OFF" else "SWITCH DUTY ON"
                     }
                 }.show()
@@ -414,150 +402,230 @@ class MainActivity : ComponentActivity() {
             val ref = db.collection("users").document(driver.uid)
             ref.get().addOnSuccessListener { doc ->
                 val next = doc.getString("dutyStatus") != "on"
-                ref.update(mapOf(
-                    "dutyStatus" to if (next) "on" else "off",
-                    "dutyUpdatedAt" to Timestamp.now()
-                )).addOnSuccessListener {
-                    dutyStatus.text = "DRIVER: ${driver.display()} • DUTY ${if (next) "ON" else "OFF"}"
-                    dutySwitch.text = if (next) "SWITCH DUTY OFF" else "SWITCH DUTY ON"
-                    if (!next) stopDriverGpsByUid(driver.uid)
-                    toast("Driver duty switched ${if (next) "ON" else "OFF"}")
-                }.addOnFailureListener { e -> toast("Duty update failed: ${e.localizedMessage}") }
-            }.addOnFailureListener { e -> toast("Could not read driver status: ${e.localizedMessage}") }
-        }
-
-        body.addView(label("MONTHLY STUDENT DUTY SCHEDULES", 15f, gold, true))
-        body.addView(label("Choose a driver and add each student separately for the selected month. Multiple students can be saved under each duty group.", 12f, Color.LTGRAY))
-        body.addView(space(8))
-
-        fun addScheduleCard(title: String, scheduleKey: String) {
-            val box = card()
-            box.addView(label(title, 16f, gold, true))
-            val month = input("Month and year (e.g. December 2026)")
-            val student = input("Student name")
-            val location = input("Google Maps / location URL")
-            val pickup = input("Pickup time (e.g. 7:00 AM)")
-            val drop = input("Drop time (e.g. 8:00 AM)")
-            listOf(month, student, location, pickup, drop).forEach {
-                box.addView(it)
-                box.addView(space(7))
-            }
-            val saved = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            box.addView(saved)
-            val save = button("SAVE $title")
-            save.setOnClickListener {
-                val driver = selectedDriver
-                val monthLabel = month.text.toString().trim()
-                val studentName = student.text.toString().trim()
-                val locationUrl = location.text.toString().trim()
-                val pickupTime = pickup.text.toString().trim()
-                val dropTime = drop.text.toString().trim()
-                if (driver == null || monthLabel.isBlank() || studentName.isBlank() || locationUrl.isBlank() || pickupTime.isBlank() || dropTime.isBlank()) {
-                    toast("Select a driver and complete all five fields.")
-                    return@setOnClickListener
-                }
-                val data = hashMapOf<String, Any>(
-                    "scheduleKey" to scheduleKey,
-                    "title" to title,
-                    "monthLabel" to monthLabel,
-                    "studentName" to studentName,
-                    "locationUrl" to locationUrl,
-                    "pickupTime" to pickupTime,
-                    "dropTime" to dropTime,
-                    "driverUid" to driver.uid,
-                    "driverName" to driver.display(),
-                    "createdBy" to auth.currentUser!!.uid,
-                    "updatedAt" to Timestamp.now(),
-                    "createdAt" to Timestamp.now()
-                )
-                save.isEnabled = false
-                db.collection("dutySchedules").add(data)
+                ref.update(mapOf("dutyStatus" to if (next) "on" else "off", "dutyUpdatedAt" to Timestamp.now()))
                     .addOnSuccessListener {
-                        save.isEnabled = true
-                        month.text.clear(); student.text.clear(); location.text.clear(); pickup.text.clear(); drop.text.clear()
-                        toast("$title monthly student schedule saved")
-                    }.addOnFailureListener { e ->
-                        save.isEnabled = true
-                        toast("Schedule save failed: ${e.localizedMessage}")
-                    }
-            }
-            box.addView(save, LinearLayout.LayoutParams(-1, dp(46)))
-            body.addView(box)
-            body.addView(space(10))
+                        dutyStatus.text = "DRIVER: " + driver.display() + " • DUTY " + if (next) "ON" else "OFF"
+                        dutySwitch.text = if (next) "SWITCH DUTY OFF" else "SWITCH DUTY ON"
+                        if (!next) stopDriverGpsByUid(driver.uid)
+                        toast("Driver duty switched " + if (next) "ON" else "OFF")
+                    }.addOnFailureListener { e -> toast("Duty update failed: " + e.localizedMessage) }
+            }.addOnFailureListener { e -> toast("Could not read driver status: " + e.localizedMessage) }
         }
 
-        addScheduleCard("ANJUMAN SCHOOL", "anjuman_school")
-        addScheduleCard("SIET COLLEGE MORNING", "siet_college_morning")
-        addScheduleCard("SIET COLLEGE EVENING", "siet_college_evening")
-
-        val back = button("BACK TO DASHBOARD")
-        back.setOnClickListener { renderHome() }
-        body.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(label("CREATE DUTY GROUP", 15f, gold, true))
+        body.addView(label("Create groups manually, then save each student's schedule inside the group.", 12f, Color.LTGRAY))
+        body.addView(space(8))
+        val groupName = input("Group name (e.g. ANJUMAN SCHOOL STUDENTS)")
+        body.addView(groupName); body.addView(space(7))
+        val createGroup = button("CREATE GROUP")
+        createGroup.setOnClickListener {
+            val driver = selectedDriver
+            val name = groupName.text.toString().trim()
+            if (driver == null || name.isBlank()) { toast("Select a driver and enter a group name."); return@setOnClickListener }
+            val now = Timestamp.now()
+            val data = hashMapOf<String, Any>(
+                "groupName" to name, "driverUid" to driver.uid, "driverName" to driver.display(),
+                "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to now, "updatedAt" to now
+            )
+            createGroup.isEnabled = false
+            db.collection("dutyGroups").add(data).addOnSuccessListener {
+                groupName.text.clear(); createGroup.isEnabled = true; toast(name + " group created")
+            }.addOnFailureListener { e ->
+                createGroup.isEnabled = true; toast("Group creation failed: " + e.localizedMessage)
+            }
+        }
+        body.addView(createGroup, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(16))
+        body.addView(label("DUTY GROUPS • MANAGE COLUMNS", 15f, gold, true))
+        val groupsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(groupsContainer)
+        db.collection("dutyGroups").addSnapshotListener { snapshot, error ->
+            groupsContainer.removeAllViews()
+            if (error != null) { groupsContainer.addView(empty("Unable to load duty groups: " + error.localizedMessage)); return@addSnapshotListener }
+            val groups = snapshot?.documents.orEmpty().sortedBy { it.getString("groupName") ?: "" }
+            if (groups.isEmpty()) groupsContainer.addView(empty("No groups created yet. Create your first group above."))
+            groups.forEach { group ->
+                val groupId = group.id
+                val name = group.getString("groupName") ?: "Duty group"
+                val groupCard = card()
+                groupCard.addView(label(name, 16f, gold, true))
+                groupCard.addView(label("DRIVER: " + (group.getString("driverName") ?: "Not assigned"), 11f, Color.LTGRAY))
+                groupCard.addView(space(8))
+                val month = input("Month and year")
+                val student = input("1. Student Name")
+                val pickupTime = input("2. Pickup Time")
+                val pickupLocation = input("3. Pickup Location / Google Maps URL")
+                val dropTime = input("4. Drop Time")
+                val dropLocation = input("5. Drop Location / Google Maps URL")
+                val parentContact = input("6. Parent Contact")
+                val notes = input("7. Notes")
+                val fields = listOf(month, student, pickupTime, pickupLocation, dropTime, dropLocation, parentContact, notes)
+                val headings = listOf("MONTH", "STUDENT NAME", "PICKUP TIME", "PICKUP LOCATION", "DROP TIME", "DROP LOCATION", "PARENT CONTACT", "NOTES")
+                fields.forEachIndexed { index, field ->
+                    groupCard.addView(label(headings[index], 10f, Color.LTGRAY, true))
+                    groupCard.addView(field); groupCard.addView(space(6))
+                }
+                val saveSchedule = button("SAVE STUDENT DUTY")
+                saveSchedule.setOnClickListener {
+                    val studentValue = student.text.toString().trim()
+                    val pickupValue = pickupTime.text.toString().trim()
+                    val pickupPlace = pickupLocation.text.toString().trim()
+                    val dropValue = dropTime.text.toString().trim()
+                    val dropPlace = dropLocation.text.toString().trim()
+                    if (studentValue.isBlank() || pickupValue.isBlank() || pickupPlace.isBlank() || dropValue.isBlank() || dropPlace.isBlank()) {
+                        toast("Enter student name, pickup time/location and drop time/location."); return@setOnClickListener
+                    }
+                    val now = Timestamp.now()
+                    val data = hashMapOf<String, Any>(
+                        "scheduleKey" to groupId, "groupId" to groupId, "groupName" to name, "title" to name,
+                        "monthLabel" to month.text.toString().trim(), "studentName" to studentValue,
+                        "pickupTime" to pickupValue, "pickupLocation" to pickupPlace,
+                        "dropTime" to dropValue, "dropLocation" to dropPlace,
+                        "parentContact" to parentContact.text.toString().trim(), "notes" to notes.text.toString().trim(),
+                        "locationUrl" to pickupPlace, "driverUid" to (group.getString("driverUid") ?: ""),
+                        "driverName" to (group.getString("driverName") ?: ""),
+                        "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to now, "updatedAt" to now
+                    )
+                    saveSchedule.isEnabled = false
+                    db.collection("dutySchedules").add(data).addOnSuccessListener {
+                        saveSchedule.isEnabled = true
+                        fields.forEach { it.text.clear() }
+                        toast("Student duty saved in " + name)
+                    }.addOnFailureListener { e ->
+                        saveSchedule.isEnabled = true; toast("Schedule save failed: " + e.localizedMessage)
+                    }
+                }
+                groupCard.addView(saveSchedule, LinearLayout.LayoutParams(-1, dp(44)))
+                groupCard.addView(space(6))
+                groupCard.addView(label("SAVED STUDENT DUTIES", 11f, gold, true))
+                val savedEntries = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                groupCard.addView(savedEntries)
+                db.collection("dutySchedules").whereEqualTo("groupId", groupId).addSnapshotListener { entries, entryError ->
+                    savedEntries.removeAllViews()
+                    if (entryError != null) savedEntries.addView(empty("Unable to load saved duties: " + entryError.localizedMessage))
+                    else {
+                        val docs = entries?.documents.orEmpty().sortedBy { it.getString("studentName") ?: "" }
+                        if (docs.isEmpty()) savedEntries.addView(empty("No student duties saved in this group yet."))
+                        docs.forEach { entry ->
+                            val row = card()
+                            row.addView(label(entry.getString("studentName") ?: "Student", 13f, Color.WHITE, true))
+                            row.addView(label("Pickup: " + (entry.getString("pickupTime") ?: "—") + " • " + (entry.getString("pickupLocation") ?: "—"), 11f, Color.LTGRAY))
+                            row.addView(label("Drop: " + (entry.getString("dropTime") ?: "—") + " • " + (entry.getString("dropLocation") ?: "—"), 11f, Color.LTGRAY))
+                            row.addView(button("DELETE STUDENT DUTY").apply {
+                                setOnClickListener {
+                                    AlertDialog.Builder(this@MainActivity).setTitle("Delete student duty?")
+                                        .setNegativeButton("CANCEL", null).setPositiveButton("DELETE") { _, _ ->
+                                            entry.reference.delete().addOnSuccessListener { toast("Student duty deleted") }
+                                                .addOnFailureListener { e -> toast("Delete failed: " + e.localizedMessage) }
+                                        }.show()
+                                }
+                            })
+                            savedEntries.addView(row); savedEntries.addView(space(6))
+                        }
+                    }
+                }
+                groupCard.addView(button("DELETE GROUP").apply {
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity).setTitle("Delete duty group?")
+                            .setMessage("The group and its saved student schedules will be deleted.")
+                            .setNegativeButton("CANCEL", null).setPositiveButton("DELETE") { _, _ ->
+                                db.collection("dutySchedules").whereEqualTo("groupId", groupId).get().addOnSuccessListener { entries ->
+                                    val batch = db.batch()
+                                    entries.documents.forEach { batch.delete(it.reference) }
+                                    batch.delete(group.reference)
+                                    batch.commit().addOnSuccessListener { toast("Duty group deleted") }
+                                        .addOnFailureListener { e -> toast("Group delete failed: " + e.localizedMessage) }
+                                }.addOnFailureListener { e -> toast("Could not load group schedules: " + e.localizedMessage) }
+                            }.show()
+                    }
+                })
+                groupsContainer.addView(groupCard); groupsContainer.addView(space(10))
+            }
+        }
+        body.addView(button("BACK TO DASHBOARD").apply { setOnClickListener { renderHome() } },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun showDriverDutySchedules() {
         val uid = auth.currentUser?.uid ?: return
-        db.collection("dutySchedules").whereEqualTo("driverUid", uid).get()
-            .addOnSuccessListener { snapshot ->
-                val schedules = snapshot.documents.sortedBy { it.getString("scheduleKey") ?: "" }
-                if (schedules.isEmpty()) {
-                    AlertDialog.Builder(this)
-                        .setTitle("My Duty Schedules")
-                        .setMessage("No school or college schedules have been assigned to your driver account yet.")
-                        .setPositiveButton("OK", null).show()
-                    return@addOnSuccessListener
-                }
-                val names = schedules.map { doc ->
-                    val title = doc.getString("title") ?: "Duty"
-                    val month = doc.getString("monthLabel") ?: "Legacy schedule"
-                    val student = doc.getString("studentName") ?: "Student"
-                    "$title • $month • $student"
-                }.toTypedArray()
-                AlertDialog.Builder(this)
-                    .setTitle("WHICH DUTY SCHEDULE?")
-                    .setItems(names) { _, index -> showScheduleRouteSteps(schedules[index]) }
-                    .setNegativeButton("CLOSE", null)
-                    .show()
+        currentWorkspace = "Driver Duty Schedules"
+        renderShell("MY DUTY SCHEDULES • PICKUP & DROP", "Your assigned school and college duty groups.", true)
+        val groupsList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(groupsList)
+        db.collection("dutyGroups").whereEqualTo("driverUid", uid).addSnapshotListener { snapshot, error ->
+            groupsList.removeAllViews()
+            if (error != null) { groupsList.addView(empty("Unable to load duty groups: " + error.localizedMessage)); return@addSnapshotListener }
+            val groups = snapshot?.documents.orEmpty().sortedBy { it.getString("groupName") ?: "" }
+            if (groups.isEmpty()) groupsList.addView(empty("No duty groups have been assigned to your driver account yet."))
+            groups.forEach { group ->
+                val groupCard = card()
+                val name = group.getString("groupName") ?: "Duty group"
+                groupCard.addView(label("▦  " + name, 16f, gold, true))
+                groupCard.addView(label("Assigned driver: " + (group.getString("driverName") ?: currentName), 11f, Color.LTGRAY))
+                groupCard.addView(button("OPEN PICKUP & DROP SCHEDULES").apply {
+                    setOnClickListener { showDriverDutyGroup(group.id, name) }
+                }, LinearLayout.LayoutParams(-1, dp(44)))
+                groupsList.addView(groupCard); groupsList.addView(space(8))
             }
-            .addOnFailureListener { e -> toast("Unable to load schedules: ${e.localizedMessage}") }
+        }
+        body.addView(button("BACK TO DASHBOARD").apply { setOnClickListener { renderHome() } },
+            LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun showDriverDutyGroup(groupId: String, groupName: String) {
+        currentWorkspace = "Driver Duty Group"
+        renderShell(groupName, "MY DUTY SCHEDULES • PICKUP & DROP", true)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+        db.collection("dutySchedules").whereEqualTo("groupId", groupId).get().addOnSuccessListener { snapshot ->
+            val schedules = snapshot.documents.sortedBy { it.getString("studentName") ?: "" }
+            if (schedules.isEmpty()) list.addView(empty("No student duties saved in this group yet."))
+            schedules.forEach { doc ->
+                val item = card()
+                item.addView(label(doc.getString("studentName") ?: "Student", 16f, Color.WHITE, true))
+                val month = doc.getString("monthLabel").orEmpty()
+                if (month.isNotBlank()) item.addView(label("MONTH: " + month, 11f, Color.LTGRAY))
+                item.addView(space(8)); item.addView(label("PICKUP", 13f, gold, true))
+                item.addView(label("Time: " + (doc.getString("pickupTime") ?: "Not set"), 12f, Color.LTGRAY))
+                val pickupPlace = doc.getString("pickupLocation") ?: doc.getString("locationUrl").orEmpty()
+                item.addView(label("Location: " + (pickupPlace.ifBlank { "Not set" }), 11f, Color.LTGRAY))
+                item.addView(button("OPEN PICKUP MAP").apply { setOnClickListener { openScheduleLocation(pickupPlace, "pickup") } })
+                item.addView(space(8)); item.addView(label("DROP", 13f, gold, true))
+                item.addView(label("Time: " + (doc.getString("dropTime") ?: "Not set"), 12f, Color.LTGRAY))
+                val dropPlace = doc.getString("dropLocation").orEmpty()
+                item.addView(label("Location: " + (dropPlace.ifBlank { "Not set" }), 11f, Color.LTGRAY))
+                item.addView(button("OPEN DROP MAP").apply { setOnClickListener { openScheduleLocation(dropPlace, "drop") } })
+                val contact = doc.getString("parentContact").orEmpty()
+                val noteText = doc.getString("notes").orEmpty()
+                if (contact.isNotBlank()) item.addView(label("PARENT CONTACT: " + contact, 11f, Color.LTGRAY))
+                if (noteText.isNotBlank()) item.addView(label("NOTES: " + noteText, 11f, Color.LTGRAY))
+                list.addView(item); list.addView(space(10))
+            }
+        }.addOnFailureListener { e -> list.addView(empty("Unable to load student schedules: " + e.localizedMessage)) }
     }
 
     private fun showScheduleRouteSteps(doc: com.google.firebase.firestore.DocumentSnapshot) {
         val title = doc.getString("title") ?: "Duty"
         val month = doc.getString("monthLabel") ?: "Month not specified"
         val student = doc.getString("studentName") ?: "Student"
-        val url = doc.getString("locationUrl").orEmpty()
+        val pickupPlace = doc.getString("pickupLocation") ?: doc.getString("locationUrl").orEmpty()
+        val dropPlace = doc.getString("dropLocation").orEmpty()
         val pickup = doc.getString("pickupTime") ?: "Not set"
         val drop = doc.getString("dropTime") ?: "Not set"
-        val steps = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(4))
-        }
-        steps.addView(label("MONTH: $month", 13f, gold, true))
-        steps.addView(label("STUDENT: $student", 16f, Color.WHITE, true))
-        steps.addView(space(8))
-        steps.addView(label("STEP 1 • PICKUP", 14f, gold, true))
-        steps.addView(label("Pickup time: $pickup", 13f, Color.LTGRAY))
-        steps.addView(space(8))
-        steps.addView(label("STEP 2 • DROP", 14f, gold, true))
-        steps.addView(label("Drop time: $drop", 13f, Color.LTGRAY))
-        steps.addView(space(8))
-        steps.addView(label("LOCATION URL", 12f, gold, true))
-        steps.addView(label(url.ifBlank { "No location URL saved." }, 11f, Color.LTGRAY))
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(steps)
-            .setNegativeButton("CLOSE", null)
-            .setNeutralButton("OPEN PICKUP MAP", null)
-            .setPositiveButton("OPEN DROP MAP", null)
-            .create()
+        val steps = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
+        steps.addView(label("MONTH: " + month, 13f, gold, true))
+        steps.addView(label("STUDENT: " + student, 16f, Color.WHITE, true))
+        steps.addView(space(8)); steps.addView(label("STEP 1 • PICKUP", 14f, gold, true))
+        steps.addView(label("Pickup time: " + pickup, 13f, Color.LTGRAY))
+        steps.addView(label("Pickup location: " + (pickupPlace.ifBlank { "Not set" }), 11f, Color.LTGRAY))
+        steps.addView(space(8)); steps.addView(label("STEP 2 • DROP", 14f, gold, true))
+        steps.addView(label("Drop time: " + drop, 13f, Color.LTGRAY))
+        steps.addView(label("Drop location: " + (dropPlace.ifBlank { "Not set" }), 11f, Color.LTGRAY))
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(steps).setNegativeButton("CLOSE", null)
+            .setNeutralButton("OPEN PICKUP MAP", null).setPositiveButton("OPEN DROP MAP", null).create()
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                openScheduleLocation(url, "pickup")
-            }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                openScheduleLocation(url, "drop")
-            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { openScheduleLocation(pickupPlace, "pickup") }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { openScheduleLocation(dropPlace, "drop") }
         }
         dialog.show()
     }
