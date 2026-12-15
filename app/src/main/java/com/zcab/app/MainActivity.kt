@@ -577,7 +577,7 @@ class MainActivity : ComponentActivity() {
         renderShell(groupName, "MY DUTY SCHEDULES • PICKUP & DROP", true)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
-        db.collection("dutySchedules").whereEqualTo("groupId", groupId).get().addOnSuccessListener { snapshot ->
+        db.collection("dutySchedules").whereEqualTo("groupId", groupId).whereEqualTo("driverUid", auth.currentUser?.uid ?: "").get().addOnSuccessListener { snapshot ->
             val schedules = snapshot.documents.sortedBy { it.getString("studentName") ?: "" }
             if (schedules.isEmpty()) list.addView(empty("No student duties saved in this group yet."))
             schedules.forEach { doc ->
