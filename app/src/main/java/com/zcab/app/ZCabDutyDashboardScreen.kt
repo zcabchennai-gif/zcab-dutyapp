@@ -65,9 +65,6 @@ fun ZCabDutyDashboardScreen(
     var adminExpanded by remember { mutableStateOf(true) }
     var tripsExpanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    val drivers = users.count { it.role.equals("driver", true) }
-    val parents = users.count { it.role.equals("parent", true) }
-    val pending = users.count { it.role.equals("pending", true) }
 
     Column(
         Modifier.fillMaxSize()
@@ -78,16 +75,6 @@ fun ZCabDutyDashboardScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column {
-            Text("Z-CAB", color = ZCabGold, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text("DUTY MANAGEMENT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Z-CAB DUTY MANAGEMENT", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Driver operations and Admin controls in one dashboard.", color = ZCabMuted, fontSize = 13.sp)
-        }
-
         Surface(
             color = ZCabCardBg,
             shape = RoundedCornerShape(8.dp),
@@ -186,41 +173,16 @@ fun ZCabDutyDashboardScreen(
                     border = BorderStroke(1.dp, ZCabBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Approve accounts, manage roles and assign school / college trips.", color = ZCabMuted, fontSize = 11.sp)
-                        Text("USERS ${users.size} • DRIVERS $drivers • PARENTS $parents • PENDING $pending",
-                            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
 
-                        users.forEach { member ->
-                            Surface(
-                                color = ZCabInnerCardBg,
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, ZCabBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(member.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text(member.email, color = ZCabMuted, fontSize = 11.sp)
-                                    Text("ROLE: ${member.role.uppercase()}", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    if (member.role.equals("admin", true)) {
-                                        Text("Signed-in administrator account is protected.", color = ZCabMuted, fontSize = 10.sp)
-                                    } else {
-                                        GoldActionButton(
-                                            if (member.role.equals("pending", true)) "APPROVE / ASSIGN ROLE" else "CHANGE ROLE",
-                                            { onChangeUserRole(member) },
-                                            Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth())
-                        GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
+                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth(), height = 32)
+                        GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth(), height = 36)
                         GoldActionButton(
                             if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
                             { tripsExpanded = !tripsExpanded },
-                            Modifier.fillMaxWidth()
+                            Modifier.fillMaxWidth(),
+                            height = 36
                         )
                         if (tripsExpanded) {
                             Text("ALL CLOUD TRIPS • ${trips.size}", color = ZCabGold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
@@ -257,13 +219,13 @@ fun ZCabDutyDashboardScreen(
 }
 
 @Composable
-private fun GoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, height: Int = 42) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
         shape = RoundedCornerShape(6.dp),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-        modifier = modifier.height(42.dp)
+        modifier = modifier.height(height.dp)
     ) {
         Text(text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.2.sp)
     }
