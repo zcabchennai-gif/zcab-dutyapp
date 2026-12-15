@@ -186,28 +186,7 @@ fun ZCabDutyDashboardScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Manage school / college trips and driver schedules.", color = ZCabMuted, fontSize = 11.sp)
-                            Surface(
-                                color = ZCabInnerCardBg,
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, ZCabBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(member.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text(member.email, color = ZCabMuted, fontSize = 11.sp)
-                                    Text("ROLE: ${member.role.uppercase()}", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    if (member.role.equals("admin", true)) {
-                                        Text("Signed-in administrator account is protected.", color = ZCabMuted, fontSize = 10.sp)
-                                    } else {
-                                        GoldActionButton(
-                                            if (member.role.equals("pending", true)) "APPROVE / ASSIGN ROLE" else "CHANGE ROLE",
-                                            { onChangeUserRole(member) },
-                                            Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-                        }
+
                         GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth())
                         GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
                         GoldActionButton(
