@@ -498,6 +498,7 @@ class MainActivity : ComponentActivity() {
                 isEnabled = false
             }
             groupCard.addView(control)
+            groupCard.addView(dutyOutlineButton("MANAGE STUDENT GROUP") { renderDutyGroup(groupKey, groupTitle) }, LinearLayout.LayoutParams(-1, dp(42)))
             val groupRef = db.collection("dutyGroupControls").document(groupKey)
             groupRef.get().addOnSuccessListener { doc ->
                 val enabled = doc.getBoolean("enabled") ?: false
@@ -668,6 +669,92 @@ class MainActivity : ComponentActivity() {
         body.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
     }
 
+    private fun renderDutyGroup(groupKey: String, groupTitle: String) {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        currentWorkspace = "Duty Group"
+        renderShell(groupTitle, "Student group • maximum 10 students • pickup and drop schedule", true)
+        val groupRef = db.collection("dutyGroupControls").document(groupKey)
+        val assigned = label("Assigned driver: Loading…", 12f, Color.LTGRAY)
+        body.addView(assigned)
+        val driverOptions = mutableListOf<AccountOption>()
+        var chosenDriver: AccountOption? = null
+        val assign = dutyOutlineButton("ASSIGN DRIVER") {
+            if (driverOptions.isEmpty()) toast("No approved drivers found.") else AlertDialog.Builder(this).setTitle("Assign group driver").setItems(driverOptions.map { it.display() + " • " + it.email }.toTypedArray()) { _, index ->
+                val d = driverOptions[index]
+                groupRef.set(mapOf("dutyKey" to groupKey, "dutyTitle" to groupTitle, "driverUid" to d.uid, "driverName" to d.display(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { chosenDriver = d; assigned.text = "Assigned driver: " + d.display(); toast("Driver assigned") }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
+            }.show()
+        }
+        body.addView(assign, LinearLayout.LayoutParams(-1, dp(42)))
+        db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
+            driverOptions.clear()
+            driverOptions.addAll(snap.documents.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") })
+            groupRef.get().addOnSuccessListener { doc ->
+                val uid = doc.getString("driverUid")
+                chosenDriver = driverOptions.firstOrNull { it.uid == uid }
+                assigned.text = "Assigned driver: " + (doc.getString("driverName") ?: "Not set")
+            }
+        }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
+        body.addView(space(12))
+        body.addView(label("ADD STUDENT MANUALLY", 15f, gold, true))
+        val name = input("Student full name")
+        val guardian = input("Parent / guardian name")
+        val phone = input("Parent phone number")
+        val pickup = input("Pickup address")
+        val pickupUrl = input("Pickup Google Maps URL (optional)")
+        val drop = input("Drop / school address")
+        val dropUrl = input("Drop Google Maps URL (optional)")
+        val pickupTime = input("Pickup time (leave blank if not set)")
+        val dropTime = input("Drop time (leave blank if not set)")
+        listOf(name, guardian, phone, pickup, pickupUrl, drop, dropUrl, pickupTime, dropTime).forEach { body.addView(it); body.addView(space(6)) }
+        val students = groupRef.collection("students")
+        val save = button("ADD STUDENT TO GROUP")
+        save.setOnClickListener {
+            val n = name.text.toString().trim(); val g = guardian.text.toString().trim(); val p = phone.text.toString().trim(); val pu = pickup.text.toString().trim(); val dr = drop.text.toString().trim()
+            if (n.isBlank() || g.isBlank() || p.isBlank() || pu.isBlank() || dr.isBlank()) { toast("Enter student, parent, phone, pickup and drop details."); return@setOnClickListener }
+            students.get().addOnSuccessListener { existing ->
+                if (existing.size() >= 10) { toast("This group already has 10 students."); return@addOnSuccessListener }
+                val row = hashMapOf<String, Any>("studentName" to n, "parentName" to g, "parentPhone" to p, "pickupAddress" to pu, "pickupMapUrl" to pickupUrl.text.toString().trim(), "dropAddress" to dr, "dropMapUrl" to dropUrl.text.toString().trim(), "pickupTime" to pickupTime.text.toString().trim(), "dropTime" to dropTime.text.toString().trim(), "source" to "manual", "active" to true, "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                save.isEnabled = false
+                students.add(row).addOnSuccessListener { toast("Student added"); renderDutyGroup(groupKey, groupTitle) }.addOnFailureListener { e -> save.isEnabled = true; toast("Save failed: " + e.localizedMessage) }
+            }.addOnFailureListener { e -> toast("Could not check group size: " + e.localizedMessage) }
+        }
+        body.addView(save, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(14))
+        val import = button("IMPORT EXISTING MONTHLY SCHEDULES")
+        import.setOnClickListener {
+            db.collection("dutySchedules").whereEqualTo("scheduleKey", groupKey).get().addOnSuccessListener { schedules ->
+                students.get().addOnSuccessListener { current ->
+                    val known = current.documents.mapNotNull { it.getString("sourceScheduleId") }.toSet()
+                    val batch = db.batch(); var added = 0
+                    schedules.documents.forEach { d -> if (d.id !in known && current.size() + added < 10) {
+                        val row = hashMapOf<String, Any>("studentName" to (d.getString("studentName") ?: "Student"), "parentName" to "", "parentPhone" to "", "pickupAddress" to (d.getString("locationUrl") ?: ""), "pickupMapUrl" to (d.getString("locationUrl") ?: ""), "dropAddress" to "", "dropMapUrl" to "", "pickupTime" to (d.getString("pickupTime") ?: ""), "dropTime" to (d.getString("dropTime") ?: ""), "source" to "monthly_schedule", "sourceScheduleId" to d.id, "active" to true, "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                        batch.set(students.document(d.id), row); added++
+                    } }
+                    if (added == 0) toast("No new schedules to import, or group is full.") else batch.commit().addOnSuccessListener { toast(added.toString() + " students imported. Complete missing parent/drop details.") }.addOnFailureListener { e -> toast("Import failed: " + e.localizedMessage) }
+                }
+            }.addOnFailureListener { e -> toast("Schedule import failed: " + e.localizedMessage) }
+        }
+        body.addView(import, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(12))
+        body.addView(label("GROUP STUDENTS", 15f, gold, true))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+        students.addSnapshotListener(this) { snap, error ->
+            if (error != null) { toast("Student list failed: " + error.localizedMessage); return@addSnapshotListener }
+            list.removeAllViews()
+            val docs = snap?.documents.orEmpty()
+            list.addView(label(docs.size.toString() + "/10 STUDENTS", 12f, Color.LTGRAY, true))
+            docs.forEach { d ->
+                val item = card()
+                item.addView(label(d.getString("studentName") ?: "Student", 14f, gold, true))
+                item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + d.getString("parentPhone").orEmpty(), 11f, Color.LTGRAY))
+                item.addView(label("Pickup: " + d.getString("pickupTime").orEmpty() + " • " + d.getString("pickupAddress").orEmpty(), 11f, Color.WHITE))
+                item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.WHITE))
+                item.addView(dutyOutlineButton("REMOVE STUDENT") { AlertDialog.Builder(this).setMessage("Remove this student from the group?").setNegativeButton("CANCEL", null).setPositiveButton("REMOVE") { _, _ -> d.reference.delete().addOnSuccessListener { toast("Student removed") } }.show() })
+                list.addView(item); list.addView(space(8))
+            }
+        }
+    }
     private fun saveDutyGroupControl(
         ref: com.google.firebase.firestore.DocumentReference,
         groupKey: String,
