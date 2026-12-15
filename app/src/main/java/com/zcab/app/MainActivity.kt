@@ -483,8 +483,10 @@ class MainActivity : ComponentActivity() {
             "ANJUMAN SCHOOL • MORNING" to "anjuman_school_morning",
             "ANJUMAN SCHOOL • AFTERNOON" to "anjuman_school_afternoon",
             "SIET COLLEGE • MORNING" to "siet_college_morning",
+            "SIET COLLEGE • AFTERNOON" to "siet_college_afternoon",
             "SIET COLLEGE • EVENING" to "siet_college_evening",
-            "AHI ACADEMY" to "ahi_academy"
+            "AHI ACADEMY • MORNING" to "ahi_academy",
+            "AHI ACADEMY • AFTERNOON" to "ahi_academy_afternoon"
         )
         body.addView(label("DUTY GROUP ASSIGNMENT • MANUAL CONTROL", 15f, gold, true))
         body.addView(label("Admin controls each shift independently. ON = enabled for assignment; OFF = disabled. No midnight auto-switching.", 12f, Color.LTGRAY))
@@ -548,8 +550,10 @@ class MainActivity : ComponentActivity() {
         val dutyFeatureGroups = listOf(
             "ANJUMAN SCHOOL" to "anjuman_school",
             "SIET COLLEGE MORNING" to "siet_college_morning",
+            "SIET COLLEGE AFTERNOON" to "siet_college_afternoon",
             "SIET COLLEGE EVENING" to "siet_college_evening",
-            "AHI ACADEMY" to "ahi_academy"
+            "AHI ACADEMY MORNING" to "ahi_academy",
+            "AHI ACADEMY AFTERNOON" to "ahi_academy_afternoon"
         )
         val featureOptions = listOf(
             "attendanceEnabled" to "Daily attendance and absence",
@@ -676,8 +680,10 @@ class MainActivity : ComponentActivity() {
 
         addScheduleCard("ANJUMAN SCHOOL", "anjuman_school")
         addScheduleCard("SIET COLLEGE MORNING", "siet_college_morning")
+        addScheduleCard("SIET COLLEGE AFTERNOON", "siet_college_afternoon")
         addScheduleCard("SIET COLLEGE EVENING", "siet_college_evening")
-        addScheduleCard("AHI ACADEMY", "ahi_academy")
+        addScheduleCard("AHI ACADEMY MORNING", "ahi_academy")
+        addScheduleCard("AHI ACADEMY AFTERNOON", "ahi_academy_afternoon")
 
         val back = button("BACK TO DASHBOARD")
         back.setOnClickListener { renderHome() }
