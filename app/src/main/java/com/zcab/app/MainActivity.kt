@@ -472,7 +472,7 @@ class MainActivity : ComponentActivity() {
                 val groupId = group.id
                 val name = group.getString("groupName") ?: "Duty group"
                 val groupCard = card()
-                groupCard.addView(label((name.contains("ANJUMAN", true) ? "👥  " : name.contains("SIET", true) ? "🎓  " : "▦  ") + name, 16f, gold, true))
+                groupCard.addView(label((if (name.contains("ANJUMAN", ignoreCase = true)) "👥  " else if (name.contains("SIET", ignoreCase = true)) "🎓  " else "▦  ") + name, 16f, gold, true))
                 groupCard.addView(label("DRIVER: " + (group.getString("driverName") ?: "Not assigned"), 11f, Color.LTGRAY))
                 groupCard.addView(space(8))
                 val month = input("Month and year")
@@ -584,7 +584,7 @@ class MainActivity : ComponentActivity() {
             groups.forEach { group ->
                 val groupCard = card()
                 val name = group.getString("groupName") ?: "Duty group"
-                groupCard.addView(label((name.contains("ANJUMAN", true) ? "👥  " : name.contains("SIET", true) ? "🎓  " : "▦  ") + name, 16f, gold, true))
+                groupCard.addView(label((if (name.contains("ANJUMAN", ignoreCase = true)) "👥  " else if (name.contains("SIET", ignoreCase = true)) "🎓  " else "▦  ") + name, 16f, gold, true))
                 groupCard.addView(label("Assigned driver: " + (group.getString("driverName") ?: currentName), 11f, Color.LTGRAY))
                 groupCard.addView(button("OPEN PICKUP & DROP SCHEDULES").apply {
                     setOnClickListener { showDriverDutyGroup(group.id, name) }
