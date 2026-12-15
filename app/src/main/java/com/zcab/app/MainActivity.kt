@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private var currentRole = "pending"
     private var currentName = ""
     private var composeUsers by mutableStateOf<List<ZCabUserItem>>(emptyList())
+    private var composeTrips by mutableStateOf<List<ZCabTripItem>>(emptyList())
     private var composeDutyOn by mutableStateOf(false)
     private var tripListener: ListenerRegistration? = null
     private var usersListener: ListenerRegistration? = null
@@ -273,6 +274,25 @@ class MainActivity : ComponentActivity() {
         }
 
         if (currentRole == "admin") {
+            tripListener = db.collection("trips")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        toast("Unable to load trips: ${error.localizedMessage}")
+                        return@addSnapshotListener
+                    }
+                    composeTrips = snapshot?.documents.orEmpty().map { doc ->
+                        ZCabTripItem(
+                            id = doc.id,
+                            child = doc.getString("child") ?: "Passenger",
+                            route = doc.getString("route") ?: "",
+                            pickup = doc.getString("pickup") ?: "Not set",
+                            driver = doc.getString("driverName") ?: "",
+                            status = doc.getString("status") ?: "Assigned",
+                            update = doc.getString("update") ?: ""
+                        )
+                    }
+                }
             approvalsListener = db.collection("users").addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     toast("Unable to load users: ${error.localizedMessage}")
@@ -293,6 +313,7 @@ class MainActivity : ComponentActivity() {
             }
         } else {
             composeUsers = emptyList()
+            composeTrips = emptyList()
         }
 
         setContent {
@@ -305,6 +326,7 @@ class MainActivity : ComponentActivity() {
                     isDutyOn = composeDutyOn,
                     planLabel = "FLEET STATUS • CONNECTED",
                     users = composeUsers,
+                    trips = composeTrips,
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
