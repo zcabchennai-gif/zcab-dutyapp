@@ -247,22 +247,158 @@ class MainActivity : Activity() {
     }
 
     private fun renderHome() {
-        currentWorkspace = null
+        currentWorkspace = "Dashboard"
         tripListener?.remove()
-        renderShell("Welcome, $currentName", "Your school and college transport companion.", false)
-        val statusCard = card()
-        statusCard.addView(label("CLOUD DUTY MANAGEMENT", 12f, gold, true))
-        statusCard.addView(label("Signed in • $currentRole", 19f, Color.WHITE, true))
-        statusCard.addView(label("Trip assignments and checkpoint updates sync through Firestore.", 13f, Color.LTGRAY))
-        body.addView(statusCard); body.addView(space(22))
-        body.addView(label("YOUR WORKSPACE", 18f, Color.WHITE, true)); body.addView(space(10))
-        when (currentRole) {
-            "admin" -> addRole("Admin", "Create cloud trip assignments and manage routes")
-            "parent" -> addRole("Parent", "View journeys assigned to your account")
-            "driver" -> addRole("Driver", "View assigned trips and update checkpoints")
+        approvalsListener?.remove()
+        usersListener?.remove()
+        renderShell("Z-CAB DUTY MANAGEMENT", "Driver operations and Admin controls in one dashboard.", false)
+
+        val hero = card()
+        hero.addView(label("Z-CAB", 30f, gold, true))
+        hero.addView(label("ONE DASHBOARD • DRIVER + ADMIN", 12f, Color.WHITE, true))
+        hero.addView(label("Welcome, " + currentName + " • " + currentRole.uppercase(Locale.getDefault()), 13f, Color.LTGRAY))
+        body.addView(hero)
+        body.addView(space(14))
+
+        if (currentRole == "driver" || currentRole == "admin") {
+            val driverCard = card()
+            driverCard.addView(label("DRIVER WORKSPACE", 17f, gold, true))
+            driverCard.addView(label(currentName, 16f, Color.WHITE, true))
+            driverCard.addView(label("Driver ID: " + (auth.currentUser?.uid?.take(8)?.uppercase(Locale.getDefault()) ?: "—"), 11f, Color.LTGRAY))
+            body.addView(driverCard)
+            body.addView(space(8))
+
+            val dutyRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val dutyLabel = label("DUTY OFF", 15f, gold, true)
+            dutyRow.addView(dutyLabel, LinearLayout.LayoutParams(0, dp(48), 1f))
+            val dutyButton = button("OFF  ○")
+            dutyRow.addView(dutyButton, LinearLayout.LayoutParams(dp(116), dp(46)))
+            driverCard.addView(dutyRow)
+            var dutyOn = false
+            fun paintDuty() {
+                dutyLabel.text = if (dutyOn) "DUTY ON" else "DUTY OFF"
+                dutyLabel.setTextColor(if (dutyOn) Color.rgb(70, 210, 125) else gold)
+                dutyButton.text = if (dutyOn) "ON  ●" else "OFF  ○"
+            }
+            dutyButton.setOnClickListener {
+                val next = !dutyOn
+                val uid = auth.currentUser?.uid ?: return@setOnClickListener
+                dutyButton.isEnabled = false
+                db.collection("users").document(uid).update(
+                    mapOf("dutyStatus" to if (next) "on" else "off", "dutyUpdatedAt" to Timestamp.now())
+                ).addOnSuccessListener {
+                    dutyOn = next
+                    paintDuty()
+                    dutyButton.isEnabled = true
+                    if (!next) stopAllDriverGps()
+                    toast(if (next) "Duty switched ON" else "Duty OFF • GPS stop requested")
+                }.addOnFailureListener { error ->
+                    dutyButton.isEnabled = true
+                    toast("Duty update failed: " + error.localizedMessage)
+                }
+            }
+            auth.currentUser?.uid?.let { uid ->
+                db.collection("users").document(uid).get().addOnSuccessListener { doc ->
+                    dutyOn = doc.getString("dutyStatus") == "on"
+                    paintDuty()
+                }
+            }
+
+            val driverActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            driverActions.addView(button("GO TO / MAP").apply { setOnClickListener { openDriverMap() } },
+                LinearLayout.LayoutParams(0, dp(48), 1f))
+            driverActions.addView(space(8))
+            driverActions.addView(button("MY TRIPS").apply { setOnClickListener { showDriverTrips() } },
+                LinearLayout.LayoutParams(0, dp(48), 1f))
+            driverCard.addView(space(8))
+            driverCard.addView(driverActions)
+            driverCard.addView(space(6))
+            driverCard.addView(label("Location sharing starts with an assigned trip and required permission.", 11f, Color.LTGRAY))
+            body.addView(space(14))
         }
-        body.addView(space(10))
-        body.addView(label("Cloud trips are shared with authorized accounts using Firestore.", 11f, Color.GRAY))
+
+        if (currentRole == "admin") {
+            val adminCard = card()
+            adminCard.addView(label("ADMIN WORKSPACE", 18f, gold, true))
+            adminCard.addView(label("Approve accounts, manage roles and assign school / college trips.", 12f, Color.LTGRAY))
+            body.addView(adminCard)
+            body.addView(space(8))
+
+            val counts = label("Loading users…", 13f, Color.WHITE, true)
+            adminCard.addView(counts)
+            val approvals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            adminCard.addView(approvals)
+            approvalsListener = db.collection("users").addSnapshotListener { snapshot, error ->
+                approvals.removeAllViews()
+                if (error != null) {
+                    counts.text = "User list unavailable: " + error.localizedMessage
+                    return@addSnapshotListener
+                }
+                val docs = snapshot?.documents.orEmpty()
+                val drivers = docs.count { it.getString("role") == "driver" }
+                val parents = docs.count { it.getString("role") == "parent" }
+                val pending = docs.count { (it.getString("role") ?: "pending") == "pending" }
+                counts.text = "USERS " + docs.size + " • DRIVERS " + drivers + " • PARENTS " + parents + " • PENDING " + pending
+                docs.sortedWith(compareBy<com.google.firebase.firestore.DocumentSnapshot> {
+                    if ((it.getString("role") ?: "pending") == "pending") 0 else 1
+                }.thenBy { it.getString("displayName") ?: it.getString("email") ?: it.id })
+                    .forEach { user ->
+                        val role = user.getString("role") ?: "pending"
+                        val name = user.getString("displayName") ?: "New account"
+                        val email = user.getString("email") ?: ""
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(10), dp(10), dp(10), dp(10))
+                            setBackgroundColor(Color.rgb(20, 20, 23))
+                        }
+                        row.addView(label(name, 14f, Color.WHITE, true))
+                        row.addView(label(email, 11f, Color.LTGRAY))
+                        row.addView(label("ROLE: " + role.uppercase(Locale.getDefault()), 11f, gold, true))
+                        if (user.id == auth.currentUser?.uid) {
+                            row.addView(label("Signed-in administrator account is protected.", 10f, Color.LTGRAY))
+                        } else {
+                            row.addView(button(if (role == "pending") "APPROVE / ASSIGN ROLE" else "CHANGE ROLE").apply {
+                                setOnClickListener { showRoleDialog(user.id, role) }
+                            }, LinearLayout.LayoutParams(-1, dp(40)))
+                        }
+                        approvals.addView(row)
+                        approvals.addView(space(6))
+                    }
+            }
+
+            val adminActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            adminActions.addView(button("NEW CLOUD TRIP").apply {
+                setOnClickListener { renderAdmin() }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            adminActions.addView(space(8))
+            adminActions.addView(button("ALL TRIPS").apply {
+                setOnClickListener {
+                    currentWorkspace = "Admin"
+                    renderShell("All cloud trips", "Admin trip monitoring and management.", true)
+                    val list = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+                    body.addView(list)
+                    listenTrips(list, "admin")
+                }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            adminCard.addView(space(8))
+            adminCard.addView(adminActions)
+        }
+
+        if (currentRole == "parent") {
+            val parentCard = card()
+            parentCard.addView(label("PARENT WORKSPACE", 18f, gold, true))
+            parentCard.addView(label("View your child's assigned journeys and live trip updates.", 13f, Color.LTGRAY))
+            parentCard.addView(button("MY CHILD'S JOURNEYS").apply { setOnClickListener { renderParent() } },
+                LinearLayout.LayoutParams(-1, dp(48)))
+            body.addView(parentCard)
+        }
+
+        body.addView(space(12))
+        body.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun addRole(title: String, subtitle: String) {
