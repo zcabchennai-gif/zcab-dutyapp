@@ -56,6 +56,8 @@ fun ZCabDutyDashboardScreen(
     onOpenMap: () -> Unit,
     onOpenMyTrips: () -> Unit,
     onOpenDutySchedules: () -> Unit,
+    onOpenBooking: () -> Unit,
+    onOpenBookingApprovals: () -> Unit,
     onChangeUserRole: (ZCabUserItem) -> Unit,
     onNewCloudTrip: () -> Unit,
     onAllTrips: () -> Unit,
@@ -132,7 +134,7 @@ fun ZCabDutyDashboardScreen(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("DRIVER WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(if (userRole.equals("parent", true)) "PARENT WORKSPACE" else "DRIVER WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                         Text(userName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 11.sp)
                         Text(if (isDutyOn) "DUTY ON" else "DUTY OFF",
@@ -153,12 +155,17 @@ fun ZCabDutyDashboardScreen(
                     }
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldActionButton("GO TO / MAP", onOpenMap, Modifier.weight(1f))
-                    GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
+                if (userRole.equals("parent", true)) {
+                    GoldActionButton("BOOK SCHOOL • COLLEGE • OFFICE TRANSPORT", onOpenBooking, Modifier.fillMaxWidth())
+                    GoldActionButton("MY CHILD'S JOURNEYS", onOpenMyTrips, Modifier.fillMaxWidth())
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GoldActionButton("GO TO / MAP", onOpenMap, Modifier.weight(1f))
+                        GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
+                    }
+                    GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
+                    Text("Location sharing starts with an assigned trip and required permission.", color = ZCabMuted, fontSize = 10.sp)
                 }
-                GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
-                Text("Location sharing starts with an assigned trip and required permission.", color = ZCabMuted, fontSize = 10.sp)
             }
         }
 
@@ -215,6 +222,7 @@ fun ZCabDutyDashboardScreen(
                                 }
                             }
                         }
+                        GoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
                         GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth())
                         GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
                         GoldActionButton(
