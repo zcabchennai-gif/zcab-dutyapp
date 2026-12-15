@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
 
     private fun renderAuth(message: String = "") {
         currentWorkspace = null
-        renderShell("Secure sign in", "Z-CAB account access • Admin, Parent and Driver", false)
+        renderShell("Secure sign in", "Z-CAB account access • Admin, Parent, College Student and Driver", false)
         body.addView(label("EMAIL ADDRESS", 12f, gold, true))
         val email = input("Enter email address")
         body.addView(email); body.addView(space(10))
@@ -165,10 +165,10 @@ class MainActivity : ComponentActivity() {
         var requestedRole = "parent"
         val accountType = button("ACCOUNT TYPE: PARENT")
         accountType.setOnClickListener {
-            val roles = arrayOf("Parent", "Driver")
+            val roles = arrayOf("Parent", "College Student", "Driver")
             AlertDialog.Builder(this).setTitle("Choose account type")
                 .setItems(roles) { _, which ->
-                    requestedRole = if (which == 1) "driver" else "parent"
+                    requestedRole = when (which) { 1 -> "student"; 2 -> "driver"; else -> "parent" }
                     accountType.text = "ACCOUNT TYPE: ${requestedRole.uppercase(Locale.getDefault())}"
                 }.show()
         }
@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     currentRole = doc.getString("role") ?: "pending"
                     currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
-                    if (currentRole !in listOf("admin", "parent", "driver")) renderPending() else renderHome()
+                    if (currentRole !in listOf("admin", "parent", "student", "driver")) renderPending() else renderHome()
                 }
             }
             .addOnFailureListener { error ->
@@ -368,7 +368,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onOpenMap = { openDriverMap() },
-                    onOpenMyTrips = { if (currentRole == "parent") renderParent() else showDriverTrips() },
+                    onOpenMyTrips = { if (currentRole in listOf("parent", "student")) renderParent() else showDriverTrips() },
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
@@ -895,8 +895,8 @@ class MainActivity : ComponentActivity() {
 
     // Parent-owned booking requests are stored in Firestore and reviewed by Admin.
     private fun showBooking() {
-        if (currentRole != "parent") {
-            toast("Only approved Parent accounts can request a booking.")
+        if (currentRole !in listOf("parent", "student")) {
+            toast("Only approved Parent or College Student accounts can request a booking.")
             return
         }
         currentWorkspace = "Booking"
@@ -956,6 +956,7 @@ class MainActivity : ComponentActivity() {
                 "notes" to notes.text.toString().trim(),
                 "parentUid" to uid,
                 "parentName" to currentName,
+                "requesterRole" to currentRole,
                 "status" to "Pending",
                 "createdAt" to now,
                 "updatedAt" to now
@@ -1013,7 +1014,7 @@ class MainActivity : ComponentActivity() {
         }
         currentWorkspace = "User Approvals"
         approvalsListener?.remove()
-        renderShell("USER APPROVALS", "Review pending Parent and Driver registrations. Booking approvals remain separate.", true)
+        renderShell("APPROVAL CENTRE", "One place to review Parent, College Student and Driver registrations.", true)
 
         val summary = card()
         summary.addView(label("PENDING ACCOUNT REGISTRATIONS", 14f, gold, true))
@@ -1021,6 +1022,10 @@ class MainActivity : ComponentActivity() {
         body.addView(summary)
         body.addView(space(10))
 
+        val refresh = button("↻  REFRESH APPROVALS")
+        refresh.setOnClickListener { renderUserApprovals() }
+        body.addView(refresh, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(8))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
         list.addView(label("Loading pending accounts…", 12f, Color.LTGRAY))
@@ -1036,12 +1041,26 @@ class MainActivity : ComponentActivity() {
                 val pendingAccounts = snapshot?.documents.orEmpty().sortedBy {
                     it.getString("displayName") ?: it.getString("email") ?: it.id
                 }
-                list.addView(label("PENDING • ${pendingAccounts.size}", 13f, gold, true))
+                val parentCount = pendingAccounts.count { (it.getString("requestedRole") ?: "parent") == "parent" }
+                val studentCount = pendingAccounts.count { it.getString("requestedRole") == "student" }
+                val driverCount = pendingAccounts.count { it.getString("requestedRole") == "driver" }
+                list.addView(label("PENDING TOTAL • ${pendingAccounts.size}", 14f, gold, true))
+                list.addView(label("PARENTS $parentCount     COLLEGE STUDENTS $studentCount     DRIVERS $driverCount", 11f, Color.WHITE, true))
+                list.addView(space(8))
                 if (pendingAccounts.isEmpty()) {
                     list.addView(space(8))
                     list.addView(empty("No pending user registrations."))
                 } else {
-                    pendingAccounts.forEach { doc ->
+                    val categories = listOf(
+                        "PARENT" to pendingAccounts.filter { (it.getString("requestedRole") ?: "parent") == "parent" },
+                        "COLLEGE STUDENT" to pendingAccounts.filter { it.getString("requestedRole") == "student" },
+                        "DRIVER" to pendingAccounts.filter { it.getString("requestedRole") == "driver" },
+                        "OTHER / UNSPECIFIED" to pendingAccounts.filter { (it.getString("requestedRole") ?: "") !in listOf("parent", "student", "driver") }
+                    )
+                    categories.forEach { (category, accounts) ->
+                        if (accounts.isNotEmpty()) {
+                            list.addView(label("$category • ${accounts.size}", 13f, gold, true))
+                            accounts.forEach { doc ->
                         val applicant = card()
                         val name = doc.getString("displayName") ?: "New account"
                         val email = doc.getString("email") ?: "No email"
@@ -1057,7 +1076,11 @@ class MainActivity : ComponentActivity() {
                         }, LinearLayout.LayoutParams(-1, dp(44)))
                         list.addView(applicant)
                         list.addView(space(9))
+                            }
+                        }
                     }
+                    list.addView(space(10))
+                    list.addView(label("Parent-managed students appear in their Parent's booking details; they do not need a separate login.", 11f, Color.LTGRAY))
                 }
             }
 
