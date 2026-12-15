@@ -75,11 +75,6 @@ fun ZCabDutyDashboardScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column {
-            Text("Z-CAB", color = ZCabGold, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text("DUTY MANAGEMENT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        }
-
         Surface(
             color = ZCabCardBg,
             shape = RoundedCornerShape(8.dp),
@@ -178,11 +173,10 @@ fun ZCabDutyDashboardScreen(
                     border = BorderStroke(1.dp, ZCabBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Manage school / college trips and driver schedules.", color = ZCabMuted, fontSize = 11.sp)
 
-                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth(), height = 36)
+                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth(), height = 32)
                         GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth(), height = 36)
                         GoldActionButton(
                             if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
