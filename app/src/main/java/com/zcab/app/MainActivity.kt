@@ -482,18 +482,18 @@ class MainActivity : ComponentActivity() {
         val assignmentGroups = listOf(
             "ANJUMAN SCHOOL • MORNING" to "anjuman_school_morning",
             "ANJUMAN SCHOOL • AFTERNOON" to "anjuman_school_afternoon",
-            "SIET COLLEGE • MORNING" to "siet_college_morning",
-            "SIET COLLEGE • AFTERNOON" to "siet_college_afternoon",
-            "SIET COLLEGE • EVENING" to "siet_college_evening",
-            "SIET COLLEGE • NIGHT" to "siet_college_night",
+            "SIET COLLEGE • MORNING PICKUP / AFTERNOON DROPOFF" to "siet_college_morning",
+            "SIET COLLEGE • AFTERNOON SHIFT" to "siet_college_afternoon",
+            "SIET COLLEGE • EVENING PICKUP / AFTERNOON DROPOFF" to "siet_college_evening",
             "AHI ACADEMY • MORNING" to "ahi_academy",
-            "AHI ACADEMY • AFTERNOON" to "ahi_academy_afternoon"
+            "AHI ACADEMY • AFTERNOON SHIFT" to "ahi_academy_afternoon"
         )
         body.addView(label("DUTY GROUP ASSIGNMENT • MANUAL CONTROL", 15f, gold, true))
         body.addView(label("Admin controls each shift independently. ON = enabled for assignment; OFF = disabled. No midnight auto-switching.", 12f, Color.LTGRAY))
         assignmentGroups.forEach { (groupTitle, groupKey) ->
             val groupCard = card()
-            groupCard.addView(label(groupTitle, 14f, gold, true))
+            val displayedGroupTitle = label(groupTitle, 14f, gold, true)
+            groupCard.addView(displayedGroupTitle)
             val assigned = label("Assigned driver: Not set", 11f, Color.LTGRAY)
             groupCard.addView(assigned)
             val control = Switch(this).apply {
@@ -507,6 +507,7 @@ class MainActivity : ComponentActivity() {
             val groupRef = db.collection("dutyGroupControls").document(groupKey)
             groupRef.get().addOnSuccessListener { doc ->
                 val enabled = doc.getBoolean("enabled") ?: false
+                displayedGroupTitle.text = doc.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
                 control.setOnCheckedChangeListener(null)
                 control.isChecked = enabled
                 control.isEnabled = true
@@ -698,10 +699,13 @@ class MainActivity : ComponentActivity() {
         groupStudentsListener = null
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Group"
-        renderShell(groupTitle, "Student group • maximum 10 students • pickup and drop schedule", true)
+        renderShell(groupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
+        val savedTitle = groupRef.get().addOnSuccessListener { saved ->
+            saved.getString("dutyTitle")?.takeIf { it.isNotBlank() }?.let { renderShell(it, "Driver assigned group • maximum 10 students • pickup and drop schedule", true) }
+        }
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
-        val groupName = input("Group name").apply { setText(groupTitle) }
+        val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
         body.addView(groupName)
         body.addView(dutyOutlineButton("SAVE GROUP NAME") {
             val editedName = groupName.text.toString().trim()
