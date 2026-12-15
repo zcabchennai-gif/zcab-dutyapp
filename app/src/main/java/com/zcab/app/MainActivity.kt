@@ -358,6 +358,8 @@ class MainActivity : ComponentActivity() {
                     onOpenMap = { openDriverMap() },
                     onOpenMyTrips = { showDriverTrips() },
                     onOpenDutySchedules = { showDriverDutySchedules() },
+                    onOpenBooking = { showBooking() },
+                    onOpenBookingApprovals = { renderBookingApprovals() },
                     onChangeUserRole = { member -> showRoleDialog(member.uid, member.role) },
                     onNewCloudTrip = { renderAdmin() },
                     onAllTrips = {
@@ -681,7 +683,7 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Admin"
         usersListener?.remove()
         approvalsListener?.remove()
-        renderShell("Admin workspace", "Approve accounts and create cloud trip assignments.", true)
+        renderShell("Admin workspace", "Approve accounts, review bookings and create cloud trip assignments.", true)
 
         body.addView(label("USER APPROVAL & ROLE MANAGEMENT", 13f, gold, true))
         body.addView(label("Review every account and assign or change its access role.", 12f, Color.LTGRAY))
@@ -721,6 +723,13 @@ class MainActivity : ComponentActivity() {
                 approvals.addView(space(8))
             }
         }
+
+        body.addView(space(12))
+        body.addView(label("BOOKING APPROVALS", 13f, gold, true))
+        body.addView(label("Review School, College and Office transport requests.", 12f, Color.LTGRAY))
+        body.addView(button("OPEN BOOKING APPROVALS").apply {
+            setOnClickListener { renderBookingApprovals() }
+        }, LinearLayout.LayoutParams(-1, dp(46)))
 
         body.addView(space(18))
         body.addView(label("NEW CLOUD TRIP", 13f, gold, true))
@@ -856,6 +865,195 @@ class MainActivity : ComponentActivity() {
                 }
             }
             .show()
+    }
+
+    private fun showBooking() {
+        if (currentRole != "parent") {
+            toast("Only approved Parent accounts can request a booking.")
+            return
+        }
+        currentWorkspace = "Booking"
+        renderShell("Transport booking", "Request School, College or Office pickup and drop service.", true)
+
+        val types = arrayOf("School", "College", "Office")
+        var selectedType = "School"
+        val typeChoice = button("BOOKING TYPE: SCHOOL")
+        typeChoice.setOnClickListener {
+            AlertDialog.Builder(this).setTitle("Select booking type")
+                .setItems(types) { _, which ->
+                    selectedType = types[which]
+                    typeChoice.text = "BOOKING TYPE: ${selectedType.uppercase(Locale.getDefault())}"
+                }.show()
+        }
+        val month = input("Month and year (e.g. December 2026)")
+        val passenger = input("Student / passenger name")
+        val institution = input("School / college / office name")
+        val contact = input("Parent / contact phone number").apply { inputType = 3 }
+        val pickupAddress = input("Pickup address / Google Maps link")
+        val dropAddress = input("Drop address / Google Maps link")
+        val pickupTime = input("Pickup time (e.g. 7:00 AM)")
+        val dropTime = input("Drop time (e.g. 8:00 AM)")
+        val notes = input("Additional details (optional)")
+        listOf(typeChoice, month, passenger, institution, contact, pickupAddress, dropAddress, pickupTime, dropTime, notes).forEach {
+            body.addView(it)
+            body.addView(space(8))
+        }
+        val submit = button("SUBMIT BOOKING REQUEST")
+        submit.setOnClickListener {
+            val uid = auth.currentUser?.uid
+            val p = passenger.text.toString().trim()
+            val org = institution.text.toString().trim()
+            val phone = contact.text.toString().trim()
+            val monthValue = month.text.toString().trim()
+            val from = pickupAddress.text.toString().trim()
+            val to = dropAddress.text.toString().trim()
+            val pickup = pickupTime.text.toString().trim()
+            val drop = dropTime.text.toString().trim()
+            if (uid == null || monthValue.isBlank() || p.isBlank() || org.isBlank() ||
+                phone.isBlank() || from.isBlank() || to.isBlank() || pickup.isBlank() || drop.isBlank()) {
+                toast("Complete all required booking details.")
+                return@setOnClickListener
+            }
+            submit.isEnabled = false
+            val now = Timestamp.now()
+            val request = hashMapOf<String, Any>(
+                "bookingType" to selectedType,
+                "monthLabel" to monthValue,
+                "passengerName" to p,
+                "institutionName" to org,
+                "contactNumber" to phone,
+                "pickupAddress" to from,
+                "dropAddress" to to,
+                "pickupTime" to pickup,
+                "dropTime" to drop,
+                "notes" to notes.text.toString().trim(),
+                "parentUid" to uid,
+                "parentName" to currentName,
+                "status" to "Pending",
+                "createdAt" to now,
+                "updatedAt" to now
+            )
+            db.collection("bookings").add(request)
+                .addOnSuccessListener {
+                    toast("Booking request submitted for Admin approval.")
+                    renderBooking()
+                }
+                .addOnFailureListener { error ->
+                    submit.isEnabled = true
+                    toast("Booking could not be submitted: ${error.localizedMessage}")
+                }
+        }
+        body.addView(submit, LinearLayout.LayoutParams(-1, dp(50)))
+        body.addView(space(20))
+        body.addView(label("MY BOOKING REQUESTS", 13f, gold, true))
+        val history = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(history)
+        refreshBookingHistory(history)
+    }
+
+    private fun renderBooking() = showBooking()
+
+    private fun refreshBookingHistory(container: LinearLayout) {
+        val uid = auth.currentUser?.uid ?: return
+        db.collection("bookings").whereEqualTo("parentUid", uid).get()
+            .addOnSuccessListener { snapshot ->
+                container.removeAllViews()
+                val requests = snapshot.documents.sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }
+                if (requests.isEmpty()) {
+                    container.addView(empty("No booking requests submitted yet."))
+                } else requests.forEach { doc ->
+                    val item = card()
+                    item.addView(label("${doc.getString("bookingType") ?: "Transport"} • ${doc.getString("monthLabel") ?: ""}", 14f, gold, true))
+                    item.addView(label(doc.getString("passengerName") ?: "Passenger", 15f, Color.WHITE, true))
+                    item.addView(label(doc.getString("institutionName") ?: "", 12f, Color.LTGRAY))
+                    item.addView(label("Pickup: ${doc.getString("pickupAddress") ?: ""} • ${doc.getString("pickupTime") ?: ""}", 11f, Color.LTGRAY))
+                    item.addView(label("Drop: ${doc.getString("dropAddress") ?: ""} • ${doc.getString("dropTime") ?: ""}", 11f, Color.LTGRAY))
+                    item.addView(label("STATUS: ${(doc.getString("status") ?: "Pending").uppercase(Locale.getDefault())}", 12f, gold, true))
+                    container.addView(item)
+                    container.addView(space(8))
+                }
+            }
+            .addOnFailureListener { error ->
+                container.removeAllViews()
+                container.addView(empty("Unable to load booking requests: ${error.localizedMessage}"))
+            }
+    }
+
+    private fun renderBookingApprovals() {
+        if (currentRole != "admin") {
+            toast("Only Admin can approve booking requests.")
+            return
+        }
+        currentWorkspace = "Booking Approvals"
+        approvalsListener?.remove()
+        renderShell("BOOKING APPROVALS", "Review School, College and Office transport requests.", true)
+        body.addView(label("BOOKING DETAILS • ADMIN REVIEW", 13f, gold, true))
+        body.addView(label("Columns: Type, Month, Passenger, Institution, Contact, Pickup, Drop, Timings and Status.", 11f, Color.LTGRAY))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+        approvalsListener = db.collection("bookings")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                list.removeAllViews()
+                if (error != null) {
+                    list.addView(empty("Unable to load booking requests: ${error.localizedMessage}"))
+                    return@addSnapshotListener
+                }
+                val docs = snapshot?.documents.orEmpty()
+                if (docs.isEmpty()) list.addView(empty("No booking requests yet."))
+                docs.forEach { doc ->
+                    val item = card()
+                    fun detail(column: String, value: String) {
+                        item.addView(label(column.uppercase(Locale.getDefault()), 10f, gold, true))
+                        item.addView(label(value.ifBlank { "Not provided" }, 12f, Color.WHITE))
+                        item.addView(space(4))
+                    }
+                    detail("Booking ID", doc.id.take(10))
+                    detail("Booking type", doc.getString("bookingType") ?: "")
+                    detail("Month / year", doc.getString("monthLabel") ?: "")
+                    detail("Student / passenger", doc.getString("passengerName") ?: "")
+                    detail("School / college / office", doc.getString("institutionName") ?: "")
+                    detail("Parent / contact", doc.getString("contactNumber") ?: "")
+                    detail("Pickup location", doc.getString("pickupAddress") ?: "")
+                    detail("Drop location", doc.getString("dropAddress") ?: "")
+                    detail("Pickup time", doc.getString("pickupTime") ?: "")
+                    detail("Drop time", doc.getString("dropTime") ?: "")
+                    detail("Parent account", doc.getString("parentName") ?: "")
+                    detail("Additional details", doc.getString("notes") ?: "")
+                    val status = doc.getString("status") ?: "Pending"
+                    item.addView(label("STATUS: ${status.uppercase(Locale.getDefault())}", 12f, gold, true))
+                    if (status == "Pending") {
+                        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                        actions.addView(button("APPROVE").apply {
+                            setOnClickListener { updateBookingStatus(doc.id, "Approved") }
+                        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                        actions.addView(space(8))
+                        actions.addView(button("REJECT").apply {
+                            setOnClickListener { updateBookingStatus(doc.id, "Rejected") }
+                        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                        item.addView(space(8))
+                        item.addView(actions)
+                    }
+                    list.addView(item)
+                    list.addView(space(10))
+                }
+            }
+    }
+
+    private fun updateBookingStatus(bookingId: String, status: String) {
+        if (currentRole != "admin" || status !in listOf("Approved", "Rejected")) {
+            toast("Booking approval is not permitted.")
+            return
+        }
+        db.collection("bookings").document(bookingId).update(
+            mapOf(
+                "status" to status,
+                "reviewedBy" to (auth.currentUser?.uid ?: ""),
+                "reviewedAt" to Timestamp.now(),
+                "updatedAt" to Timestamp.now()
+            )
+        ).addOnSuccessListener { toast("Booking $status") }
+            .addOnFailureListener { error -> toast("Booking update failed: ${error.localizedMessage}") }
     }
 
     private fun showRoleDialog(uid: String, currentAccountRole: String) {
