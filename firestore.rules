@@ -82,14 +82,35 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /dutyGroups/{groupId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.driverUid == request.auth.uid);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'groupName', 'driverUid', 'driverName', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'groupName', 'driverUid', 'driverName', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.groupName is string
+        && request.resource.data.driverUid is string
+        && userRole(request.resource.data.driverUid) == 'driver'
+        && request.resource.data.driverName is string
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if isAdmin();
+    }
+
     match /dutySchedules/{scheduleId} {
       allow read: if isAdmin()
         || (signedIn() && resource.data.driverUid == request.auth.uid);
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
-          'scheduleKey', 'title', 'studentName', 'locationUrl',
-          'pickupTime', 'dropTime', 'driverUid', 'driverName',
-          'createdBy', 'createdAt', 'updatedAt'
+          'scheduleKey', 'groupId', 'groupName', 'title', 'monthLabel', 'studentName',
+          'locationUrl', 'pickupTime', 'pickupLocation', 'dropTime', 'dropLocation',
+          'parentContact', 'notes', 'driverUid', 'driverName', 'createdBy',
+          'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
           'scheduleKey', 'title', 'studentName', 'locationUrl',
