@@ -80,11 +80,6 @@ fun ZCabDutyDashboardScreen(
             Text("DUTY MANAGEMENT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Z-CAB DUTY MANAGEMENT", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Driver operations and Admin controls in one dashboard.", color = ZCabMuted, fontSize = 13.sp)
-        }
-
         Surface(
             color = ZCabCardBg,
             shape = RoundedCornerShape(8.dp),
