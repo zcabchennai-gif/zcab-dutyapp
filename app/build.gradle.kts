@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
 }
 
@@ -11,8 +12,8 @@ android {
         applicationId = "com.zcab.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "3.5.0"
+        versionCode = 8
+        versionName = "3.6.0"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
@@ -28,7 +29,13 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2025.12.00"))\n    implementation("androidx.activity:activity-compose:1.12.2")\n    implementation("androidx.compose.ui:ui")\n    implementation("androidx.compose.ui:ui-tooling-preview")\n    implementation("androidx.compose.material3:material3")\n    implementation("androidx.compose.animation:animation")\n    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
+    implementation("androidx.activity:activity-compose:1.12.2")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.animation:animation")
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.android.gms:play-services-location:21.3.0")
