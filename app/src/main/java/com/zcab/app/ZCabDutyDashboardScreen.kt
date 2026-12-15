@@ -29,7 +29,8 @@ data class ZCabUserItem(
     val uid: String,
     val name: String,
     val email: String,
-    val role: String
+    val role: String,
+    val requestedRole: String = ""
 )
 
 data class ZCabTripItem(
@@ -58,7 +59,7 @@ fun ZCabDutyDashboardScreen(
     onOpenDutySchedules: () -> Unit,
     onOpenBooking: () -> Unit,
     onOpenBookingApprovals: () -> Unit,
-    onChangeUserRole: (ZCabUserItem) -> Unit,
+    onApproveDriver: (ZCabUserItem) -> Unit,
     onNewCloudTrip: () -> Unit,
     onAllTrips: () -> Unit,
     onManageMonthlySchedules: () -> Unit,
@@ -201,29 +202,27 @@ fun ZCabDutyDashboardScreen(
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Approve accounts, manage roles and assign school / college trips.", color = ZCabMuted, fontSize = 11.sp)
-                        Text("USERS ${users.size} • DRIVERS $drivers • PARENTS $parents • PENDING $pending",
+                        Text("Approve new Driver applications and manage transport operations.", color = ZCabMuted, fontSize = 11.sp)
+                        val pendingDrivers = users.filter {
+                            it.role.equals("pending", true) && it.requestedRole.equals("driver", true)
+                        }
+                        Text("PENDING DRIVER APPLICATIONS • ${pendingDrivers.size}",
                             color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-
-                        users.forEach { member ->
-                            Surface(
-                                color = ZCabInnerCardBg,
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, ZCabBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(member.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text(member.email, color = ZCabMuted, fontSize = 11.sp)
-                                    Text("ROLE: ${member.role.uppercase()}", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    if (member.role.equals("admin", true)) {
-                                        Text("Signed-in administrator account is protected.", color = ZCabMuted, fontSize = 10.sp)
-                                    } else {
-                                        GoldActionButton(
-                                            if (member.role.equals("pending", true)) "APPROVE / ASSIGN ROLE" else "CHANGE ROLE",
-                                            { onChangeUserRole(member) },
-                                            Modifier.fillMaxWidth()
-                                        )
+                        if (pendingDrivers.isEmpty()) {
+                            Text("No pending Driver applications.", color = ZCabMuted, fontSize = 12.sp)
+                        } else {
+                            pendingDrivers.forEach { applicant ->
+                                Surface(
+                                    color = ZCabInnerCardBg,
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(1.dp, ZCabBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(applicant.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(applicant.email, color = ZCabMuted, fontSize = 11.sp)
+                                        Text("APPLICATION: DRIVER • PENDING", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        GoldActionButton("APPROVE DRIVER", { onApproveDriver(applicant) }, Modifier.fillMaxWidth())
                                     }
                                 }
                             }
