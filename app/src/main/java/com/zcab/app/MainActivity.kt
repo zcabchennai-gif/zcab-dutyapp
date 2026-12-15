@@ -1175,8 +1175,8 @@ class MainActivity : ComponentActivity() {
             toast("You cannot change your own administrator role")
             return
         }
-        val roles = arrayOf("Pending", "Parent", "Driver", "Admin")
-        val values = arrayOf("pending", "parent", "driver", "admin")
+        val roles = arrayOf("Pending", "Parent", "College Student", "Driver", "Admin")
+        val values = arrayOf("pending", "parent", "student", "driver", "admin")
         val selected = values.indexOf(currentAccountRole).coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle("Assign account role")
