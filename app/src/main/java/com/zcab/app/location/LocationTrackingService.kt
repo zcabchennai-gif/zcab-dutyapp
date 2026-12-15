@@ -29,6 +29,7 @@ class LocationTrackingService : Service() {
     private lateinit var fused: FusedLocationProviderClient
     private val db by lazy { FirebaseFirestore.getInstance() }
     private var activeTripId: String? = null
+    private var activeScheduleId: String? = null
     private var callback: LocationCallback? = null
 
     override fun onCreate() {
@@ -47,12 +48,13 @@ class LocationTrackingService : Service() {
             ACTION_START -> {
                 val tripId = intent.getStringExtra(EXTRA_TRIP_ID).orEmpty()
                 val student = intent.getStringExtra(EXTRA_STUDENT_NAME).orEmpty()
-                if (tripId.isBlank() || !hasLocationPermission()) {
+                val scheduleId = intent.getStringExtra(EXTRA_SCHEDULE_ID).orEmpty()
+                if ((tripId.isBlank() && scheduleId.isBlank()) || !hasLocationPermission()) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 startForegroundNotice(student)
-                beginTracking(tripId)
+                if (scheduleId.isNotBlank()) beginScheduleTracking(scheduleId) else beginTracking(tripId)
             }
             ACTION_STOP -> {
                 stopUpdates()
@@ -133,10 +135,29 @@ class LocationTrackingService : Service() {
         }
     }
 
+    private fun beginScheduleTracking(scheduleId: String) {
+        if (activeScheduleId == scheduleId && callback != null) return
+        stopUpdates(); activeScheduleId = scheduleId
+        val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 12_000L).setMinUpdateIntervalMillis(8_000L).setMinUpdateDistanceMeters(25f).build()
+        val locationCallback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val location = result.lastLocation ?: return
+                val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+                db.collection("dutySchedules").document(scheduleId).get().addOnSuccessListener { schedule ->
+                    if (!schedule.exists() || schedule.getString("driverUid") != uid || schedule.getString("driverProgress") in listOf("REACHED_DESTINATION", "COMPLETED")) { stopUpdates(); stopForegroundCompat(); stopSelf(); return@addOnSuccessListener }
+                    val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
+                    db.collection("dutySchedules").document(scheduleId).update(mapOf("driverLat" to location.latitude, "driverLng" to location.longitude, "driverSpeedKmh" to speed, "isTrackingLive" to true, "locationUpdatedAt" to FieldValue.serverTimestamp()))
+                }
+            }
+        }
+        callback = locationCallback
+        try { fused.requestLocationUpdates(request, locationCallback, Looper.getMainLooper()) } catch (_: SecurityException) { stopSelf() }
+    }
     private fun stopUpdates() {
         callback?.let { fused.removeLocationUpdates(it) }
         callback = null
         activeTripId = null
+        activeScheduleId = null
     }
 
     private fun stopForegroundCompat() {
@@ -156,6 +177,7 @@ class LocationTrackingService : Service() {
         const val ACTION_STOP = "com.zcab.app.location.STOP"
         const val EXTRA_TRIP_ID = "trip_id"
         const val EXTRA_STUDENT_NAME = "student_name"
+        const val EXTRA_SCHEDULE_ID = "schedule_id"
         private const val CHANNEL_ID = "zcab_live_gps"
         private const val NOTIFICATION_ID = 731
     }
