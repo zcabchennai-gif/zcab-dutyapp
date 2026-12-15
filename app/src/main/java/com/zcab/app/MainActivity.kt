@@ -385,6 +385,10 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, dp(48), 1f))
             adminCard.addView(space(8))
             adminCard.addView(adminActions)
+            adminCard.addView(space(8))
+            adminCard.addView(button("ADMIN DUTY & SCHOOL SCHEDULES").apply {
+                setOnClickListener { renderDutyAdmin() }
+            }, LinearLayout.LayoutParams(-1, dp(48)))
         }
 
         if (currentRole == "parent") {
@@ -399,6 +403,150 @@ class MainActivity : Activity() {
         body.addView(space(12))
         body.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } },
             LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun renderDutyAdmin() {
+        if (currentRole != "admin") {
+            toast("Only an administrator can manage driver duty schedules")
+            return
+        }
+        currentWorkspace = "Admin Duty"
+        renderShell("ADMIN WORKSPACE", "Driver duty control and school / college schedules.", true)
+
+        val driverCard = card()
+        driverCard.addView(label("DRIVER DUTY CONTROL", 15f, gold, true))
+        val driverChoice = button("SELECT APPROVED DRIVER")
+        val dutyStatus = label("Select a driver to view duty status.", 13f, Color.LTGRAY)
+        driverCard.addView(driverChoice)
+        driverCard.addView(space(8))
+        driverCard.addView(dutyStatus)
+        driverCard.addView(space(8))
+        val dutySwitch = button("DUTY ON / OFF")
+        driverCard.addView(dutySwitch, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(driverCard)
+        body.addView(space(14))
+
+        val drivers = mutableListOf<AccountOption>()
+        var selectedDriver: AccountOption? = null
+        db.collection("users").whereEqualTo("role", "driver").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                toast("Unable to load drivers: ${error.localizedMessage}")
+                return@addSnapshotListener
+            }
+            drivers.clear()
+            drivers.addAll(snapshot?.documents.orEmpty().map { doc ->
+                AccountOption(doc.getString("uid") ?: doc.id,
+                    doc.getString("displayName") ?: "",
+                    doc.getString("email") ?: "", "driver")
+            })
+            if (selectedDriver == null) driverChoice.text = "SELECT APPROVED DRIVER (${drivers.size})"
+        }
+        driverChoice.setOnClickListener {
+            if (drivers.isEmpty()) toast("No approved Driver accounts found.")
+            else AlertDialog.Builder(this).setTitle("Select Driver")
+                .setItems(drivers.map { it.display() + " • " + it.email }.toTypedArray()) { _, which ->
+                    selectedDriver = drivers[which]
+                    dutyStatus.text = "Selected: ${selectedDriver!!.display()}"
+                    db.collection("users").document(selectedDriver!!.uid).get().addOnSuccessListener { doc ->
+                        val on = doc.getString("dutyStatus") == "on"
+                        dutyStatus.text = "DRIVER: ${selectedDriver!!.display()} • DUTY ${if (on) "ON" else "OFF"}"
+                        dutySwitch.text = if (on) "SWITCH DUTY OFF" else "SWITCH DUTY ON"
+                    }
+                }.show()
+        }
+        dutySwitch.setOnClickListener {
+            val driver = selectedDriver ?: run { toast("Select a driver first."); return@setOnClickListener }
+            val ref = db.collection("users").document(driver.uid)
+            ref.get().addOnSuccessListener { doc ->
+                val next = doc.getString("dutyStatus") != "on"
+                ref.update(mapOf(
+                    "dutyStatus" to if (next) "on" else "off",
+                    "dutyUpdatedAt" to Timestamp.now()
+                )).addOnSuccessListener {
+                    dutyStatus.text = "DRIVER: ${driver.display()} • DUTY ${if (next) "ON" else "OFF"}"
+                    dutySwitch.text = if (next) "SWITCH DUTY OFF" else "SWITCH DUTY ON"
+                    if (!next) stopDriverGpsByUid(driver.uid)
+                    toast("Driver duty switched ${if (next) "ON" else "OFF"}")
+                }.addOnFailureListener { e -> toast("Duty update failed: ${e.localizedMessage}") }
+            }.addOnFailureListener { e -> toast("Could not read driver status: ${e.localizedMessage}") }
+        }
+
+        body.addView(label("SCHOOL & COLLEGE DUTY SCHEDULES", 15f, gold, true))
+        body.addView(label("Choose a driver above, then save the student, map URL and pickup/drop times for each duty.", 12f, Color.LTGRAY))
+        body.addView(space(8))
+
+        fun addScheduleCard(title: String, scheduleKey: String) {
+            val box = card()
+            box.addView(label(title, 16f, gold, true))
+            val student = input("Student name")
+            val location = input("Google Maps / location URL")
+            val pickup = input("Pickup time (e.g. 7:00 AM)")
+            val drop = input("Drop time (e.g. 8:00 AM)")
+            listOf(student, location, pickup, drop).forEach {
+                box.addView(it)
+                box.addView(space(7))
+            }
+            val saved = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(saved)
+            val save = button("SAVE $title")
+            save.setOnClickListener {
+                val driver = selectedDriver
+                val studentName = student.text.toString().trim()
+                val locationUrl = location.text.toString().trim()
+                val pickupTime = pickup.text.toString().trim()
+                val dropTime = drop.text.toString().trim()
+                if (driver == null || studentName.isBlank() || locationUrl.isBlank() || pickupTime.isBlank() || dropTime.isBlank()) {
+                    toast("Select a driver and complete all four fields.")
+                    return@setOnClickListener
+                }
+                val data = hashMapOf<String, Any>(
+                    "scheduleKey" to scheduleKey,
+                    "title" to title,
+                    "studentName" to studentName,
+                    "locationUrl" to locationUrl,
+                    "pickupTime" to pickupTime,
+                    "dropTime" to dropTime,
+                    "driverUid" to driver.uid,
+                    "driverName" to driver.display(),
+                    "createdBy" to auth.currentUser!!.uid,
+                    "updatedAt" to Timestamp.now(),
+                    "createdAt" to Timestamp.now()
+                )
+                save.isEnabled = false
+                db.collection("dutySchedules").document("${driver.uid}_$scheduleKey").set(data)
+                    .addOnSuccessListener {
+                        save.isEnabled = true
+                        toast("$title schedule saved")
+                    }.addOnFailureListener { e ->
+                        save.isEnabled = true
+                        toast("Schedule save failed: ${e.localizedMessage}")
+                    }
+            }
+            box.addView(save, LinearLayout.LayoutParams(-1, dp(46)))
+            body.addView(box)
+            body.addView(space(10))
+        }
+
+        addScheduleCard("ANJUMAN SCHOOL", "anjuman_school")
+        addScheduleCard("SIET COLLEGE MORNING", "siet_college_morning")
+        addScheduleCard("SIET COLLEGE EVENING", "siet_college_evening")
+
+        val back = button("BACK TO DASHBOARD")
+        back.setOnClickListener { renderHome() }
+        body.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun stopDriverGpsByUid(driverUid: String) {
+        db.collection("trips").whereEqualTo("driverUid", driverUid).get()
+            .addOnSuccessListener { snapshot ->
+                snapshot.documents.filter { it.getLong("step") in listOf(1L, 2L) }.forEach { trip ->
+                    stopGpsService(trip.id)
+                    trip.reference.update(mapOf(
+                        "isTrackingLive" to false,
+                        "locationUpdatedAt" to Timestamp.now()
+                    ))
+                }
+            }
     }
 
     private fun addRole(title: String, subtitle: String) {
