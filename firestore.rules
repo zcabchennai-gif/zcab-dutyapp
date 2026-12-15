@@ -18,10 +18,12 @@ service cloud.firestore {
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.role == 'pending'
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'requestedRole', 'createdAt'])
         && request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt'])
         && request.resource.data.displayName is string
         && request.resource.data.email is string
+        && (!request.resource.data.keys().hasAny(['requestedRole'])
+          || request.resource.data.requestedRole in ['parent', 'driver'])
         && request.resource.data.createdAt is timestamp;
 
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
