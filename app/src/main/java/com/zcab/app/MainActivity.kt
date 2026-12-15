@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var approvalsListener: ListenerRegistration? = null
     private var pendingGpsTripId: String? = null
     private var pendingGpsStudentName: String = ""
+    private var pendingScheduleId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,9 +75,12 @@ class MainActivity : ComponentActivity() {
         if (requestCode == GPS_PERMISSION_REQUEST) {
             val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
             val id = pendingGpsTripId
-            if (granted && !id.isNullOrBlank()) startGpsService(id, pendingGpsStudentName)
+            val scheduleId = pendingScheduleId
+            if (granted && !scheduleId.isNullOrBlank()) startScheduleGpsService(scheduleId, pendingGpsStudentName)
+            else if (granted && !id.isNullOrBlank()) startGpsService(id, pendingGpsStudentName)
             else toast("Location permission denied. Live GPS is not shared.")
             pendingGpsTripId = null
+            pendingScheduleId = null
             pendingGpsStudentName = ""
         }
     }
@@ -615,38 +619,116 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
+    private var pendingScheduleId: String? = null
+
+    private fun requestGpsForSchedule(scheduleId: String, studentName: String) {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) { startScheduleGpsService(scheduleId, studentName); return }
+        pendingScheduleId = scheduleId
+        pendingGpsStudentName = studentName
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        requestPermissions(permissions.toTypedArray(), GPS_PERMISSION_REQUEST)
+    }
+
+    private fun startScheduleGpsService(scheduleId: String, studentName: String) {
+        val serviceIntent = Intent(this, LocationTrackingService::class.java).apply {
+            action = LocationTrackingService.ACTION_START
+            putExtra(LocationTrackingService.EXTRA_SCHEDULE_ID, scheduleId)
+            putExtra(LocationTrackingService.EXTRA_STUDENT_NAME, studentName)
+        }
+        try { ContextCompat.startForegroundService(this, serviceIntent); toast("Live location sharing started") }
+        catch (e: Exception) { toast("Unable to start live GPS: " + e.localizedMessage) }
+    }
+
+    private fun driverMilestoneAlert(title: String, message: String) {
+        try {
+            val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 100)
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 700)
+            AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK", null).show()
+        } catch (_: Exception) { toast(message) }
+    }
+
     private fun showDriverDutyGroup(groupId: String, groupName: String) {
         currentWorkspace = "Driver Duty Group"
         renderShell(groupName, "MY DUTY SCHEDULES • PICKUP & DROP", true)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
-        db.collection("dutySchedules").whereEqualTo("groupId", groupId).whereEqualTo("driverUid", auth.currentUser?.uid ?: "").get().addOnSuccessListener { snapshot ->
-            val schedules = snapshot.documents.sortedBy { it.getString("studentName") ?: "" }
-            if (schedules.isEmpty()) list.addView(empty("No student duties saved in this group yet."))
-            schedules.forEach { doc ->
-                val item = card()
-                item.addView(label(doc.getString("studentName") ?: "Student", 16f, Color.WHITE, true))
-                val month = doc.getString("monthLabel").orEmpty()
-                if (month.isNotBlank()) item.addView(label("MONTH: " + month, 11f, Color.LTGRAY))
-                item.addView(space(8)); item.addView(label("PICKUP", 13f, gold, true))
-                item.addView(label("Time: " + (doc.getString("pickupTime") ?: "Not set"), 12f, Color.LTGRAY))
-                val pickupPlace = doc.getString("pickupLocation") ?: doc.getString("locationUrl").orEmpty()
-                item.addView(label("Location: " + (pickupPlace.ifBlank { "Not set" }), 11f, Color.LTGRAY))
-                item.addView(button("OPEN PICKUP MAP").apply { setOnClickListener { openScheduleLocation(pickupPlace, "pickup") } })
-                item.addView(space(8)); item.addView(label("DROP", 13f, gold, true))
-                item.addView(label("Time: " + (doc.getString("dropTime") ?: "Not set"), 12f, Color.LTGRAY))
-                val dropPlace = doc.getString("dropLocation").orEmpty()
-                item.addView(label("Location: " + (dropPlace.ifBlank { "Not set" }), 11f, Color.LTGRAY))
-                item.addView(button("OPEN DROP MAP").apply { setOnClickListener { openScheduleLocation(dropPlace, "drop") } })
-                val contact = doc.getString("parentContact").orEmpty()
-                val noteText = doc.getString("notes").orEmpty()
-                if (contact.isNotBlank()) item.addView(label("PARENT CONTACT: " + contact, 11f, Color.LTGRAY))
-                if (noteText.isNotBlank()) item.addView(label("NOTES: " + noteText, 11f, Color.LTGRAY))
-                list.addView(item); list.addView(space(10))
+        db.collection("dutySchedules").whereEqualTo("groupId", groupId)
+            .whereEqualTo("driverUid", auth.currentUser?.uid ?: "")
+            .addSnapshotListener { snapshot, error ->
+                list.removeAllViews()
+                if (error != null) { list.addView(empty("Unable to load schedules: " + error.localizedMessage)); return@addSnapshotListener }
+                val schedules = snapshot?.documents.orEmpty().sortedBy { it.getString("studentName") ?: "" }
+                if (schedules.isEmpty()) list.addView(empty("No student duties saved in this group yet."))
+                schedules.forEach { doc ->
+                    val student = doc.getString("studentName") ?: "Student"
+                    val pickupPlace = doc.getString("pickupLocation") ?: doc.getString("locationUrl").orEmpty()
+                    val dropPlace = doc.getString("dropLocation").orEmpty()
+                    val contact = doc.getString("parentContact").orEmpty()
+                    val progress = doc.getString("driverProgress") ?: "NOT_STARTED"
+                    val item = card()
+                    item.addView(label(student, 17f, Color.WHITE, true))
+                    val month = doc.getString("monthLabel").orEmpty()
+                    if (month.isNotBlank()) item.addView(label("MONTH: " + month, 11f, Color.LTGRAY))
+                    item.addView(space(8))
+                    item.addView(label("PICKUP • " + (doc.getString("pickupTime") ?: "Not set"), 14f, gold, true))
+                    item.addView(label("Location: " + pickupPlace.ifBlank { "Not set" }, 11f, Color.LTGRAY))
+                    item.addView(button("🧭  NAVIGATE TO PICKUP").apply { setOnClickListener { openScheduleLocation(pickupPlace, "pickup") } })
+                    if (contact.isNotBlank()) item.addView(button("📞  CALL PARENT").apply {
+                        setOnClickListener {
+                            val number = contact.filter { it.isDigit() || it == '+' }
+                            if (number.isBlank()) toast("Parent contact number is invalid")
+                            else try { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number))) }
+                            catch (_: Exception) { toast("Unable to open phone dialler") }
+                        }
+                    })
+                    item.addView(button(if (doc.getBoolean("isTrackingLive") == true) "📍  LIVE LOCATION SHARING ON" else "📍  START LIVE LOCATION").apply {
+                        setOnClickListener { requestGpsForSchedule(doc.id, student) }
+                    })
+                    item.addView(button("🗺️  VIEW DRIVER LIVE LOCATION").apply {
+                        setOnClickListener {
+                            doc.reference.get().addOnSuccessListener { latest ->
+                                val lat = latest.getDouble("driverLat")
+                                val lng = latest.getDouble("driverLng")
+                                if (lat == null || lng == null) toast("Live location not available yet")
+                                else startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=" + lat + "," + lng)))
+                            }
+                        }
+                    })
+                    item.addView(button("🟢  PICKUP POINT ARRIVED").apply {
+                        isEnabled = progress == "NOT_STARTED"
+                        setOnClickListener {
+                            doc.reference.update(mapOf("driverProgress" to "PICKUP_ARRIVED", "pickupArrivedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
+                                .addOnSuccessListener { driverMilestoneAlert("Pickup point arrived", student + " • Pickup point reached.") }
+                                .addOnFailureListener { e -> toast("Update failed: " + e.localizedMessage) }
+                        }
+                    })
+                    item.addView(space(8))
+                    item.addView(label("DROP • " + (doc.getString("dropTime") ?: "Not set"), 14f, gold, true))
+                    item.addView(label("Location: " + dropPlace.ifBlank { "Not set" }, 11f, Color.LTGRAY))
+                    item.addView(button("🧭  NAVIGATE TO DROP").apply { setOnClickListener { openScheduleLocation(dropPlace, "drop") } })
+                    item.addView(button("🏁  REACHED DESTINATION / SCHOOL").apply {
+                        isEnabled = progress != "REACHED_DESTINATION" && progress != "COMPLETED"
+                        setOnClickListener {
+                            doc.reference.update(mapOf("driverProgress" to "REACHED_DESTINATION", "destinationReachedAt" to Timestamp.now(), "isTrackingLive" to false, "updatedAt" to Timestamp.now()))
+                                .addOnSuccessListener {
+                                    stopGpsService(doc.id)
+                                    driverMilestoneAlert("Reached destination", student + " has reached the school / destination.")
+                                }
+                                .addOnFailureListener { e -> toast("Update failed: " + e.localizedMessage) }
+                        }
+                    })
+                    if (contact.isNotBlank()) item.addView(label("PARENT CONTACT: " + contact, 11f, Color.LTGRAY))
+                    val notes = doc.getString("notes").orEmpty()
+                    if (notes.isNotBlank()) item.addView(label("NOTES: " + notes, 11f, Color.LTGRAY))
+                    item.addView(label("DUTY STATUS: " + progress.replace("_", " "), 11f, gold, true))
+                    list.addView(item); list.addView(space(10))
+                }
             }
-        }.addOnFailureListener { e -> list.addView(empty("Unable to load student schedules: " + e.localizedMessage)) }
+        body.addView(button("BACK TO DUTY GROUPS").apply { setOnClickListener { showDriverDutySchedules() } }, LinearLayout.LayoutParams(-1, dp(48)))
     }
-
     private fun showScheduleRouteSteps(doc: com.google.firebase.firestore.DocumentSnapshot) {
         val title = doc.getString("title") ?: "Duty"
         val month = doc.getString("monthLabel") ?: "Month not specified"
