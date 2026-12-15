@@ -24,6 +24,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import android.webkit.WebView
@@ -474,6 +475,80 @@ class MainActivity : ComponentActivity() {
         body.addView(label("Choose a driver and add each student separately for the selected month. Multiple students can be saved under each duty group.", 12f, Color.LTGRAY))
         body.addView(space(8))
 
+        // Each duty owns an independent set of student-safety feature switches.
+        val dutyFeatureGroups = listOf(
+            "ANJUMAN SCHOOL" to "anjuman_school",
+            "SIET COLLEGE MORNING" to "siet_college_morning",
+            "SIET COLLEGE EVENING" to "siet_college_evening",
+            "AHI ACADEMY" to "ahi_academy"
+        )
+        val featureOptions = listOf(
+            "attendanceEnabled" to "Daily attendance and absence",
+            "pickupConfirmationEnabled" to "Pickup confirmation with time and location",
+            "institutionArrivalDepartureEnabled" to "School / college arrival and departure",
+            "dropoffConfirmationEnabled" to "Drop-off confirmation with time and location",
+            "lateDelayRecordsEnabled" to "Late arrival and delay records",
+            "safetyIncidentReportsEnabled" to "Safety or incident reports",
+            "guardianNotificationsHistoryEnabled" to "Guardian notifications and trip history"
+        )
+        body.addView(label("STUDENT SAFETY & GUARDIAN SETTINGS", 15f, gold, true))
+        body.addView(label("Each duty has independent switches. Changes to Anjuman do not change SIET or AHI Academy.", 12f, Color.LTGRAY))
+        dutyFeatureGroups.forEach { (dutyTitle, dutyKey) ->
+            val settingsCard = card()
+            settingsCard.addView(label(dutyTitle, 15f, gold, true))
+            settingsCard.addView(label("Feature controls • Default: ENABLED", 11f, Color.LTGRAY))
+            val switches = mutableMapOf<String, Switch>()
+            featureOptions.forEach { (field, caption) ->
+                val toggle = Switch(this).apply {
+                    text = caption
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    isChecked = true
+                }
+                switches[field] = toggle
+                settingsCard.addView(toggle)
+            }
+            val settingsRef = db.collection("dutyFeatureSettings").document(dutyKey)
+            settingsRef.get().addOnSuccessListener { snapshot ->
+                featureOptions.forEach { (field, _) ->
+                    switches[field]?.let { control ->
+                        control.setOnCheckedChangeListener(null)
+                        control.isChecked = snapshot.getBoolean(field) ?: true
+                    }
+                }
+                featureOptions.forEach { (field, _) ->
+                    switches[field]?.setOnCheckedChangeListener { _, enabled ->
+                        val payload = hashMapOf<String, Any>(
+                            field to enabled,
+                            "dutyKey" to dutyKey,
+                            "dutyTitle" to dutyTitle,
+                            "updatedAt" to Timestamp.now(),
+                            "updatedBy" to (auth.currentUser?.uid ?: "")
+                        )
+                        settingsRef.set(payload, com.google.firebase.firestore.SetOptions.merge())
+                            .addOnSuccessListener { toast("$dutyTitle: ${if (enabled) "enabled" else "disabled"}") }
+                            .addOnFailureListener { error ->
+                                switches[field]?.setOnCheckedChangeListener(null)
+                                switches[field]?.isChecked = !enabled
+                                toast("Setting update failed: ${error.localizedMessage}")
+                                switches[field]?.setOnCheckedChangeListener { _, next ->
+                                    settingsRef.set(
+                                        mapOf(field to next, "dutyKey" to dutyKey, "dutyTitle" to dutyTitle,
+                                            "updatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: "")),
+                                        com.google.firebase.firestore.SetOptions.merge()
+                                    )
+                                }
+                            }
+                    }
+                }
+            }.addOnFailureListener { error ->
+                toast("Unable to load $dutyTitle settings: ${error.localizedMessage}")
+            }
+            settingsCard.addView(space(6))
+            body.addView(settingsCard)
+            body.addView(space(10))
+        }
+
         fun addScheduleCard(title: String, scheduleKey: String) {
             val box = card()
             box.addView(label(title, 16f, gold, true))
@@ -533,6 +608,7 @@ class MainActivity : ComponentActivity() {
         addScheduleCard("ANJUMAN SCHOOL", "anjuman_school")
         addScheduleCard("SIET COLLEGE MORNING", "siet_college_morning")
         addScheduleCard("SIET COLLEGE EVENING", "siet_college_evening")
+        addScheduleCard("AHI ACADEMY", "ahi_academy")
 
         val back = button("BACK TO DASHBOARD")
         back.setOnClickListener { renderHome() }
