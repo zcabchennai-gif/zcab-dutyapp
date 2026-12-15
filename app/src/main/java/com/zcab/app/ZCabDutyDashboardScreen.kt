@@ -193,6 +193,13 @@ fun ZCabDutyDashboardScreen(
         }
 
         if (isAdmin) {
+            // Keep monthly schedules one tap away on the Admin dashboard,
+            // rather than hiding the entry inside the expandable admin panel.
+            GoldActionButton(
+                "MONTHLY STUDENT DUTY SCHEDULES",
+                onManageMonthlySchedules,
+                Modifier.fillMaxWidth()
+            )
             AnimatedVisibility(visible = adminExpanded) {
                 Surface(
                     color = ZCabCardBg,
@@ -228,7 +235,6 @@ fun ZCabDutyDashboardScreen(
                             }
                         }
                         GoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
-                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth())
                         GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
                         GoldActionButton(
                             if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
