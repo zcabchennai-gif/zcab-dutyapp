@@ -695,7 +695,7 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Admin"
         usersListener?.remove()
         approvalsListener?.remove()
-        renderShell("Admin workspace", "Approve accounts, review bookings and create cloud trip assignments.", true)
+        renderShell("Admin workspace", "Approve Driver applications, review bookings and create cloud trip assignments.", true)
 
         body.addView(label("DRIVER APPROVAL", 13f, gold, true))
         body.addView(label("Review new Driver applications. Only approved Drivers can be assigned to trips and duty schedules.", 12f, Color.LTGRAY))
