@@ -136,22 +136,28 @@ fun ZCabDutyDashboardScreen(
                     Column(Modifier.weight(1f)) {
                         Text(if (userRole.equals("parent", true)) "PARENT WORKSPACE" else "DRIVER WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                         Text(userName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 11.sp)
-                        Text(if (isDutyOn) "DUTY ON" else "DUTY OFF",
-                            color = if (isDutyOn) ZCabGreen else ZCabMuted,
-                            fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        if (!userRole.equals("parent", true)) {
+                            Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 11.sp)
+                            Text(if (isDutyOn) "DUTY ON" else "DUTY OFF",
+                                color = if (isDutyOn) ZCabGreen else ZCabMuted,
+                                fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        } else {
+                            Text("BOOKING & JOURNEY MANAGEMENT", color = ZCabMuted, fontSize = 11.sp)
+                        }
                     }
-                    Button(
-                        onClick = { onToggleDuty(!isDutyOn) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isDutyOn) ZCabGold else ZCabInnerCardBg,
-                            contentColor = if (isDutyOn) ZCabGoldText else Color.White
-                        ),
-                        border = BorderStroke(1.dp, ZCabGold),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        modifier = Modifier.height(40.dp)
-                    ) {
-                        Text(if (isDutyOn) "ON •" else "OFF ◦", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    if (!userRole.equals("parent", true)) {
+                        Button(
+                            onClick = { onToggleDuty(!isDutyOn) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isDutyOn) ZCabGold else ZCabInnerCardBg,
+                                contentColor = if (isDutyOn) ZCabGoldText else Color.White
+                            ),
+                            border = BorderStroke(1.dp, ZCabGold),
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier.height(40.dp)
+                        ) {
+                            Text(if (isDutyOn) "ON •" else "OFF ◦", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
                     }
                 }
 
