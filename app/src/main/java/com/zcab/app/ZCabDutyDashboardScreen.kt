@@ -178,16 +178,17 @@ fun ZCabDutyDashboardScreen(
                     border = BorderStroke(1.dp, ZCabBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Manage school / college trips and driver schedules.", color = ZCabMuted, fontSize = 11.sp)
 
-                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth())
-                        GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
+                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth(), height = 36)
+                        GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth(), height = 36)
                         GoldActionButton(
                             if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
                             { tripsExpanded = !tripsExpanded },
-                            Modifier.fillMaxWidth()
+                            Modifier.fillMaxWidth(),
+                            height = 36
                         )
                         if (tripsExpanded) {
                             Text("ALL CLOUD TRIPS • ${trips.size}", color = ZCabGold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
@@ -224,13 +225,13 @@ fun ZCabDutyDashboardScreen(
 }
 
 @Composable
-private fun GoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, height: Int = 42) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
         shape = RoundedCornerShape(6.dp),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-        modifier = modifier.height(42.dp)
+        modifier = modifier.height(height.dp)
     ) {
         Text(text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.2.sp)
     }
