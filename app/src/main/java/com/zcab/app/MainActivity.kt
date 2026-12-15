@@ -511,17 +511,30 @@ class MainActivity : ComponentActivity() {
                 val driverName = doc.getString("driverName") ?: "Not set"
                 assigned.text = "Assigned driver: $driverName"
                 control.setOnCheckedChangeListener { _, next ->
-                    val driver = selectedDriver
-                    if (next && driver == null) {
-                        control.setOnCheckedChangeListener(null)
-                        control.isChecked = false
-                        control.setOnCheckedChangeListener { _, checked ->
-                            saveDutyGroupControl(groupRef, groupKey, groupTitle, checked, selectedDriver, control, assigned)
+                    groupRef.get().addOnSuccessListener { current ->
+                        val savedUid = current.getString("driverUid")
+                        val savedName = current.getString("driverName") ?: "Assigned driver"
+                        if (next && savedUid.isNullOrBlank()) {
+                            control.setOnCheckedChangeListener(null)
+                            control.isChecked = false
+                            control.text = "DUTY GROUP OFF"
+                            control.setOnCheckedChangeListener { _, checked ->
+                                if (checked) {
+                                    toast("Assign a driver in MANAGE STUDENT GROUP before enabling.")
+                                    control.isChecked = false
+                                } else saveDutyGroupControl(groupRef, groupKey, groupTitle, false, null, control, assigned)
+                            }
+                            toast("Assign a driver in MANAGE STUDENT GROUP before enabling.")
+                            return@addOnSuccessListener
                         }
-                        toast("Select an approved driver before enabling this duty.")
-                        return@setOnCheckedChangeListener
+                        val groupDriver = if (savedUid.isNullOrBlank()) null else (drivers.firstOrNull { it.uid == savedUid }
+                            ?: AccountOption(savedUid, savedName, "", "driver"))
+                        saveDutyGroupControl(groupRef, groupKey, groupTitle, next, groupDriver, control, assigned)
+                    }.addOnFailureListener { e ->
+                        control.setOnCheckedChangeListener(null)
+                        control.isChecked = !next
+                        toast("Could not verify group assignment: ${e.localizedMessage}")
                     }
-                    saveDutyGroupControl(groupRef, groupKey, groupTitle, next, driver, control, assigned)
                 }
             }.addOnFailureListener { error ->
                 control.isEnabled = false
