@@ -195,7 +195,7 @@ fun ZCabDutyDashboardScreen(
         if (isAdmin) {
             // Keep monthly schedules one tap away on the Admin dashboard,
             // rather than hiding the entry inside the expandable admin panel.
-            GoldActionButton(
+            CompactGoldActionButton(
                 "MONTHLY STUDENT DUTY SCHEDULES",
                 onManageMonthlySchedules,
                 Modifier.fillMaxWidth()
@@ -207,7 +207,7 @@ fun ZCabDutyDashboardScreen(
                     border = BorderStroke(1.dp, ZCabBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Approve new Driver applications and manage transport operations.", color = ZCabMuted, fontSize = 11.sp)
                         val pendingDrivers = users.filter {
@@ -229,14 +229,14 @@ fun ZCabDutyDashboardScreen(
                                         Text(applicant.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         Text(applicant.email, color = ZCabMuted, fontSize = 11.sp)
                                         Text("APPLICATION: DRIVER • PENDING", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        GoldActionButton("APPROVE DRIVER", { onApproveDriver(applicant) }, Modifier.fillMaxWidth())
+                                        CompactGoldActionButton("APPROVE DRIVER", { onApproveDriver(applicant) }, Modifier.fillMaxWidth())
                                     }
                                 }
                             }
                         }
-                        GoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
-                        GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
-                        GoldActionButton(
+                        CompactGoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
+                        CompactGoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
+                        CompactGoldActionButton(
                             if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
                             { tripsExpanded = !tripsExpanded },
                             Modifier.fillMaxWidth()
@@ -272,6 +272,20 @@ fun ZCabDutyDashboardScreen(
 
         GoldActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
         Text("SECURE ACCOUNT • Role: ${userRole.lowercase()}", color = ZCabMuted, fontSize = 10.sp)
+    }
+}
+
+
+@Composable
+private fun CompactGoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
+        shape = RoundedCornerShape(6.dp),
+        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
+        modifier = modifier.height(32.dp)
+    ) {
+        Text(text, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp)
     }
 }
 
