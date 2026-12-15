@@ -94,7 +94,7 @@ service cloud.firestore {
         ])
         && request.resource.data.groupName is string
         && request.resource.data.driverUid is string
-        && userRole(request.resource.data.driverUid) == 'driver'
+        && (request.resource.data.driverUid == '' || userRole(request.resource.data.driverUid) == 'driver')
         && request.resource.data.driverName is string
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt is timestamp
