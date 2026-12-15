@@ -17,6 +17,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.core.content.ContextCompat
 import com.zcab.app.location.LocationTrackingService
 import com.google.firebase.Timestamp
@@ -274,8 +276,8 @@ class MainActivity : Activity() {
             }
             val dutyLabel = label("DUTY OFF", 15f, gold, true)
             dutyRow.addView(dutyLabel, LinearLayout.LayoutParams(0, dp(48), 1f))
-            val dutyButton = button("OFF  ○")
-            dutyRow.addView(dutyButton, LinearLayout.LayoutParams(dp(116), dp(46)))
+            val dutyButton = button("OFF  ○").apply { textSize = 12f; isAllCaps = true }
+            dutyRow.addView(dutyButton, LinearLayout.LayoutParams(dp(88), dp(38)))
             driverCard.addView(dutyRow)
             var dutyOn = false
             fun paintDuty() {
@@ -309,20 +311,39 @@ class MainActivity : Activity() {
 
             val driverActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             driverActions.addView(button("GO TO / MAP").apply { setOnClickListener { openDriverMap() } },
-                LinearLayout.LayoutParams(0, dp(48), 1f))
-            driverActions.addView(space(8))
+                LinearLayout.LayoutParams(0, dp(40), 1f))
+            driverActions.addView(space(6))
             driverActions.addView(button("MY TRIPS").apply { setOnClickListener { showDriverTrips() } },
-                LinearLayout.LayoutParams(0, dp(48), 1f))
-            driverCard.addView(space(8))
+                LinearLayout.LayoutParams(0, dp(40), 1f))
+            driverCard.addView(space(6))
             driverCard.addView(driverActions)
             driverCard.addView(space(6))
             driverCard.addView(button("MY DUTY SCHEDULES  •  PICKUP & DROP").apply {
                 setOnClickListener { showDriverDutySchedules() }
-            }, LinearLayout.LayoutParams(-1, dp(48)))
+            }, LinearLayout.LayoutParams(-1, dp(40)))
             driverCard.addView(space(6))
             driverCard.addView(label("Location sharing starts with an assigned trip and required permission.", 11f, Color.LTGRAY))
-            body.addView(space(14))
+            body.addView(space(10))
         }
+
+        // Large central map panel: OpenStreetMap view works without a Maps SDK key.
+        val mapCard = card()
+        mapCard.addView(label("LIVE MAP • CHENNAI", 16f, gold, true))
+        mapCard.addView(label("Open the map to view roads and plan pickups.", 11f, Color.LTGRAY))
+        val mapView = WebView(this).apply {
+            setBackgroundColor(Color.rgb(18, 22, 30))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = WebViewClient()
+            loadUrl("https://www.openstreetmap.org/#map=15/13.0550/80.2670")
+        }
+        mapCard.addView(mapView, LinearLayout.LayoutParams(-1, dp(250)))
+        mapCard.addView(button("OPEN MAP FULL SCREEN").apply {
+            textSize = 12f
+            setOnClickListener { openDriverMap() }
+        }, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(mapCard)
+        body.addView(space(12))
 
         if (currentRole == "admin") {
             val adminCard = card()
@@ -390,8 +411,8 @@ class MainActivity : Activity() {
             adminCard.addView(space(8))
             adminCard.addView(adminActions)
             adminCard.addView(space(8))
-            val adminSwitch = button("ADMIN WORKSPACE  OFF  ○")
-            adminCard.addView(adminSwitch, LinearLayout.LayoutParams(-1, dp(48)))
+            val adminSwitch = button("ADMIN WORKSPACE  OFF  ○").apply { textSize = 12f }
+            adminCard.addView(adminSwitch, LinearLayout.LayoutParams(-1, dp(38)))
             adminSwitch.setOnClickListener {
                 adminSwitch.isEnabled = false
                 adminSwitch.text = "ADMIN WORKSPACE  ON  ●"
@@ -429,8 +450,8 @@ class MainActivity : Activity() {
         driverCard.addView(space(8))
         driverCard.addView(dutyStatus)
         driverCard.addView(space(8))
-        val dutySwitch = button("DUTY ON / OFF")
-        driverCard.addView(dutySwitch, LinearLayout.LayoutParams(-1, dp(46)))
+        val dutySwitch = button("DUTY ON / OFF").apply { textSize = 12f }
+        driverCard.addView(dutySwitch, LinearLayout.LayoutParams(-1, dp(38)))
         body.addView(driverCard)
         body.addView(space(14))
 
