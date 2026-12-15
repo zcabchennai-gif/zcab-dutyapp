@@ -1,0 +1,230 @@
+package com.zcab.app
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val ZCabBlack = Color(0xFF0D0D0F)
+private val ZCabCardBg = Color(0xFF1A1A1D)
+private val ZCabInnerCardBg = Color(0xFF131316)
+private val ZCabGold = Color(0xFFD4AF37)
+private val ZCabGoldText = Color(0xFF111111)
+private val ZCabBorder = Color(0xFF2C2C30)
+private val ZCabGreen = Color(0xFF34C759)
+private val ZCabMuted = Color(0xFFB0B0B5)
+
+data class ZCabUserItem(
+    val uid: String,
+    val name: String,
+    val email: String,
+    val role: String
+)
+
+@Composable
+fun ZCabDutyDashboardScreen(
+    userName: String,
+    driverId: String,
+    userRole: String,
+    isAdmin: Boolean,
+    isDutyOn: Boolean,
+    planLabel: String,
+    users: List<ZCabUserItem>,
+    onToggleDuty: (Boolean) -> Unit,
+    onOpenMap: () -> Unit,
+    onOpenMyTrips: () -> Unit,
+    onOpenDutySchedules: () -> Unit,
+    onChangeUserRole: (ZCabUserItem) -> Unit,
+    onNewCloudTrip: () -> Unit,
+    onAllTrips: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    var adminExpanded by remember { mutableStateOf(true) }
+    val scroll = rememberScrollState()
+    val drivers = users.count { it.role.equals("driver", true) }
+    val parents = users.count { it.role.equals("parent", true) }
+    val pending = users.count { it.role.equals("pending", true) }
+
+    Column(
+        Modifier.fillMaxSize()
+            .background(ZCabBlack)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(scroll)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column {
+            Text("Z-CAB", color = ZCabGold, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("DUTY MANAGEMENT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Z-CAB DUTY MANAGEMENT", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Driver operations and Admin controls in one dashboard.", color = ZCabMuted, fontSize = 13.sp)
+        }
+
+        Surface(
+            color = ZCabCardBg,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, ZCabBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Z-CAB", color = ZCabGold, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text(if (isAdmin) "ONE DASHBOARD • DRIVER + ADMIN" else "DRIVER DUTY DASHBOARD",
+                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Welcome, $userName • ${userRole.uppercase()}",
+                        color = ZCabMuted, fontSize = 12.sp)
+                }
+                if (isAdmin) {
+                    OutlinedButton(
+                        onClick = { adminExpanded = !adminExpanded },
+                        border = BorderStroke(1.dp, ZCabGold),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (adminExpanded) ZCabInnerCardBg else ZCabGold,
+                            contentColor = if (adminExpanded) ZCabGold else ZCabGoldText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(if (adminExpanded) "HIDE ADMIN" else "SHOW ADMIN",
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        Surface(
+            color = ZCabCardBg,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, ZCabBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("DRIVER WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(userName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 11.sp)
+                        Text(if (isDutyOn) "DUTY ON" else "DUTY OFF",
+                            color = if (isDutyOn) ZCabGreen else ZCabMuted,
+                            fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Button(
+                        onClick = { onToggleDuty(!isDutyOn) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDutyOn) ZCabGold else ZCabInnerCardBg,
+                            contentColor = if (isDutyOn) ZCabGoldText else Color.White
+                        ),
+                        border = BorderStroke(1.dp, ZCabGold),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier.height(40.dp)
+                    ) {
+                        Text(if (isDutyOn) "ON •" else "OFF ◦", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GoldActionButton("GO TO / MAP", onOpenMap, Modifier.weight(1f))
+                    GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
+                }
+                GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
+                Text("Location sharing starts with an assigned trip and required permission.", color = ZCabMuted, fontSize = 10.sp)
+            }
+        }
+
+        Surface(
+            color = ZCabInnerCardBg,
+            shape = RoundedCornerShape(6.dp),
+            border = BorderStroke(1.dp, ZCabGold.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Z-CAB FLEET STATUS", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(planLabel, color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+
+        if (isAdmin) {
+            AnimatedVisibility(visible = adminExpanded) {
+                Surface(
+                    color = ZCabCardBg,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Approve accounts, manage roles and assign school / college trips.", color = ZCabMuted, fontSize = 11.sp)
+                        Text("USERS ${users.size} • DRIVERS $drivers • PARENTS $parents • PENDING $pending",
+                            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+
+                        users.forEach { member ->
+                            Surface(
+                                color = ZCabInnerCardBg,
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, ZCabBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(member.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(member.email, color = ZCabMuted, fontSize = 11.sp)
+                                    Text("ROLE: ${member.role.uppercase()}", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    if (member.role.equals("admin", true)) {
+                                        Text("Signed-in administrator account is protected.", color = ZCabMuted, fontSize = 10.sp)
+                                    } else {
+                                        GoldActionButton(
+                                            if (member.role.equals("pending", true)) "APPROVE / ASSIGN ROLE" else "CHANGE ROLE",
+                                            { onChangeUserRole(member) },
+                                            Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.weight(1f))
+                            GoldActionButton("ALL TRIPS", onAllTrips, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        GoldActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
+        Text("SECURE ACCOUNT • Role: ${userRole.lowercase()}", color = ZCabMuted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun GoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
+        shape = RoundedCornerShape(6.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+        modifier = modifier.height(42.dp)
+    ) {
+        Text(text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.2.sp)
+    }
+}
