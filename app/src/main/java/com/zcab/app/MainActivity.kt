@@ -421,10 +421,10 @@ class MainActivity : ComponentActivity() {
         createGroup.setOnClickListener {
             val driver = selectedDriver
             val name = groupName.text.toString().trim()
-            if (driver == null || name.isBlank()) { toast("Select a driver and enter a group name."); return@setOnClickListener }
+            if (name.isBlank()) { toast("Enter a group name."); return@setOnClickListener }
             val now = Timestamp.now()
             val data = hashMapOf<String, Any>(
-                "groupName" to name, "driverUid" to driver.uid, "driverName" to driver.display(),
+                "groupName" to name, "driverUid" to "", "driverName" to "Not assigned",
                 "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to now, "updatedAt" to now
             )
             createGroup.isEnabled = false
@@ -437,14 +437,12 @@ class MainActivity : ComponentActivity() {
         body.addView(createGroup, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(space(6))
         fun createPresetGroup(presetName: String) {
-            val driver = selectedDriver
-            if (driver == null) { toast("Select an approved driver first."); return }
-            db.collection("dutyGroups").whereEqualTo("driverUid", driver.uid).whereEqualTo("groupName", presetName).get()
+            db.collection("dutyGroups").whereEqualTo("groupName", presetName).get()
                 .addOnSuccessListener { existing ->
-                    if (!existing.isEmpty) { toast(presetName + " already exists for this driver."); return@addOnSuccessListener }
+                    if (!existing.isEmpty) { toast(presetName + " group already exists."); return@addOnSuccessListener }
                     val now = Timestamp.now()
                     val data = hashMapOf<String, Any>(
-                        "groupName" to presetName, "driverUid" to driver.uid, "driverName" to driver.display(),
+                        "groupName" to presetName, "driverUid" to "", "driverName" to "Not assigned",
                         "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to now, "updatedAt" to now
                     )
                     db.collection("dutyGroups").add(data)
@@ -474,6 +472,27 @@ class MainActivity : ComponentActivity() {
                 val groupCard = card()
                 groupCard.addView(label((if (name.contains("ANJUMAN", ignoreCase = true)) "👥  " else if (name.contains("SIET", ignoreCase = true)) "🎓  " else "▦  ") + name, 16f, gold, true))
                 groupCard.addView(label("DRIVER: " + (group.getString("driverName") ?: "Not assigned"), 11f, Color.LTGRAY))
+                groupCard.addView(button("ASSIGN / CHANGE DRIVER").apply {
+                    setOnClickListener {
+                        if (drivers.isEmpty()) { toast("No approved Driver accounts found."); return@setOnClickListener }
+                        AlertDialog.Builder(this@MainActivity).setTitle("Assign driver to " + name)
+                            .setItems((listOf("UNASSIGN DRIVER") + drivers.map { it.display() + " • " + it.email }).toTypedArray()) { _, which ->
+                                val chosen = if (which == 0) null else drivers[which - 1]
+                                val driverUid = chosen?.uid ?: ""
+                                val driverName = chosen?.display() ?: "Not assigned"
+                                val updates = mapOf<String, Any>("driverUid" to driverUid, "driverName" to driverName, "updatedAt" to Timestamp.now())
+                                group.reference.update(updates).addOnSuccessListener {
+                                    db.collection("dutySchedules").whereEqualTo("groupId", groupId).get()
+                                        .addOnSuccessListener { schedules ->
+                                            val batch = db.batch()
+                                            schedules.documents.forEach { batch.update(it.reference, "driverUid", driverUid, "driverName", driverName) }
+                                            batch.commit().addOnSuccessListener { toast("Group driver assignment updated") }
+                                                .addOnFailureListener { e -> toast("Schedule assignment update failed: " + e.localizedMessage) }
+                                        }.addOnFailureListener { e -> toast("Could not update saved schedules: " + e.localizedMessage) }
+                                }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
+                            }.show()
+                    }
+                })
                 groupCard.addView(space(8))
                 val month = input("Month and year")
                 val student = input("1. Student Name")
