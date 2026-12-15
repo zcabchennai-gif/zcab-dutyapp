@@ -115,6 +115,31 @@ service cloud.firestore {
     }
 
 
+    match /dutyFeatureSettings/{dutyKey} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'dutyKey', 'dutyTitle', 'updatedAt', 'updatedBy',
+          'attendanceEnabled', 'pickupConfirmationEnabled',
+          'institutionArrivalDepartureEnabled', 'dropoffConfirmationEnabled',
+          'lateDelayRecordsEnabled', 'safetyIncidentReportsEnabled',
+          'guardianNotificationsHistoryEnabled'
+        ])
+        && request.resource.data.keys().hasAll(['dutyKey', 'dutyTitle', 'updatedAt', 'updatedBy'])
+        && request.resource.data.dutyKey == dutyKey
+        && request.resource.data.dutyTitle is string
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && (!request.resource.data.keys().hasAny(['attendanceEnabled']) || request.resource.data.attendanceEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['pickupConfirmationEnabled']) || request.resource.data.pickupConfirmationEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['institutionArrivalDepartureEnabled']) || request.resource.data.institutionArrivalDepartureEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['dropoffConfirmationEnabled']) || request.resource.data.dropoffConfirmationEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['lateDelayRecordsEnabled']) || request.resource.data.lateDelayRecordsEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['safetyIncidentReportsEnabled']) || request.resource.data.safetyIncidentReportsEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['guardianNotificationsHistoryEnabled']) || request.resource.data.guardianNotificationsHistoryEnabled is bool);
+      allow delete: if isAdmin();
+    }
+
     match /bookings/{bookingId} {
       // A Parent can submit a request and read only their own requests.
       // Admin can review all requests and change only the review fields.
