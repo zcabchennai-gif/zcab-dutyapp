@@ -703,6 +703,7 @@ class MainActivity : ComponentActivity() {
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
         val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
+        groupRef.get().addOnSuccessListener { saved -> groupName.setText(saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle) }
         body.addView(groupName)
         body.addView(dutyOutlineButton("SAVE GROUP NAME") {
             val editedName = groupName.text.toString().trim()
@@ -718,7 +719,10 @@ class MainActivity : ComponentActivity() {
         val assign = dutyOutlineButton("ASSIGN DRIVER") {
             if (driverOptions.isEmpty()) toast("No approved drivers found.") else AlertDialog.Builder(this).setTitle("Assign group driver").setItems(driverOptions.map { it.display() + " • " + it.email }.toTypedArray()) { _, index ->
                 val d = driverOptions[index]
-                groupRef.set(mapOf("dutyKey" to groupKey, "dutyTitle" to groupTitle, "driverUid" to d.uid, "driverName" to d.display(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { chosenDriver = d; assigned.text = "Assigned driver: " + d.display(); toast("Driver assigned") }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
+                groupRef.get().addOnSuccessListener { saved ->
+                    val savedTitle = saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
+                    groupRef.set(mapOf("dutyKey" to groupKey, "dutyTitle" to savedTitle, "driverUid" to d.uid, "driverName" to d.display(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { chosenDriver = d; assigned.text = "Assigned driver: " + d.display(); toast("Driver assigned") }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
+                }.addOnFailureListener { e -> toast("Could not load group name: " + e.localizedMessage) }
             }.show()
         }
         body.addView(assign, LinearLayout.LayoutParams(-1, dp(42)))
@@ -803,18 +807,20 @@ class MainActivity : ComponentActivity() {
         assigned: TextView
     ) {
         val uid = auth.currentUser?.uid ?: return
-        val payload = hashMapOf<String, Any>(
-            "dutyKey" to groupKey,
-            "dutyTitle" to groupTitle,
-            "enabled" to enabled,
-            "updatedBy" to uid,
-            "updatedAt" to Timestamp.now()
-        )
-        if (driver != null) {
-            payload["driverUid"] = driver.uid
-            payload["driverName"] = driver.display()
-        }
-        ref.set(payload, com.google.firebase.firestore.SetOptions.merge())
+        ref.get().addOnSuccessListener { saved ->
+            val savedTitle = saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
+            val payload = hashMapOf<String, Any>(
+                "dutyKey" to groupKey,
+                "dutyTitle" to savedTitle,
+                "enabled" to enabled,
+                "updatedBy" to uid,
+                "updatedAt" to Timestamp.now()
+            )
+            if (driver != null) {
+                payload["driverUid"] = driver.uid
+                payload["driverName"] = driver.display()
+            }
+            ref.set(payload, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener {
                 control.text = if (enabled) "DUTY GROUP ON" else "DUTY GROUP OFF"
                 if (driver != null) assigned.text = "Assigned driver: ${driver.display()}"
@@ -829,6 +835,11 @@ class MainActivity : ComponentActivity() {
                 }
                 toast("Duty group update failed: ${error.localizedMessage}")
             }
+        }.addOnFailureListener { error ->
+            control.setOnCheckedChangeListener(null)
+            control.isChecked = !enabled
+            toast("Could not load saved group settings: ${error.localizedMessage}")
+        }
     }
 
     private fun showDriverDutySchedules() {
