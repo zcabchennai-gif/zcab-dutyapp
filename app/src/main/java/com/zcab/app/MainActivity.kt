@@ -162,7 +162,17 @@ class MainActivity : ComponentActivity() {
         val email = input("Email address")
         val password = input("Password (minimum 6 characters)").apply { inputType = 129 }
         val confirm = input("Confirm password").apply { inputType = 129 }
-        listOf(name, email, password, confirm).forEach { body.addView(it); body.addView(space(10)) }
+        var requestedRole = "parent"
+        val accountType = button("ACCOUNT TYPE: PARENT")
+        accountType.setOnClickListener {
+            val roles = arrayOf("Parent", "Driver")
+            AlertDialog.Builder(this).setTitle("Choose account type")
+                .setItems(roles) { _, which ->
+                    requestedRole = if (which == 1) "driver" else "parent"
+                    accountType.text = "ACCOUNT TYPE: ${requestedRole.uppercase(Locale.getDefault())}"
+                }.show()
+        }
+        listOf(name, email, accountType, password, confirm).forEach { body.addView(it); body.addView(space(10)) }
         val create = button("REGISTER")
         create.setOnClickListener {
             val n = name.text.toString().trim()
@@ -184,7 +194,8 @@ class MainActivity : ComponentActivity() {
                         } else {
                             val profile = hashMapOf<String, Any>(
                                 "uid" to user.uid, "displayName" to n, "email" to e,
-                                "role" to "pending", "createdAt" to Timestamp.now()
+                                "role" to "pending", "requestedRole" to requestedRole,
+                                "createdAt" to Timestamp.now()
                             )
                             db.collection("users").document(user.uid).set(profile)
                                 .addOnSuccessListener { currentName = n; currentRole = "pending"; renderPending() }
@@ -685,44 +696,42 @@ class MainActivity : ComponentActivity() {
         approvalsListener?.remove()
         renderShell("Admin workspace", "Approve accounts, review bookings and create cloud trip assignments.", true)
 
-        body.addView(label("USER APPROVAL & ROLE MANAGEMENT", 13f, gold, true))
-        body.addView(label("Review every account and assign or change its access role.", 12f, Color.LTGRAY))
-        val approvals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(approvals)
-        approvalsListener = db.collection("users").addSnapshotListener { snapshot, error ->
-            approvals.removeAllViews()
-            if (error != null) {
-                approvals.addView(empty("Unable to load accounts: ${error.localizedMessage}"))
-                return@addSnapshotListener
-            }
-            val accounts = snapshot?.documents.orEmpty().sortedWith(
-                compareBy<com.google.firebase.firestore.DocumentSnapshot> {
-                    if (it.getString("role") == "pending") 0 else 1
-                }.thenBy { it.getString("displayName") ?: it.getString("email") ?: it.id }
-            )
-            if (accounts.isEmpty()) approvals.addView(empty("No registered accounts yet."))
-            accounts.forEach { user ->
-                val account = card()
-                val name = user.getString("displayName") ?: "New account"
-                val email = user.getString("email") ?: ""
-                val role = user.getString("role") ?: "pending"
-                val isSelf = user.id == auth.currentUser?.uid
-                account.addView(label(name, 16f, Color.WHITE, true))
-                account.addView(label(email, 12f, Color.LTGRAY))
-                account.addView(space(5))
-                account.addView(label("CURRENT ROLE: ${role.uppercase(Locale.getDefault())}", 12f, gold, true))
-                if (isSelf) {
-                    account.addView(label("Your signed-in administrator account is protected from role changes.", 11f, Color.LTGRAY))
-                } else {
-                    account.addView(space(6))
-                    account.addView(button(if (role == "pending") "APPROVE / ASSIGN ROLE" else "CHANGE ROLE").apply {
-                        setOnClickListener { showRoleDialog(user.id, role) }
-                    }, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(label("DRIVER APPROVAL", 13f, gold, true))
+        body.addView(label("Review new Driver applications. Only approved Drivers can be assigned to trips and duty schedules.", 12f, Color.LTGRAY))
+        val driverApplications = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(driverApplications)
+        approvalsListener = db.collection("users")
+            .whereEqualTo("role", "pending")
+            .addSnapshotListener { snapshot, error ->
+                driverApplications.removeAllViews()
+                if (error != null) {
+                    driverApplications.addView(empty("Unable to load Driver applications: ${error.localizedMessage}"))
+                    return@addSnapshotListener
                 }
-                approvals.addView(account)
-                approvals.addView(space(8))
+                val applicants = snapshot?.documents.orEmpty()
+                    .filter { it.getString("requestedRole") == "driver" }
+                    .sortedBy { it.getString("displayName") ?: it.getString("email") ?: it.id }
+                if (applicants.isEmpty()) {
+                    driverApplications.addView(empty("No pending Driver applications. New Driver registrations will appear here."))
+                } else {
+                    applicants.forEach { applicant ->
+                        val application = card()
+                        application.addView(label(applicant.getString("displayName") ?: "New Driver", 16f, Color.WHITE, true))
+                        application.addView(label(applicant.getString("email") ?: "", 12f, Color.LTGRAY))
+                        application.addView(space(5))
+                        application.addView(label("APPLICATION: DRIVER • PENDING", 12f, gold, true))
+                        application.addView(space(6))
+                        application.addView(button("APPROVE DRIVER").apply {
+                            setOnClickListener {
+                                isEnabled = false
+                                updateAccountRole(applicant.id, "driver")
+                            }
+                        }, LinearLayout.LayoutParams(-1, dp(44)))
+                        driverApplications.addView(application)
+                        driverApplications.addView(space(8))
+                    }
+                }
             }
-        }
 
         body.addView(space(12))
         body.addView(label("BOOKING APPROVALS", 13f, gold, true))
