@@ -485,6 +485,7 @@ class MainActivity : ComponentActivity() {
             "SIET COLLEGE • MORNING" to "siet_college_morning",
             "SIET COLLEGE • AFTERNOON" to "siet_college_afternoon",
             "SIET COLLEGE • EVENING" to "siet_college_evening",
+            "SIET COLLEGE • NIGHT" to "siet_college_night",
             "AHI ACADEMY • MORNING" to "ahi_academy",
             "AHI ACADEMY • AFTERNOON" to "ahi_academy_afternoon"
         )
@@ -552,6 +553,7 @@ class MainActivity : ComponentActivity() {
             "SIET COLLEGE MORNING" to "siet_college_morning",
             "SIET COLLEGE AFTERNOON" to "siet_college_afternoon",
             "SIET COLLEGE EVENING" to "siet_college_evening",
+            "SIET COLLEGE NIGHT" to "siet_college_night",
             "AHI ACADEMY MORNING" to "ahi_academy",
             "AHI ACADEMY AFTERNOON" to "ahi_academy_afternoon"
         )
@@ -682,6 +684,7 @@ class MainActivity : ComponentActivity() {
         addScheduleCard("SIET COLLEGE MORNING", "siet_college_morning")
         addScheduleCard("SIET COLLEGE AFTERNOON", "siet_college_afternoon")
         addScheduleCard("SIET COLLEGE EVENING", "siet_college_evening")
+        addScheduleCard("SIET COLLEGE NIGHT", "siet_college_night")
         addScheduleCard("AHI ACADEMY MORNING", "ahi_academy")
         addScheduleCard("AHI ACADEMY AFTERNOON", "ahi_academy_afternoon")
 
@@ -697,6 +700,16 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Duty Group"
         renderShell(groupTitle, "Student group • maximum 10 students • pickup and drop schedule", true)
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
+        body.addView(label("EDIT GROUP NAME", 13f, gold, true))
+        val groupName = input("Group name").apply { setText(groupTitle) }
+        body.addView(groupName)
+        body.addView(dutyOutlineButton("SAVE GROUP NAME") {
+            val editedName = groupName.text.toString().trim()
+            if (editedName.isBlank()) toast("Enter a group name.")
+            else groupRef.set(mapOf("dutyKey" to groupKey, "dutyTitle" to editedName, "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge())
+                .addOnSuccessListener { toast("Group name updated"); renderDutyGroup(groupKey, editedName) }
+                .addOnFailureListener { e -> toast("Group name update failed: " + e.localizedMessage) }
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         val assigned = label("Assigned driver: Loading…", 12f, Color.LTGRAY)
         body.addView(assigned)
         val driverOptions = mutableListOf<AccountOption>()
