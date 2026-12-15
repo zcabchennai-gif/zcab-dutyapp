@@ -404,18 +404,19 @@ class MainActivity : ComponentActivity() {
             }.addOnFailureListener { e -> toast("Could not read driver status: ${e.localizedMessage}") }
         }
 
-        body.addView(label("SCHOOL & COLLEGE DUTY SCHEDULES", 15f, gold, true))
-        body.addView(label("Choose a driver above, then save the student, map URL and pickup/drop times for each duty.", 12f, Color.LTGRAY))
+        body.addView(label("MONTHLY STUDENT DUTY SCHEDULES", 15f, gold, true))
+        body.addView(label("Choose a driver and add each student separately for the selected month. Multiple students can be saved under each duty group.", 12f, Color.LTGRAY))
         body.addView(space(8))
 
         fun addScheduleCard(title: String, scheduleKey: String) {
             val box = card()
             box.addView(label(title, 16f, gold, true))
+            val month = input("Month and year (e.g. December 2026)")
             val student = input("Student name")
             val location = input("Google Maps / location URL")
             val pickup = input("Pickup time (e.g. 7:00 AM)")
             val drop = input("Drop time (e.g. 8:00 AM)")
-            listOf(student, location, pickup, drop).forEach {
+            listOf(month, student, location, pickup, drop).forEach {
                 box.addView(it)
                 box.addView(space(7))
             }
@@ -424,17 +425,19 @@ class MainActivity : ComponentActivity() {
             val save = button("SAVE $title")
             save.setOnClickListener {
                 val driver = selectedDriver
+                val monthLabel = month.text.toString().trim()
                 val studentName = student.text.toString().trim()
                 val locationUrl = location.text.toString().trim()
                 val pickupTime = pickup.text.toString().trim()
                 val dropTime = drop.text.toString().trim()
-                if (driver == null || studentName.isBlank() || locationUrl.isBlank() || pickupTime.isBlank() || dropTime.isBlank()) {
-                    toast("Select a driver and complete all four fields.")
+                if (driver == null || monthLabel.isBlank() || studentName.isBlank() || locationUrl.isBlank() || pickupTime.isBlank() || dropTime.isBlank()) {
+                    toast("Select a driver and complete all five fields.")
                     return@setOnClickListener
                 }
                 val data = hashMapOf<String, Any>(
                     "scheduleKey" to scheduleKey,
                     "title" to title,
+                    "monthLabel" to monthLabel,
                     "studentName" to studentName,
                     "locationUrl" to locationUrl,
                     "pickupTime" to pickupTime,
@@ -446,10 +449,11 @@ class MainActivity : ComponentActivity() {
                     "createdAt" to Timestamp.now()
                 )
                 save.isEnabled = false
-                db.collection("dutySchedules").document("${driver.uid}_$scheduleKey").set(data)
+                db.collection("dutySchedules").add(data)
                     .addOnSuccessListener {
                         save.isEnabled = true
-                        toast("$title schedule saved")
+                        month.text.clear(); student.text.clear(); location.text.clear(); pickup.text.clear(); drop.text.clear()
+                        toast("$title monthly student schedule saved")
                     }.addOnFailureListener { e ->
                         save.isEnabled = true
                         toast("Schedule save failed: ${e.localizedMessage}")
@@ -483,8 +487,9 @@ class MainActivity : ComponentActivity() {
                 }
                 val names = schedules.map { doc ->
                     val title = doc.getString("title") ?: "Duty"
+                    val month = doc.getString("monthLabel") ?: "Legacy schedule"
                     val student = doc.getString("studentName") ?: "Student"
-                    "$title • $student"
+                    "$title • $month • $student"
                 }.toTypedArray()
                 AlertDialog.Builder(this)
                     .setTitle("WHICH DUTY SCHEDULE?")
@@ -497,6 +502,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showScheduleRouteSteps(doc: com.google.firebase.firestore.DocumentSnapshot) {
         val title = doc.getString("title") ?: "Duty"
+        val month = doc.getString("monthLabel") ?: "Month not specified"
         val student = doc.getString("studentName") ?: "Student"
         val url = doc.getString("locationUrl").orEmpty()
         val pickup = doc.getString("pickupTime") ?: "Not set"
@@ -505,6 +511,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(8), dp(18), dp(4))
         }
+        steps.addView(label("MONTH: $month", 13f, gold, true))
         steps.addView(label("STUDENT: $student", 16f, Color.WHITE, true))
         steps.addView(space(8))
         steps.addView(label("STEP 1 • PICKUP", 14f, gold, true))
