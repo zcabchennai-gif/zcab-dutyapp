@@ -475,6 +475,59 @@ class MainActivity : ComponentActivity() {
         body.addView(label("Choose a driver and add each student separately for the selected month. Multiple students can be saved under each duty group.", 12f, Color.LTGRAY))
         body.addView(space(8))
 
+        // Admin-controlled duty-group assignment switches. These are separate from
+        // the driver's personal availability switch and the student-safety switches.
+        val assignmentGroups = listOf(
+            "ANJUMAN SCHOOL • MORNING" to "anjuman_school_morning",
+            "ANJUMAN SCHOOL • AFTERNOON" to "anjuman_school_afternoon",
+            "SIET COLLEGE • MORNING" to "siet_college_morning",
+            "SIET COLLEGE • EVENING" to "siet_college_evening",
+            "AHI ACADEMY" to "ahi_academy"
+        )
+        body.addView(label("DUTY GROUP ASSIGNMENT • MANUAL CONTROL", 15f, gold, true))
+        body.addView(label("Admin controls each shift independently. ON = enabled for assignment; OFF = disabled. No midnight auto-switching.", 12f, Color.LTGRAY))
+        assignmentGroups.forEach { (groupTitle, groupKey) ->
+            val groupCard = card()
+            groupCard.addView(label(groupTitle, 14f, gold, true))
+            val assigned = label("Assigned driver: Not set", 11f, Color.LTGRAY)
+            groupCard.addView(assigned)
+            val control = Switch(this).apply {
+                text = "ENABLE DUTY GROUP"
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                isEnabled = false
+            }
+            groupCard.addView(control)
+            val groupRef = db.collection("dutyGroupControls").document(groupKey)
+            groupRef.get().addOnSuccessListener { doc ->
+                val enabled = doc.getBoolean("enabled") ?: false
+                control.setOnCheckedChangeListener(null)
+                control.isChecked = enabled
+                control.isEnabled = true
+                control.text = if (enabled) "DUTY GROUP ON" else "DUTY GROUP OFF"
+                val driverName = doc.getString("driverName") ?: "Not set"
+                assigned.text = "Assigned driver: $driverName"
+                control.setOnCheckedChangeListener { _, next ->
+                    val driver = selectedDriver
+                    if (next && driver == null) {
+                        control.setOnCheckedChangeListener(null)
+                        control.isChecked = false
+                        control.setOnCheckedChangeListener { _, checked ->
+                            saveDutyGroupControl(groupRef, groupKey, groupTitle, checked, selectedDriver, control, assigned)
+                        }
+                        toast("Select an approved driver before enabling this duty.")
+                        return@setOnCheckedChangeListener
+                    }
+                    saveDutyGroupControl(groupRef, groupKey, groupTitle, next, driver, control, assigned)
+                }
+            }.addOnFailureListener { error ->
+                control.isEnabled = false
+                toast("Unable to load $groupTitle control: ${error.localizedMessage}")
+            }
+            body.addView(groupCard)
+            body.addView(space(8))
+        }
+
         // Each duty owns an independent set of student-safety feature switches.
         val dutyFeatureGroups = listOf(
             "ANJUMAN SCHOOL" to "anjuman_school",
@@ -613,6 +666,44 @@ class MainActivity : ComponentActivity() {
         val back = button("BACK TO DASHBOARD")
         back.setOnClickListener { renderHome() }
         body.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun saveDutyGroupControl(
+        ref: com.google.firebase.firestore.DocumentReference,
+        groupKey: String,
+        groupTitle: String,
+        enabled: Boolean,
+        driver: AccountOption?,
+        control: Switch,
+        assigned: TextView
+    ) {
+        val uid = auth.currentUser?.uid ?: return
+        val payload = hashMapOf<String, Any>(
+            "dutyKey" to groupKey,
+            "dutyTitle" to groupTitle,
+            "enabled" to enabled,
+            "updatedBy" to uid,
+            "updatedAt" to Timestamp.now()
+        )
+        if (driver != null) {
+            payload["driverUid"] = driver.uid
+            payload["driverName"] = driver.display()
+        }
+        ref.set(payload, com.google.firebase.firestore.SetOptions.merge())
+            .addOnSuccessListener {
+                control.text = if (enabled) "DUTY GROUP ON" else "DUTY GROUP OFF"
+                if (driver != null) assigned.text = "Assigned driver: ${driver.display()}"
+                toast("$groupTitle: ${if (enabled) "ON" else "OFF"}")
+            }
+            .addOnFailureListener { error ->
+                control.setOnCheckedChangeListener(null)
+                control.isChecked = !enabled
+                control.text = if (!enabled) "DUTY GROUP ON" else "DUTY GROUP OFF"
+                control.setOnCheckedChangeListener { _, next ->
+                    saveDutyGroupControl(ref, groupKey, groupTitle, next, driver, control, assigned)
+                }
+                toast("Duty group update failed: ${error.localizedMessage}")
+            }
     }
 
     private fun showDriverDutySchedules() {
