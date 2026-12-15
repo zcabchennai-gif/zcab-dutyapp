@@ -134,6 +134,11 @@ fun ZCabDutyDashboardScreen(
                             Modifier.fillMaxWidth()
                         )
                         CompactGoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
+                        CompactGoldActionButton(
+                            "ALL DUTY GROUPS • STUDENTS • SCHEDULES",
+                            onManageMonthlySchedules,
+                            Modifier.fillMaxWidth()
+                        )
                         CompactGoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
                         CompactGoldActionButton(
                             if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
@@ -183,14 +188,6 @@ fun ZCabDutyDashboardScreen(
                 Text("Z-CAB FLEET STATUS", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(planLabel, color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }
-        }
-
-        if (isAdmin) {
-            CompactGoldActionButton(
-                "MONTHLY STUDENT DUTY SCHEDULES",
-                onManageMonthlySchedules,
-                Modifier.fillMaxWidth()
-            )
         }
 
         Surface(
