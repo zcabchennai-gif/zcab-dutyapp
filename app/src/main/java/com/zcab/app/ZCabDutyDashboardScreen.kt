@@ -59,7 +59,7 @@ fun ZCabDutyDashboardScreen(
     onOpenDutySchedules: () -> Unit,
     onOpenBooking: () -> Unit,
     onOpenBookingApprovals: () -> Unit,
-    onApproveDriver: (ZCabUserItem) -> Unit,
+    onOpenUserApprovals: () -> Unit,
     onNewCloudTrip: () -> Unit,
     onAllTrips: () -> Unit,
     onManageMonthlySchedules: () -> Unit,
@@ -126,31 +126,13 @@ fun ZCabDutyDashboardScreen(
                 ) {
                     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Approve new Driver applications and manage transport operations.", color = ZCabMuted, fontSize = 11.sp)
-                        val pendingDrivers = users.filter {
-                            it.role.equals("pending", true) && it.requestedRole.equals("driver", true)
-                        }
-                        Text("PENDING DRIVER APPLICATIONS • ${pendingDrivers.size}",
-                            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        if (pendingDrivers.isEmpty()) {
-                            Text("No pending Driver applications.", color = ZCabMuted, fontSize = 12.sp)
-                        } else {
-                            pendingDrivers.forEach { applicant ->
-                                Surface(
-                                    color = ZCabInnerCardBg,
-                                    shape = RoundedCornerShape(6.dp),
-                                    border = BorderStroke(1.dp, ZCabBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(applicant.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                        Text(applicant.email, color = ZCabMuted, fontSize = 11.sp)
-                                        Text("APPLICATION: DRIVER • PENDING", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        CompactGoldActionButton("APPROVE DRIVER", { onApproveDriver(applicant) }, Modifier.fillMaxWidth())
-                                    }
-                                }
-                            }
-                        }
+                        Text("Review new Parent and Driver registrations separately from transport booking requests.", color = ZCabMuted, fontSize = 11.sp)
+                        val pendingAccounts = users.count { it.role.equals("pending", true) }
+                        CompactGoldActionButton(
+                            "USER APPROVALS • PENDING (${pendingAccounts})",
+                            onOpenUserApprovals,
+                            Modifier.fillMaxWidth()
+                        )
                         CompactGoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
                         CompactGoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
                         CompactGoldActionButton(
