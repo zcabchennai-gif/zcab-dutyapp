@@ -521,13 +521,13 @@ class MainActivity : Activity() {
         tripListener?.remove()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(14), dp(16), dp(12))
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(label("Z-CAB", 28f, gold, true))
@@ -605,7 +605,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         quickActions.addView(button("⌃").apply {
             setOnClickListener { renderHome() }
