@@ -332,7 +332,8 @@ class MainActivity : ComponentActivity() {
                             uid = doc.id,
                             name = doc.getString("displayName") ?: "New account",
                             email = doc.getString("email") ?: "",
-                            role = doc.getString("role") ?: "pending"
+                            role = doc.getString("role") ?: "pending",
+                            requestedRole = doc.getString("requestedRole") ?: ""
                         )
                     }
             }
@@ -371,7 +372,7 @@ class MainActivity : ComponentActivity() {
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
-                    onChangeUserRole = { member -> showRoleDialog(member.uid, member.role) },
+                    onApproveDriver = { member -> updateAccountRole(member.uid, "driver") },
                     onNewCloudTrip = { renderAdmin() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
