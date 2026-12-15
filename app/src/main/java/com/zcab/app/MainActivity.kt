@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
 
     companion object { private const val GPS_PERMISSION_REQUEST = 731 }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == GPS_PERMISSION_REQUEST) {
             val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
