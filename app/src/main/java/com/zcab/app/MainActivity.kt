@@ -331,6 +331,7 @@ class MainActivity : ComponentActivity() {
                         body.addView(list)
                         listenTrips(list, "admin")
                     },
+                    onManageMonthlySchedules = { renderDutyAdmin() },
                     onSignOut = { signOut() }
                 )
             }
