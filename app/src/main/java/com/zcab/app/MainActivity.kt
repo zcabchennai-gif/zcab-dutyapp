@@ -398,14 +398,17 @@ class MainActivity : ComponentActivity() {
 
         val driverCard = card()
         driverCard.addView(label("DRIVER DUTY CONTROL", 15f, gold, true))
-        val driverChoice = button("SELECT APPROVED DRIVER")
-        val dutyStatus = label("Select a driver to view duty status.", 13f, Color.LTGRAY)
-        driverCard.addView(driverChoice)
-        driverCard.addView(space(8))
+        val driverSearch = input("Search approved driver by name or email")
+        val driverChoice = button("SEARCH / SELECT APPROVED DRIVER")
+        val dutyStatus = label("Search for a driver, then select one to manage their duty and schedules.", 12f, Color.LTGRAY)
+        driverCard.addView(driverSearch)
+        driverCard.addView(space(6))
+        driverCard.addView(driverChoice, LinearLayout.LayoutParams(-1, dp(38)))
+        driverCard.addView(space(6))
         driverCard.addView(dutyStatus)
         driverCard.addView(space(8))
         val dutySwitch = button("DUTY ON / OFF").apply { textSize = 12f }
-        driverCard.addView(dutySwitch, LinearLayout.LayoutParams(-1, dp(38)))
+        driverCard.addView(dutySwitch, LinearLayout.LayoutParams(-1, dp(32)))
         body.addView(driverCard)
         body.addView(space(14))
 
@@ -425,17 +428,30 @@ class MainActivity : ComponentActivity() {
             if (selectedDriver == null) driverChoice.text = "SELECT APPROVED DRIVER (${drivers.size})"
         }
         driverChoice.setOnClickListener {
-            if (drivers.isEmpty()) toast("No approved Driver accounts found.")
-            else AlertDialog.Builder(this).setTitle("Select Driver")
-                .setItems(drivers.map { it.display() + " • " + it.email }.toTypedArray()) { _, which ->
-                    selectedDriver = drivers[which]
-                    dutyStatus.text = "Selected: ${selectedDriver!!.display()}"
-                    db.collection("users").document(selectedDriver!!.uid).get().addOnSuccessListener { doc ->
-                        val on = doc.getString("dutyStatus") == "on"
-                        dutyStatus.text = "DRIVER: ${selectedDriver!!.display()} • DUTY ${if (on) "ON" else "OFF"}"
-                        dutySwitch.text = if (on) "SWITCH DUTY OFF" else "SWITCH DUTY ON"
-                    }
-                }.show()
+            if (drivers.isEmpty()) {
+                toast("No approved Driver accounts found.")
+            } else {
+                val query = driverSearch.text.toString().trim().lowercase(Locale.getDefault())
+                val matches = drivers.filter {
+                    it.display().lowercase(Locale.getDefault()).contains(query) ||
+                        it.email.lowercase(Locale.getDefault()).contains(query)
+                }
+                if (matches.isEmpty()) {
+                    toast("No approved Driver matches that search.")
+                } else {
+                    AlertDialog.Builder(this).setTitle("Select approved Driver")
+                        .setItems(matches.map { it.display() + " • " + it.email }.toTypedArray()) { _, which ->
+                            selectedDriver = matches[which]
+                            driverSearch.setText(selectedDriver!!.display())
+                            dutyStatus.text = "Selected: ${selectedDriver!!.display()}"
+                            db.collection("users").document(selectedDriver!!.uid).get().addOnSuccessListener { doc ->
+                                val on = doc.getString("dutyStatus") == "on"
+                                dutyStatus.text = "DRIVER: ${selectedDriver!!.display()} • DUTY ${if (on) "ON" else "OFF"}"
+                                dutySwitch.text = if (on) "SWITCH DUTY OFF" else "SWITCH DUTY ON"
+                            }
+                        }.show()
+                }
+            }
         }
         dutySwitch.setOnClickListener {
             val driver = selectedDriver ?: run { toast("Select a driver first."); return@setOnClickListener }
