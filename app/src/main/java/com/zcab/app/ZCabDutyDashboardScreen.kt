@@ -48,6 +48,7 @@ fun ZCabDutyDashboardScreen(
     onChangeUserRole: (ZCabUserItem) -> Unit,
     onNewCloudTrip: () -> Unit,
     onAllTrips: () -> Unit,
+    onManageMonthlySchedules: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(true) }
@@ -202,6 +203,7 @@ fun ZCabDutyDashboardScreen(
                                 }
                             }
                         }
+                        GoldActionButton("MONTHLY STUDENT DUTY SCHEDULES", onManageMonthlySchedules, Modifier.fillMaxWidth())
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.weight(1f))
                             GoldActionButton("ALL TRIPS", onAllTrips, Modifier.weight(1f))
