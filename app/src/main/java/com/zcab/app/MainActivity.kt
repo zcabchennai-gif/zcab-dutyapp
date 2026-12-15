@@ -372,7 +372,7 @@ class MainActivity : ComponentActivity() {
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
-                    onApproveDriver = { member -> updateAccountRole(member.uid, "driver") },
+                    onOpenUserApprovals = { renderUserApprovals() },
                     onNewCloudTrip = { renderAdmin() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
@@ -1004,6 +1004,66 @@ class MainActivity : ComponentActivity() {
                 container.removeAllViews()
                 container.addView(empty("Unable to load booking requests: ${error.localizedMessage}"))
             }
+    }
+
+    private fun renderUserApprovals() {
+        if (currentRole != "admin") {
+            toast("Only Admin can approve user accounts")
+            return
+        }
+        currentWorkspace = "User Approvals"
+        approvalsListener?.remove()
+        renderShell("USER APPROVALS", "Review pending Parent and Driver registrations. Booking approvals remain separate.", true)
+
+        val summary = card()
+        summary.addView(label("PENDING ACCOUNT REGISTRATIONS", 14f, gold, true))
+        summary.addView(label("Assign each approved account the correct workspace role. The user's requested account type is shown below.", 12f, Color.LTGRAY))
+        body.addView(summary)
+        body.addView(space(10))
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+        list.addView(label("Loading pending accounts…", 12f, Color.LTGRAY))
+
+        approvalsListener = db.collection("users")
+            .whereEqualTo("role", "pending")
+            .addSnapshotListener { snapshot, error ->
+                list.removeAllViews()
+                if (error != null) {
+                    list.addView(empty("Unable to load pending accounts: ${error.localizedMessage}"))
+                    return@addSnapshotListener
+                }
+                val pendingAccounts = snapshot?.documents.orEmpty().sortedBy {
+                    it.getString("displayName") ?: it.getString("email") ?: it.id
+                }
+                list.addView(label("PENDING • ${pendingAccounts.size}", 13f, gold, true))
+                if (pendingAccounts.isEmpty()) {
+                    list.addView(space(8))
+                    list.addView(empty("No pending user registrations."))
+                } else {
+                    pendingAccounts.forEach { doc ->
+                        val applicant = card()
+                        val name = doc.getString("displayName") ?: "New account"
+                        val email = doc.getString("email") ?: "No email"
+                        val requested = (doc.getString("requestedRole") ?: "not specified")
+                            .uppercase(Locale.getDefault())
+                        applicant.addView(label(name, 16f, Color.WHITE, true))
+                        applicant.addView(label(email, 12f, Color.LTGRAY))
+                        applicant.addView(space(5))
+                        applicant.addView(label("REQUESTED ACCOUNT TYPE • $requested", 11f, gold, true))
+                        applicant.addView(space(8))
+                        applicant.addView(button("REVIEW & ASSIGN ROLE").apply {
+                            setOnClickListener { showRoleDialog(doc.id, "pending") }
+                        }, LinearLayout.LayoutParams(-1, dp(44)))
+                        list.addView(applicant)
+                        list.addView(space(9))
+                    }
+                }
+            }
+
+        body.addView(space(10))
+        body.addView(dutyOutlineButton("← BACK TO ADMIN DASHBOARD") { renderHome() },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun renderBookingApprovals() {
