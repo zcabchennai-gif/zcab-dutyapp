@@ -459,26 +459,33 @@ class MainActivity : ComponentActivity() {
             if (uid.isNullOrBlank()) { toast("Please sign in again."); return@setOnClickListener }
             assignAllToMe.isEnabled = false
             val refs = groups.map { (key, _, _) -> db.collection("dutyGroupControls").document(key) }
-            db.runBatch { batch ->
-                groups.forEachIndexed { index, (key, title, _) ->
-                    val ref = refs[index]
-                    batch.set(ref, mapOf(
-                        "dutyKey" to key,
-                        "dutyTitle" to title,
-                        "enabled" to false,
-                        "driverUid" to uid,
-                        "driverName" to currentName,
-                        "updatedBy" to uid,
-                        "updatedAt" to Timestamp.now()
-                    ), com.google.firebase.firestore.SetOptions.merge())
+            val reads = refs.map { it.get() }
+            com.google.android.gms.tasks.Tasks.whenAllSuccess<com.google.firebase.firestore.DocumentSnapshot>(reads)
+                .addOnSuccessListener { snapshots ->
+                    val batch = db.batch()
+                    groups.forEachIndexed { index, (key, title, _) ->
+                        val existing = snapshots[index]
+                        batch.set(refs[index], mapOf(
+                            "dutyKey" to key,
+                            "dutyTitle" to title,
+                            "enabled" to (existing.getBoolean("enabled") ?: false),
+                            "driverUid" to uid,
+                            "driverName" to currentName,
+                            "updatedBy" to uid,
+                            "updatedAt" to Timestamp.now()
+                        ), com.google.firebase.firestore.SetOptions.merge())
+                    }
+                    batch.commit().addOnSuccessListener {
+                        assignAllToMe.isEnabled = true
+                        toast("All six duty groups assigned to $currentName. Existing ON/OFF settings were kept.")
+                    }.addOnFailureListener { e ->
+                        assignAllToMe.isEnabled = true
+                        toast("Assignment failed: " + e.localizedMessage)
+                    }
+                }.addOnFailureListener { e ->
+                    assignAllToMe.isEnabled = true
+                    toast("Could not load current duty settings: " + e.localizedMessage)
                 }
-            }.addOnSuccessListener {
-                assignAllToMe.isEnabled = true
-                toast("All six duty groups assigned to $currentName. Existing ON/OFF settings were kept.")
-            }.addOnFailureListener { e ->
-                assignAllToMe.isEnabled = true
-                toast("Assignment failed: " + e.localizedMessage)
-            }
         }
         body.addView(assignAllToMe, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(space(10))
