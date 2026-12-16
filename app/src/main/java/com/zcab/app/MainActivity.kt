@@ -128,6 +128,11 @@ class MainActivity : ComponentActivity() {
         }
         try { startService(intent) } catch (_: Exception) { }
     }
+    override fun onResume() {
+        super.onResume()
+        if (currentWorkspace == "App Permissions") renderAppPermissions()
+    }
+
     override fun onDestroy() {
         tripListener?.remove()
         usersListener?.remove()
