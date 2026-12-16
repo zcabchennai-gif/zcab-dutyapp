@@ -19,6 +19,7 @@ import android.app.Dialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ActivityCompat
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -1963,6 +1964,12 @@ class MainActivity : ComponentActivity() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), APP_PERMISSION_REQUEST)
+            toast("Allow notifications to receive child trip updates.")
+            return
+        }
         try { manager.notify((childName + status).hashCode(), notification) }
         catch (_: SecurityException) { toast("Allow notifications in Android Settings to receive trip alerts.") }
     }
