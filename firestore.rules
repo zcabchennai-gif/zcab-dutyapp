@@ -39,7 +39,7 @@ service cloud.firestore {
             .hasOnly(['role', 'displayName', 'approvedAt'])
           && (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
-            || request.resource.data.role in ['pending', 'parent', 'student', 'driver', 'admin']
+            || request.resource.data.role in ['pending', 'parent', 'student', 'driver', 'admin', 'rejected']
           )
           && (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
