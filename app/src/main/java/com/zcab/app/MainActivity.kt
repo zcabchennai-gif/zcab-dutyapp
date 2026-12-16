@@ -512,7 +512,6 @@ class MainActivity : ComponentActivity() {
                                 "updatedBy" to (auth.currentUser?.uid ?: ""),
                                 "updatedAt" to Timestamp.now()
                             )
-                            assignGroupDriver.isEnabled = false
                             groupRef.set(payload, com.google.firebase.firestore.SetOptions.merge())
                                 .addOnSuccessListener {
                                     assigned.text = "Assigned driver: ${driver.display()}"
@@ -522,7 +521,6 @@ class MainActivity : ComponentActivity() {
                                 .addOnFailureListener { e ->
                                     toast("Driver assignment failed: ${e.localizedMessage}")
                                 }
-                            assignGroupDriver.isEnabled = true
                         }.show()
                 }
             }
