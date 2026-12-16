@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,6 +83,8 @@ fun ZCabDutyDashboardScreen(
     onOpenUserApprovals: () -> Unit,
     onManageDutyGroups: () -> Unit,
     onAllTrips: () -> Unit,
+    onCallFamily: () -> Unit,
+    onRefresh: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(true) }
@@ -88,6 +92,7 @@ fun ZCabDutyDashboardScreen(
     var activeTab by remember { mutableStateOf("Assigned Groups") }
     var expandedGroups by remember { mutableStateOf(setOf<String>()) }
     val scroll = rememberScrollState()
+    val hapticFeedback = LocalHapticFeedback.current
     val pending = users.count { it.role.equals("pending", true) }
     val isParent = userRole.equals("parent", true) || userRole.equals("student", true)
     val groupCount = assignedDutyGroups.size
@@ -136,7 +141,7 @@ fun ZCabDutyDashboardScreen(
                             Row(Modifier.padding(horizontal = 9.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Switch(
                                     checked = isDutyOn,
-                                    onCheckedChange = onToggleDuty,
+                                    onCheckedChange = { next -> hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onToggleDuty(next) },
                                     modifier = Modifier.height(44.dp).width(64.dp),
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color.White,
@@ -210,9 +215,13 @@ fun ZCabDutyDashboardScreen(
                     modifier = Modifier.weight(1f).height(104.dp)
                 ) {
                     Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("↻", color = ZCabGoldBright, fontSize = (25 * 1.25f).sp, fontWeight = FontWeight.Black)
-                        Text("REFRESH", color = Color.White, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold)
-                        Text("Dashboard", color = Color.White.copy(alpha = .65f), fontSize = (7 * 1.25f).sp)
+                        Surface(onClick = onRefresh, color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
+                                Text("↻", color = ZCabGoldBright, fontSize = (25 * 1.25f).sp, fontWeight = FontWeight.Black)
+                                Text("REFRESH", color = Color.White, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold)
+                                Text("Dashboard", color = Color.White.copy(alpha = .85f), fontSize = (7 * 1.25f).sp)
+                            }
+                        }
                     }
                 }
             }
@@ -231,6 +240,7 @@ fun ZCabDutyDashboardScreen(
                     val selected = activeTab == tab
                     Surface(
                         onClick = {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                             activeTab = tab
                             when (tab) {
                                 "Today Schedule" -> onOpenDutySchedules()
@@ -315,10 +325,10 @@ fun ZCabDutyDashboardScreen(
                     DockItem("▶", "TRIP") { onOpenMyTrips() }
                 }
                 Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-                    DockItem("☎", "CALL") { onOpenAssignedDutyGroups() }
+                    DockItem("☎", "CALL") { onCallFamily() }
                     DockItem("⌖", "NAVIGATE") { onOpenMap() }
                     DockItem("▤", "REPORTS") { onOpenMyTrips() }
-                    DockItem("↻", "REFRESH") { onOpenDutySchedules() }
+                    DockItem("↻", "REFRESH") { onRefresh() }
                 }
             }
         }
@@ -358,7 +368,8 @@ private fun MetricTile(title: String, value: String, hint: String, modifier: Mod
 
 @Composable
 private fun QuickAction(icon: String, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(onClick = onClick, color = ZCabGlassBlack, shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, ZCabGold.copy(alpha = .45f)), modifier = modifier) {
+    val haptic = LocalHapticFeedback.current
+    Surface(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }, color = ZCabGlassBlack, shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, ZCabGold.copy(alpha = .45f)), modifier = modifier) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Text(icon, color = ZCabGoldBright, fontSize = (17 * 1.25f).sp)
             Spacer(Modifier.width(6.dp))
@@ -369,7 +380,8 @@ private fun QuickAction(icon: String, title: String, onClick: () -> Unit, modifi
 
 @Composable
 private fun DarkGlassAction(text: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = ZCabGlassBlack, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, ZCabGold.copy(alpha = .55f)), modifier = Modifier.fillMaxWidth()) {
+    val haptic = LocalHapticFeedback.current
+    Surface(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }, color = ZCabGlassBlack, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, ZCabGold.copy(alpha = .55f)), modifier = Modifier.fillMaxWidth()) {
         Text(text, color = Color.White, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
     }
 }
@@ -383,6 +395,7 @@ private fun StatusPill(text: String, active: Boolean) {
 
 @Composable
 private fun DutyGroupCard(group: ZCabDutyGroupItem, expanded: Boolean, onExpand: () -> Unit, onOpen: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     Surface(color = Color(0xFFFFFFFF), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color.White), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -395,13 +408,13 @@ private fun DutyGroupCard(group: ZCabDutyGroupItem, expanded: Boolean, onExpand:
                     Text(group.subtitle, color = ZCabMuted, fontSize = (9 * 1.25f).sp)
                 }
                 StatusPill(if (group.enabled) "GROUP ON" else "GROUP OFF", group.enabled)
-                TextButton(onClick = onExpand) { Text(if (expanded) "⌃" else "⌄", color = ZCabInk, fontSize = (18 * 1.25f).sp) }
+                TextButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onExpand() }) { Text(if (expanded) "⌃" else "⌄", color = ZCabInk, fontSize = (18 * 1.25f).sp) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 TimingChip("PICKUP TIMING", group.pickupTimingEnabled)
                 TimingChip("DROP TIMING", group.dropTimingEnabled)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) { Text("EDIT", color = ZCabGold, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Black) }
+                TextButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onOpen() }, contentPadding = PaddingValues(0.dp)) { Text("EDIT", color = ZCabGold, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Black) }
             }
             AnimatedVisibility(expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -447,7 +460,8 @@ private fun TripSummary(trip: ZCabTripItem) {
 
 @Composable
 private fun DockItem(icon: String, title: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(10.dp), modifier = Modifier.width(68.dp)) {
+    val haptic = LocalHapticFeedback.current
+    Surface(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }, color = Color.Transparent, shape = RoundedCornerShape(10.dp), modifier = Modifier.width(68.dp)) {
         Column(Modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(icon, color = ZCabGoldBright, fontSize = (18 * 1.25f).sp, fontWeight = FontWeight.Bold)
             Text(title, color = Color.White, fontSize = (7 * 1.25f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
