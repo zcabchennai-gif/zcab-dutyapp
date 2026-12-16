@@ -415,6 +415,13 @@ class MainActivity : ComponentActivity() {
         body.addView(driverCard)
         body.addView(space(14))
 
+        val assignmentGroups = listOf(
+            "ANJUMAN SCHOOL • MORNING PICK-UP" to "anjuman_school_morning",
+            "ANJUMAN SCHOOL • AFTERNOON DROP-OFF" to "anjuman_school_afternoon",
+            "SIET COLLEGE • MORNING PICKUP / AFTERNOON DROPOFF" to "siet_college_morning",
+            "SIET COLLEGE • AFTERNOON SHIFT" to "siet_college_afternoon"
+        )
+
         val drivers = mutableListOf<AccountOption>()
         var selectedDriver: AccountOption? = null
         db.collection("users").whereEqualTo("role", "driver").addSnapshotListener { snapshot, error ->
@@ -516,12 +523,6 @@ class MainActivity : ComponentActivity() {
 
         // Admin-controlled duty-group assignment switches. These are separate from
         // the driver's personal availability switch and the student-safety switches.
-        val assignmentGroups = listOf(
-            "ANJUMAN SCHOOL • MORNING PICK-UP" to "anjuman_school_morning",
-            "ANJUMAN SCHOOL • AFTERNOON DROP-OFF" to "anjuman_school_afternoon",
-            "SIET COLLEGE • MORNING PICKUP / AFTERNOON DROPOFF" to "siet_college_morning",
-            "SIET COLLEGE • AFTERNOON SHIFT" to "siet_college_afternoon"
-        )
         body.addView(label("DUTY GROUP ASSIGNMENT • MANUAL CONTROL", 15f, gold, true))
         body.addView(label("Admin controls each shift independently. ON = enabled for assignment; OFF = disabled. No midnight auto-switching.", 12f, Color.LTGRAY))
         assignmentGroups.forEach { (groupTitle, groupKey) ->
