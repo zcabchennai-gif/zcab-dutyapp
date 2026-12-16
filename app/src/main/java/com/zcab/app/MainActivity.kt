@@ -110,6 +110,25 @@ class MainActivity : ComponentActivity() {
         catch (e: Exception) { toast("Unable to start GPS: ${e.localizedMessage}") }
     }
 
+    private fun startGroupGpsService(groupKey: String, groupTitle: String) {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) requested.add(Manifest.permission.POST_NOTIFICATIONS)
+            requestPermissions(requested.toTypedArray(), GPS_PERMISSION_REQUEST)
+            toast("Allow location permission, then mark pickup again to start group GPS.")
+            return
+        }
+        val intent = Intent(this, LocationTrackingService::class.java).apply {
+            action = LocationTrackingService.ACTION_START_GROUP
+            putExtra(LocationTrackingService.EXTRA_GROUP_KEY, groupKey)
+            putExtra(LocationTrackingService.EXTRA_GROUP_TITLE, groupTitle)
+        }
+        try { ContextCompat.startForegroundService(this, intent) }
+        catch (e: Exception) { toast("Unable to start group GPS: " + e.localizedMessage) }
+    }
+
     private fun stopGpsService(tripId: String) {
         val intent = Intent(this, LocationTrackingService::class.java).apply {
             action = LocationTrackingService.ACTION_STOP
@@ -931,7 +950,7 @@ class MainActivity : ComponentActivity() {
                         row.addView(top)
                         val pickupActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                         pickupActions.addView(action("✓ PICKUP ARRIVED / ONBOARD") {
-                            student.reference.update(mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())).addOnSuccessListener { showDriverDutySchedules() }.addOnFailureListener { toast("Pickup update failed: " + it.localizedMessage) }
+                            student.reference.update(mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())).addOnSuccessListener { startGroupGpsService(group.id, group.getString("dutyTitle") ?: group.id); showDriverDutySchedules() }.addOnFailureListener { toast("Pickup update failed: " + it.localizedMessage) }
                         }, LinearLayout.LayoutParams(0, dp(40), 1f))
                         pickupActions.addView(space(4))
                         pickupActions.addView(action("↶ RESTORE") {
