@@ -163,29 +163,52 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun renderRegistration() {
-        renderShell("Create account", "Register with your email. Admin approval is required.", true)
+        renderShell("Create account", "Choose the correct account type. College Student registrations are sent to the separate College Student approval list.", true)
         val name = input("Full name")
         val email = input("Email address")
         val password = input("Password (minimum 6 characters)").apply { inputType = 129 }
         val confirm = input("Confirm password").apply { inputType = 129 }
         var requestedRole = "parent"
-        val accountType = button("ACCOUNT TYPE: PARENT")
+        val accountType = button("ACCOUNT TYPE: PARENT  ▾")
+        val collegeFields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val collegeName = input("College / institution name")
+        val course = input("Course (e.g. B.Com, B.Sc)")
+        val department = input("Department")
+        val studyYear = input("Year of study")
+        val guardianName = input("Parent / guardian name")
+        val guardianPhone = input("Parent / guardian contact number")
+        listOf(
+            label("COLLEGE STUDENT DETAILS", 12f, gold, true),
+            collegeName, course, department, studyYear, guardianName, guardianPhone
+        ).forEach { view ->
+            collegeFields.addView(view)
+            collegeFields.addView(space(8))
+        }
         accountType.setOnClickListener {
             val roles = arrayOf("Parent", "College Student", "Driver")
             AlertDialog.Builder(this).setTitle("Choose account type")
                 .setItems(roles) { _, which ->
                     requestedRole = when (which) { 1 -> "student"; 2 -> "driver"; else -> "parent" }
-                    accountType.text = "ACCOUNT TYPE: ${requestedRole.uppercase(Locale.getDefault())}"
+                    accountType.text = "ACCOUNT TYPE: ${requestedRole.uppercase(Locale.getDefault())}  ▾"
+                    collegeFields.visibility = if (requestedRole == "student") View.VISIBLE else View.GONE
                 }.show()
         }
         listOf(name, email, accountType, password, confirm).forEach { body.addView(it); body.addView(space(10)) }
+        body.addView(collegeFields)
         val create = button("REGISTER")
         create.setOnClickListener {
             val n = name.text.toString().trim()
             val e = email.text.toString().trim()
             val p = password.text.toString()
+            val college = collegeName.text.toString().trim()
+            val guardianPhoneValue = guardianPhone.text.toString().trim()
             if (n.isBlank() || e.isBlank() || p.length < 6 || p != confirm.text.toString()) {
                 toast("Check name, email and matching password (6+ characters)")
+            } else if (requestedRole == "student" && (college.isBlank() || guardianPhoneValue.isBlank())) {
+                toast("College name and parent / guardian contact are required for College Student registration.")
             } else {
                 create.isEnabled = false
                 auth.createUserWithEmailAndPassword(e, p).addOnCompleteListener { task ->
@@ -196,18 +219,44 @@ class MainActivity : ComponentActivity() {
                         val user = auth.currentUser
                         if (user == null) {
                             create.isEnabled = true
-                            toast("Account created. Please sign in.")
+                            toast("Account created. Please sign in to finish profile setup.")
                         } else {
                             val profile = hashMapOf<String, Any>(
-                                "uid" to user.uid, "displayName" to n, "email" to e,
-                                "role" to "pending", "requestedRole" to requestedRole,
+                                "uid" to user.uid,
+                                "displayName" to n,
+                                "email" to e.lowercase(Locale.getDefault()),
+                                "role" to "pending",
+                                "requestedRole" to requestedRole,
                                 "createdAt" to Timestamp.now()
                             )
-                            db.collection("users").document(user.uid).set(profile)
-                                .addOnSuccessListener { currentName = n; currentRole = "pending"; renderPending() }
+                            if (requestedRole == "student") {
+                                profile["collegeName"] = college
+                                profile["course"] = course.text.toString().trim()
+                                profile["department"] = department.text.toString().trim()
+                                profile["yearOfStudy"] = studyYear.text.toString().trim()
+                                profile["guardianName"] = guardianName.text.toString().trim()
+                                profile["guardianPhone"] = guardianPhoneValue
+                            }
+                            val profileRef = db.collection("users").document(user.uid)
+                            profileRef.set(profile)
+                                .continueWithTask { writeTask ->
+                                    if (!writeTask.isSuccessful) throw (writeTask.exception ?: IllegalStateException("Profile save failed"))
+                                    profileRef.get()
+                                }
+                                .addOnSuccessListener { saved ->
+                                    val savedRole = saved.getString("requestedRole")?.trim()?.lowercase(Locale.getDefault())
+                                    if (!saved.exists() || savedRole != requestedRole || saved.getString("role") != "pending") {
+                                        create.isEnabled = true
+                                        toast("Profile verification failed. Your account was created but approval details were not saved correctly. Please contact Admin.")
+                                    } else {
+                                        currentName = n
+                                        currentRole = "pending"
+                                        renderPending()
+                                    }
+                                }
                                 .addOnFailureListener { error ->
                                     create.isEnabled = true
-                                    toast("Profile setup failed: ${error.localizedMessage}")
+                                    toast("Profile setup failed: ${error.localizedMessage}. Please contact Admin before trying to register again with this email.")
                                 }
                         }
                     }
@@ -1470,12 +1519,18 @@ class MainActivity : ComponentActivity() {
                 val applicants = snapshot?.documents.orEmpty()
                     .filter { doc ->
                         val status = (doc.getString("role") ?: "pending").trim().lowercase(Locale.getDefault())
-                        val category = doc.getString("requestedRole")?.trim()?.lowercase(Locale.getDefault())
-                            ?: when (status) {
-                                "parent", "student", "driver" -> status
-                                "pending", "rejected", "" -> "parent"
-                                else -> status
-                            }
+                        val savedRequest = doc.getString("requestedRole")?.trim()?.lowercase(Locale.getDefault()).orEmpty()
+                        val legacyType = (doc.getString("accountType") ?: doc.getString("userType") ?: "")
+                            .trim().lowercase(Locale.getDefault())
+                        val category = when {
+                            savedRequest in listOf("parent", "student", "driver") -> savedRequest
+                            legacyType.contains("college") || legacyType == "student" -> "student"
+                            legacyType.contains("driver") -> "driver"
+                            legacyType.contains("parent") || legacyType.contains("school") -> "parent"
+                            status in listOf("parent", "student", "driver") -> status
+                            status == "pending" || status == "rejected" || status.isBlank() -> "parent"
+                            else -> status
+                        }
                         category == requestedRole
                     }
                     .sortedBy { it.getString("displayName") ?: it.getString("email") ?: it.id }
