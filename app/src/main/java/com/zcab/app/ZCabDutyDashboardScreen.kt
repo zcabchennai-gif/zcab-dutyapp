@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.sp
 private val ZCabBlack = Color(0xFF0D0D0F)
 private val ZCabCardBg = Color(0xFF1A1A1D)
 private val ZCabInnerCardBg = Color(0xFF131316)
+private val ZCabAdminNavy = Color(0xFF142B4F)
+private val ZCabAdminNavyInner = Color(0xFF10213A)
 private val ZCabGold = Color(0xFFD4AF37)
 private val ZCabGoldText = Color(0xFF111111)
 private val ZCabBorder = Color(0xFF2C2C30)
@@ -122,9 +124,9 @@ fun ZCabDutyDashboardScreen(
         if (isAdmin) {
             AnimatedVisibility(visible = adminExpanded) {
                 Surface(
-                    color = ZCabCardBg,
+                    color = ZCabAdminNavy,
                     shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, ZCabBorder),
+                    border = BorderStroke(1.dp, ZCabGold.copy(alpha = 0.75f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -150,9 +152,9 @@ fun ZCabDutyDashboardScreen(
                             } else {
                                 trips.forEach { trip ->
                                     Surface(
-                                        color = ZCabInnerCardBg,
+                                        color = ZCabAdminNavyInner,
                                         shape = RoundedCornerShape(6.dp),
-                                        border = BorderStroke(1.dp, ZCabBorder),
+                                        border = BorderStroke(1.dp, ZCabGold.copy(alpha = 0.35f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
