@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
     private var composeUsers by mutableStateOf<List<ZCabUserItem>>(emptyList())
     private var composeTrips by mutableStateOf<List<ZCabTripItem>>(emptyList())
     private var composeDutyOn by mutableStateOf(false)
+    private var composeAssignedDutyGroups by mutableStateOf<List<ZCabDutyGroupItem>>(emptyList())
+    private var assignedDutyGroupsListener: ListenerRegistration? = null
     private var tripListener: ListenerRegistration? = null
     private var usersListener: ListenerRegistration? = null
     private var approvalsListener: ListenerRegistration? = null
@@ -118,6 +120,7 @@ class MainActivity : ComponentActivity() {
         usersListener?.remove()
         approvalsListener?.remove()
         groupStudentsListener?.remove()
+        assignedDutyGroupsListener?.remove()
         super.onDestroy()
     }
 
@@ -288,8 +291,44 @@ class MainActivity : ComponentActivity() {
         body.addView(space(18))
     }
 
+    private fun listenAssignedDutyGroups() {
+        assignedDutyGroupsListener?.remove()
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank() || currentRole !in listOf("driver", "admin")) {
+            composeAssignedDutyGroups = emptyList()
+            return
+        }
+        val labels = mapOf(
+            "anjuman_school_morning" to "Anjuman School • Morning pickup",
+            "anjuman_school_afternoon" to "Anjuman School • Afternoon drop-off",
+            "siet_college_morning" to "SIET College • Morning",
+            "siet_college_afternoon" to "SIET College • Afternoon",
+            "ahi_academy_morning" to "AHI Academy • Morning",
+            "ahi_academy_afternoon" to "AHI Academy • Afternoon"
+        )
+        assignedDutyGroupsListener = db.collection("dutyGroupControls")
+            .whereEqualTo("driverUid", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    toast("Assigned duty groups could not load: ${error.localizedMessage}")
+                    composeAssignedDutyGroups = emptyList()
+                    return@addSnapshotListener
+                }
+                composeAssignedDutyGroups = snapshot?.documents.orEmpty()
+                    .filter { it.getBoolean("enabled") == true }
+                    .map { doc ->
+                        ZCabDutyGroupItem(
+                            key = doc.id,
+                            title = doc.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: labels[doc.id] ?: doc.id,
+                            subtitle = labels[doc.id] ?: "Assigned duty group"
+                        )
+                    }.sortedBy { it.title }
+            }
+    }
+
     private fun renderHome() {
         currentWorkspace = "Dashboard"
+        listenAssignedDutyGroups()
         tripListener?.remove()
         approvalsListener?.remove()
         usersListener?.remove()
@@ -356,6 +395,7 @@ class MainActivity : ComponentActivity() {
                     planLabel = "FLEET STATUS • CONNECTED",
                     users = composeUsers,
                     trips = composeTrips,
+                    assignedDutyGroups = composeAssignedDutyGroups,
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
@@ -373,6 +413,7 @@ class MainActivity : ComponentActivity() {
                     onOpenMap = { openDriverMap() },
                     onOpenMyTrips = { if (currentRole in listOf("parent", "student")) renderParent() else showDriverTrips() },
                     onOpenDutySchedules = { showDriverDutySchedules() },
+                    onOpenAssignedDutyGroups = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
                     onOpenUserApprovals = { renderUserApprovals() },
