@@ -216,22 +216,26 @@ service cloud.firestore {
       allow read: if signedIn()
         && (isAdmin() || resource.data.parentUid == request.auth.uid);
 
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt', 'tripId', 'assignedAt'])
-        && request.resource.data.status in ['Approved', 'Rejected']
-        && request.resource.data.reviewedBy == request.auth.uid
-        && request.resource.data.reviewedAt is timestamp
-        && request.resource.data.updatedAt is timestamp
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tripId'])
-          || (resource.data.status == 'Approved'
-            && request.resource.data.status == 'Approved'
-            && request.resource.data.tripId is string
-            && request.resource.data.tripId.size() > 0))
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedAt'])
-          || (resource.data.status == 'Approved'
-            && request.resource.data.status == 'Approved'
-            && request.resource.data.assignedAt is timestamp));
+      allow update: if isAdmin() && (
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+          && request.resource.data.status in ['Approved', 'Rejected']
+          && request.resource.data.reviewedBy == request.auth.uid
+          && request.resource.data.reviewedAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+        )
+        || (
+          resource.data.status == 'Approved'
+          && request.resource.data.status == 'Approved'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['tripId', 'assignedAt', 'updatedAt'])
+          && request.resource.data.tripId is string
+          && request.resource.data.tripId.size() > 0
+          && request.resource.data.assignedAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+        )
+      );
 
       allow delete: if isAdmin();
     }
