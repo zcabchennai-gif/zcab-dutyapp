@@ -458,18 +458,23 @@ class MainActivity : ComponentActivity() {
             val uid = auth.currentUser?.uid
             if (uid.isNullOrBlank()) { toast("Please sign in again."); return@setOnClickListener }
             assignAllToMe.isEnabled = false
-            val batch = db.batch()
-            groups.forEach { (key, title, _) ->
-                batch.update(db.collection("dutyGroupControls").document(key), mapOf(
-                    "driverUid" to uid,
-                    "driverName" to currentName,
-                    "updatedBy" to uid,
-                    "updatedAt" to Timestamp.now()
-                ))
-            }
-            batch.commit().addOnSuccessListener {
+            val refs = groups.map { (key, _, _) -> db.collection("dutyGroupControls").document(key) }
+            db.runBatch { batch ->
+                groups.forEachIndexed { index, (key, title, _) ->
+                    val ref = refs[index]
+                    batch.set(ref, mapOf(
+                        "dutyKey" to key,
+                        "dutyTitle" to title,
+                        "enabled" to false,
+                        "driverUid" to uid,
+                        "driverName" to currentName,
+                        "updatedBy" to uid,
+                        "updatedAt" to Timestamp.now()
+                    ), com.google.firebase.firestore.SetOptions.merge())
+                }
+            }.addOnSuccessListener {
                 assignAllToMe.isEnabled = true
-                toast("All six duty groups assigned to your account. Existing ON/OFF settings were kept.")
+                toast("All six duty groups assigned to $currentName. Existing ON/OFF settings were kept.")
             }.addOnFailureListener { e ->
                 assignAllToMe.isEnabled = true
                 toast("Assignment failed: " + e.localizedMessage)
@@ -492,6 +497,10 @@ class MainActivity : ComponentActivity() {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
                     val options = snap.documents.map { doc ->
                         AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
+                    }.toMutableList()
+                    val selfUid = auth.currentUser?.uid
+                    if (currentRole == "admin" && !selfUid.isNullOrBlank() && options.none { it.uid == selfUid }) {
+                        options.add(0, AccountOption(selfUid, currentName, auth.currentUser?.email.orEmpty(), "admin • driver"))
                     }
                     if (options.isEmpty()) toast("No approved drivers found.")
                     else AlertDialog.Builder(this).setTitle("Assign driver to $title")
