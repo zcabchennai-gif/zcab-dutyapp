@@ -410,11 +410,8 @@ private fun DutyGroupCard(group: ZCabDutyGroupItem, expanded: Boolean, onExpand:
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         DarkGlassAction("VIEW STUDENTS & ROUTE", onOpen)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        StagePill("1  START PICKUP", false)
-                        StagePill("2  ARRIVED / ONBOARD", false)
-                        StagePill("3  MARK DROP", false)
-                    }
+                    Text("Trip stages: Start Pickup  →  Arrived / Onboard  →  Mark Drop", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    DarkGlassAction("OPEN ACTIVE TRIP CONTROLS", onOpen)
                 }
             }
         }
