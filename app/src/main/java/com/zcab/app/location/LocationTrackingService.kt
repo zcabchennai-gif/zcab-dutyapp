@@ -155,20 +155,29 @@ class LocationTrackingService : Service() {
                 val location = result.lastLocation ?: return
                 val ref = db.collection("dutyGroupControls").document(groupKey)
                 ref.get().addOnSuccessListener { group ->
-                    if (!group.exists() || group.getString("driverUid") != uid ||
-                        group.getBoolean("enabled") != true || group.getBoolean("groupTripActive") != true) {
+                    if (!group.exists() || group.getString("driverUid") != uid || group.getBoolean("enabled") != true) {
                         stopUpdates()
                         stopForegroundCompat()
                         stopSelf()
                         return@addOnSuccessListener
                     }
-                    val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
-                    ref.update(mapOf(
-                        "driverLat" to location.latitude,
-                        "driverLng" to location.longitude,
-                        "driverSpeedKmh" to speed,
-                        "groupLocationUpdatedAt" to FieldValue.serverTimestamp()
-                    ))
+                    ref.collection("students").whereEqualTo("active", true).get().addOnSuccessListener { students ->
+                        val activeTrip = students.documents.any { student ->
+                            student.getString("pickupStatus") in listOf("Pickup arrived", "Child onboard")
+                        }
+                        if (!activeTrip) {
+                            stopUpdates()
+                            stopForegroundCompat()
+                            stopSelf()
+                            return@addOnSuccessListener
+                        }
+                        val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
+                        ref.update(mapOf(
+                            "driverLat" to location.latitude,
+                            "driverLng" to location.longitude,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        ))
+                    }
                 }
             }
         }
