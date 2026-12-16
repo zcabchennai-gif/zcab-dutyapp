@@ -381,7 +381,7 @@ class MainActivity : ComponentActivity() {
             }
     }
 
-    private fun refreshDashboard() {
+    private fun refreshDashboard() {\n        window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
         val uid = auth.currentUser?.uid
         if (uid.isNullOrBlank()) {
             toast("Please sign in again.")
