@@ -636,7 +636,15 @@ class MainActivity : ComponentActivity() {
                 if (existing.size() >= 10) { toast("This group already has 10 students."); return@addOnSuccessListener }
                 val row = hashMapOf<String, Any>("studentName" to n, "parentName" to g, "parentPhone" to p, "pickupAddress" to pu, "pickupMapUrl" to pickupUrl.text.toString().trim(), "dropAddress" to dr, "dropMapUrl" to dropUrl.text.toString().trim(), "pickupTime" to pickupTime.text.toString().trim(), "dropTime" to dropTime.text.toString().trim(), "source" to "manual", "active" to true, "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
                 save.isEnabled = false
-                students.add(row).addOnSuccessListener { toast("Student added"); renderDutyGroup(groupKey, groupTitle) }.addOnFailureListener { e -> save.isEnabled = true; toast("Save failed: " + e.localizedMessage) }
+                db.collection("bookings").whereEqualTo("contactNumber", p).get().addOnSuccessListener { matches ->
+                    val parentUid = matches.documents.sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }
+                        .firstOrNull()?.getString("parentUid")
+                    if (!parentUid.isNullOrBlank()) row["parentUid"] = parentUid
+                    students.add(row).addOnSuccessListener {
+                        toast(if (parentUid.isNullOrBlank()) "Student added. No matching parent account found; verify the phone number." else "Student added and linked to parent.")
+                        renderDutyGroup(groupKey, groupTitle)
+                    }.addOnFailureListener { e -> save.isEnabled = true; toast("Save failed: " + e.localizedMessage) }
+                }.addOnFailureListener { e -> save.isEnabled = true; toast("Parent account lookup failed: " + e.localizedMessage) }
             }.addOnFailureListener { e -> toast("Could not check group size: " + e.localizedMessage) }
         }
         body.addView(save, LinearLayout.LayoutParams(-1, dp(46)))
@@ -670,6 +678,9 @@ class MainActivity : ComponentActivity() {
                 val item = card()
                 item.addView(label(d.getString("studentName") ?: "Student", 14f, gold, true))
                 item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + d.getString("parentPhone").orEmpty(), 11f, Color.LTGRAY))
+                d.getString("parentPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
+                    item.addView(dutyOutlineButton("CALL PARENT") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(38)))
+                }
                 item.addView(label("Pickup: " + d.getString("pickupTime").orEmpty() + " • " + d.getString("pickupAddress").orEmpty(), 11f, Color.WHITE))
                 item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.WHITE))
                 item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
@@ -706,23 +717,32 @@ class MainActivity : ComponentActivity() {
                             }
                             val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                             saveButton.isEnabled = false
-                            d.reference.update(mapOf(
-                                "studentName" to studentName,
-                                "parentName" to parentName,
-                                "parentPhone" to parentPhone,
-                                "pickupAddress" to pickupAddress,
-                                "pickupMapUrl" to editPickupUrl.text.toString().trim(),
-                                "dropAddress" to dropAddress,
-                                "dropMapUrl" to editDropUrl.text.toString().trim(),
-                                "pickupTime" to editPickupTime.text.toString().trim(),
-                                "dropTime" to editDropTime.text.toString().trim(),
-                                "updatedAt" to Timestamp.now()
-                            )).addOnSuccessListener {
-                                dialog.dismiss()
-                                toast("Student details saved")
+                            db.collection("bookings").whereEqualTo("contactNumber", parentPhone).get().addOnSuccessListener { matches ->
+                                val parentUid = matches.documents.sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }
+                                    .firstOrNull()?.getString("parentUid")
+                                val changes = hashMapOf<String, Any>(
+                                    "studentName" to studentName,
+                                    "parentName" to parentName,
+                                    "parentPhone" to parentPhone,
+                                    "pickupAddress" to pickupAddress,
+                                    "pickupMapUrl" to editPickupUrl.text.toString().trim(),
+                                    "dropAddress" to dropAddress,
+                                    "dropMapUrl" to editDropUrl.text.toString().trim(),
+                                    "pickupTime" to editPickupTime.text.toString().trim(),
+                                    "dropTime" to editDropTime.text.toString().trim(),
+                                    "updatedAt" to Timestamp.now()
+                                )
+                                if (!parentUid.isNullOrBlank()) changes["parentUid"] = parentUid
+                                d.reference.update(changes).addOnSuccessListener {
+                                    dialog.dismiss()
+                                    toast(if (parentUid.isNullOrBlank()) "Student details saved. No matching parent account found." else "Student details saved and parent linked.")
+                                }.addOnFailureListener { e ->
+                                    saveButton.isEnabled = true
+                                    toast("Student save failed: " + e.localizedMessage)
+                                }
                             }.addOnFailureListener { e ->
                                 saveButton.isEnabled = true
-                                toast("Student save failed: " + e.localizedMessage)
+                                toast("Parent account lookup failed: " + e.localizedMessage)
                             }
                         }
                     }
@@ -969,6 +989,9 @@ class MainActivity : ComponentActivity() {
                                 row.addView(label(studentName, 14f, Color.WHITE, true))
                                 row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.LTGRAY))
                                 row.addView(label("Status: " + pickupStatus, 12f, gold, true))
+                                student.getString("parentPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
+                                    row.addView(dutyOutlineButton("CALL PARENT") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(40)))
+                                }
                                 val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                 val dropUrl = student.getString("dropMapUrl").orEmpty()
                                 row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
@@ -1721,12 +1744,71 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+
+    private fun dialPhone(phone: String) {
+        val value = phone.trim()
+        if (value.isBlank()) { toast("Phone number is not available."); return }
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(value))))
+        } catch (_: Exception) {
+            toast("Phone dialer is not available.")
+        }
+    }
+
+    private fun renderParentGroupDuties(container: LinearLayout) {
+        val uid = auth.currentUser?.uid ?: return
+        container.addView(label("MY CHILDREN'S GROUP DUTIES", 15f, gold, true))
+        container.addView(label("Pickup/drop schedule and group progress shared by Admin and Driver.", 12f, Color.LTGRAY))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        container.addView(list)
+        db.collection("dutyGroupControls").get().addOnSuccessListener { groups ->
+            list.removeAllViews()
+            if (groups.documents.isEmpty()) { list.addView(empty("No group duties are available yet.")); return@addOnSuccessListener }
+            var pending = groups.documents.size
+            var found = 0
+            groups.documents.forEach { group ->
+                group.reference.collection("students").whereEqualTo("parentUid", uid).get()
+                    .addOnSuccessListener { students ->
+                        students.documents.filter { it.getBoolean("active") != false }.forEach { student ->
+                            found++
+                            val item = card()
+                            item.addView(label(student.getString("studentName") ?: "Student", 16f, gold, true))
+                            item.addView(label(group.getString("dutyTitle") ?: group.id, 12f, Color.WHITE, true))
+                            item.addView(label("Assigned driver: " + (group.getString("driverName") ?: "Not assigned"), 12f, Color.LTGRAY))
+                            item.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 12f, Color.LTGRAY))
+                            item.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 12f, Color.LTGRAY))
+                            item.addView(label("Pickup status: " + (student.getString("pickupStatus") ?: "Waiting for pickup"), 12f, gold, true))
+                            item.addView(label("Drop status: " + (student.getString("dropStatus") ?: "Waiting for drop-off"), 12f, gold, true))
+                            group.getString("driverPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
+                                item.addView(dutyOutlineButton("CALL DRIVER") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(40)))
+                            }
+                            list.addView(item); list.addView(space(8))
+                        }
+                        pending--
+                        if (pending == 0 && found == 0) list.addView(empty("No group students are linked to this parent account yet. Ask Admin to verify the parent phone against the booking account."))
+                    }
+                    .addOnFailureListener { error ->
+                        pending--
+                        if (pending == 0 && found == 0) list.addView(empty("Unable to load group duties: " + error.localizedMessage))
+                    }
+            }
+        }.addOnFailureListener { error ->
+            list.removeAllViews()
+            list.addView(empty("Unable to load group duties: " + error.localizedMessage))
+        }
+    }
+
     private fun renderParent() {
         currentWorkspace = "Parent"
-        renderShell("Parent workspace", "Your child's assigned journeys and latest updates.", true)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(list)
-        listenTrips(list, "parent")
+        renderShell("Parent workspace", "Your child's assigned journeys and group duty updates.", true)
+        body.addView(label("INDIVIDUAL JOURNEYS", 15f, gold, true))
+        val trips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(trips)
+        listenTrips(trips, "parent")
+        body.addView(space(16))
+        val groups = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(groups)
+        renderParentGroupDuties(groups)
     }
 
     private fun renderDriver() {
@@ -1911,10 +1993,16 @@ class MainActivity : ComponentActivity() {
 
     private fun showDriverTrips() {
         currentWorkspace = "Driver"
-        renderShell("Driver trips", "Your assigned trips and journey checkpoints.", true)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(list)
-        listenTrips(list, "driver")
+        renderShell("Driver trips", "Your assigned trips and group duty checkpoints.", true)
+        body.addView(label("INDIVIDUAL TRIPS", 15f, gold, true))
+        val trips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(trips)
+        listenTrips(trips, "driver")
+        body.addView(space(16))
+        body.addView(label("ASSIGNED GROUP DUTIES", 15f, gold, true))
+        val groups = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(groups)
+        renderAssignedDutyGroups(groups)
     }
 
     private fun listenTrips(container: LinearLayout, role: String) {
