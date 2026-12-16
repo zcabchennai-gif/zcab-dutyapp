@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var currentWorkspace: String? = null
     private var currentRole = "pending"
     private var currentName = ""
+    private var currentDriverId = ""
     private var composeUsers by mutableStateOf<List<ZCabUserItem>>(emptyList())
     private var composeTrips by mutableStateOf<List<ZCabTripItem>>(emptyList())
     private var composeDutyOn by mutableStateOf(false)
@@ -226,6 +227,8 @@ class MainActivity : ComponentActivity() {
                 } else {
                     currentRole = doc.getString("role") ?: "pending"
                     currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
+                    currentDriverId = doc.getString("driverId")?.trim()?.takeIf { it.isNotBlank() }
+                        ?: uid.take(8).uppercase(Locale.getDefault())
                     if (currentRole !in listOf("admin", "parent", "student", "driver")) renderPending() else renderHome()
                 }
             }
@@ -388,7 +391,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 ZCabDutyDashboardScreen(
                     userName = currentName,
-                    driverId = auth.currentUser?.uid?.take(8)?.uppercase(Locale.getDefault()) ?: "—",
+                    driverId = currentDriverId.ifBlank { "—" },
                     userRole = currentRole,
                     isAdmin = currentRole == "admin",
                     isDutyOn = composeDutyOn,
@@ -909,12 +912,14 @@ class MainActivity : ComponentActivity() {
                 }
 
                 uniqueGroups.forEach { (key, group) ->
-                    group.reference.collection("students").whereEqualTo("active", true).get()
+                    group.reference.collection("students").get()
                         .addOnSuccessListener { students ->
                             // Older admin flows may have created duplicate student
                             // documents. Collapse exact identity/schedule duplicates
                             // for display only; never modify or delete Firestore data.
-                            val uniqueStudents = students.documents.distinctBy { student ->
+                            val uniqueStudents = students.documents
+                                .filter { it.getBoolean("active") != false }
+                                .distinctBy { student ->
                                 val studentUid = student.getString("studentUid")
                                     ?: student.getString("parentUid")
                                 if (!studentUid.isNullOrBlank()) {
@@ -941,18 +946,21 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            // Do not show empty SIET/AHI/Anjuman cards.
-                            if (uniqueStudents.isEmpty()) return@addOnSuccessListener
-
+                            // Keep every assigned group visible, including empty groups. This makes
+                            // Admin assignments visible on the Driver workspace before roster import.
                             val groupCard = card()
                             val groupEnabled = group.getBoolean("enabled") == true
                             groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
+                            groupCard.addView(label("${uniqueStudents.size}/10 STUDENTS", 10f, Color.LTGRAY, true))
                             groupCard.addView(label(
                                 if (groupEnabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
                                 11f,
                                 if (groupEnabled) Color.GREEN else Color.LTGRAY,
                                 true
                             ))
+                            if (uniqueStudents.isEmpty()) {
+                                groupCard.addView(label("No students added to this group yet. Admin can add students or import existing monthly schedules.", 11f, Color.LTGRAY))
+                            }
                             uniqueStudents.forEach { student ->
                                 val row = card()
                                 val studentName = student.getString("studentName") ?: "Student"
