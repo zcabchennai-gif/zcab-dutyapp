@@ -945,11 +945,12 @@ class MainActivity : ComponentActivity() {
                             if (uniqueStudents.isEmpty()) return@addOnSuccessListener
 
                             val groupCard = card()
+                            val groupEnabled = group.getBoolean("enabled") == true
                             groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
                             groupCard.addView(label(
-                                if (group.getBoolean("enabled") == true) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
+                                if (groupEnabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
                                 11f,
-                                if (group.getBoolean("enabled") == true) Color.GREEN else Color.LTGRAY,
+                                if (groupEnabled) Color.GREEN else Color.LTGRAY,
                                 true
                             ))
                             uniqueStudents.forEach { student ->
@@ -961,23 +962,23 @@ class MainActivity : ComponentActivity() {
                                 row.addView(label("Status: " + pickupStatus, 12f, gold, true))
                                 val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                 val dropUrl = student.getString("dropMapUrl").orEmpty()
-                                row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(-1, dp(40)))
+                                row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
                                     val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
                                     student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
                                         .addOnSuccessListener { toast(studentName + ": " + next); showDriverDutySchedules() }
                                         .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
-                                }, LinearLayout.LayoutParams(-1, dp(40)))
+                                }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
                                 row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.LTGRAY))
-                                row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(-1, dp(40)))
+                                row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
                                     student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
                                         .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
                                         .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
-                                }, LinearLayout.LayoutParams(-1, dp(40)))
+                                }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 groupCard.addView(row)
                                 groupCard.addView(space(8))
                             }
