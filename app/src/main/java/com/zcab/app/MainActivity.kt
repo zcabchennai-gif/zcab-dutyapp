@@ -654,6 +654,32 @@ class MainActivity : ComponentActivity() {
             }.show()
         }
         body.addView(assign, LinearLayout.LayoutParams(-1, dp(42)))
+
+        body.addView(space(10))
+        body.addView(label("PICKUP & DROP TIMING CONTROLS", 13f, gold, true))
+        body.addView(label("Control pickup and drop timing separately for this group only.", 11f, Color.LTGRAY))
+        val pickupTimingSwitch = Switch(this).apply {
+            text = "PICKUP TIMING  ON / OFF"
+            setTextColor(Color.WHITE)
+        }
+        val dropTimingSwitch = Switch(this).apply {
+            text = "DROP TIMING  ON / OFF"
+            setTextColor(Color.WHITE)
+        }
+        body.addView(pickupTimingSwitch, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(dropTimingSwitch, LinearLayout.LayoutParams(-1, dp(46)))
+        groupRef.get().addOnSuccessListener { saved ->
+            pickupTimingSwitch.setOnCheckedChangeListener(null)
+            dropTimingSwitch.setOnCheckedChangeListener(null)
+            pickupTimingSwitch.isChecked = saved.getBoolean("pickupTimingEnabled") != false
+            dropTimingSwitch.isChecked = saved.getBoolean("dropTimingEnabled") != false
+            pickupTimingSwitch.setOnCheckedChangeListener { _, next ->
+                saveGroupTimingSetting(groupRef, groupKey, groupTitle, "pickupTimingEnabled", next, pickupTimingSwitch)
+            }
+            dropTimingSwitch.setOnCheckedChangeListener { _, next ->
+                saveGroupTimingSetting(groupRef, groupKey, groupTitle, "dropTimingEnabled", next, dropTimingSwitch)
+            }
+        }.addOnFailureListener { e -> toast("Timing settings could not load: ${e.localizedMessage}") }
         db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
             driverOptions.clear()
             driverOptions.addAll(snap.documents.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") })
@@ -1053,7 +1079,13 @@ class MainActivity : ComponentActivity() {
 
                             val groupCard = card()
                             val groupEnabled = group.getBoolean("enabled") == true
+                            val pickupTimingEnabled = group.getBoolean("pickupTimingEnabled") != false
+                            val dropTimingEnabled = group.getBoolean("dropTimingEnabled") != false
                             groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
+                            groupCard.addView(label(
+                                "PICKUP TIMING: ${if (pickupTimingEnabled) "ON" else "OFF"}  •  DROP TIMING: ${if (dropTimingEnabled) "ON" else "OFF"}",
+                                10f, Color.LTGRAY, true
+                            ))
                             groupCard.addView(label(
                                 if (groupEnabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
                                 11f,
@@ -1065,27 +1097,34 @@ class MainActivity : ComponentActivity() {
                                 val studentName = student.getString("studentName") ?: "Student"
                                 val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                 row.addView(label(studentName, 14f, Color.WHITE, true))
-                                row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.LTGRAY))
-                                row.addView(label("Status: " + pickupStatus, 12f, gold, true))
                                 val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                 val dropUrl = student.getString("dropMapUrl").orEmpty()
-                                row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
-                                row.addView(space(4))
-                                row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
-                                    val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
-                                    student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                        .addOnSuccessListener { toast(studentName + ": " + next); showDriverDutySchedules() }
-                                        .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
-                                }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
-                                row.addView(space(4))
-                                row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.LTGRAY))
-                                row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
-                                row.addView(space(4))
-                                row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
-                                    student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                        .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
-                                        .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
-                                }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                if (pickupTimingEnabled) {
+                                    row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.LTGRAY))
+                                    row.addView(label("Status: " + pickupStatus, 12f, gold, true))
+                                    row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                    row.addView(space(4))
+                                    row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
+                                        val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
+                                        student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
+                                            .addOnSuccessListener { toast(studentName + ": " + next); showDriverDutySchedules() }
+                                            .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
+                                    }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                } else {
+                                    row.addView(label("PICKUP TIMING DISABLED BY ADMIN", 11f, Color.GRAY, true))
+                                }
+                                if (dropTimingEnabled) {
+                                    row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.LTGRAY))
+                                    row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                    row.addView(space(4))
+                                    row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
+                                        student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
+                                            .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
+                                            .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
+                                    }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                } else {
+                                    row.addView(label("DROP TIMING DISABLED BY ADMIN", 11f, Color.GRAY, true))
+                                }
                                 groupCard.addView(row)
                                 groupCard.addView(space(8))
                             }
@@ -1102,6 +1141,49 @@ class MainActivity : ComponentActivity() {
                 list.addView(empty("Unable to load assigned groups: " + e.localizedMessage))
             }
     }
+    private fun saveGroupTimingSetting(
+        groupRef: com.google.firebase.firestore.DocumentReference,
+        groupKey: String,
+        groupTitle: String,
+        field: String,
+        enabled: Boolean,
+        control: Switch
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            control.isChecked = !enabled
+            toast("Please sign in again.")
+            return
+        }
+        control.isEnabled = false
+        groupRef.get().addOnSuccessListener { saved ->
+            val changes = hashMapOf<String, Any>(
+                "dutyKey" to groupKey,
+                "dutyTitle" to (saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle),
+                "enabled" to (saved.getBoolean("enabled") ?: false),
+                "updatedBy" to uid,
+                "updatedAt" to Timestamp.now(),
+                field to enabled
+            )
+            saved.getString("driverUid")?.let { changes["driverUid"] = it }
+            saved.getString("driverName")?.let { changes["driverName"] = it }
+            groupRef.set(changes, com.google.firebase.firestore.SetOptions.merge())
+                .addOnSuccessListener {
+                    control.isEnabled = true
+                    toast(if (enabled) field.removeSuffix("Enabled").replaceFirstChar { it.uppercase() } + " timing ON" else field.removeSuffix("Enabled").replaceFirstChar { it.uppercase() } + " timing OFF")
+                }
+                .addOnFailureListener { error ->
+                    control.isChecked = !enabled
+                    control.isEnabled = true
+                    toast("Timing setting failed: ${error.localizedMessage}")
+                }
+        }.addOnFailureListener { error ->
+            control.isChecked = !enabled
+            control.isEnabled = true
+            toast("Could not load group settings: ${error.localizedMessage}")
+        }
+    }
+
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
         return Button(this).apply {
             text = textValue
