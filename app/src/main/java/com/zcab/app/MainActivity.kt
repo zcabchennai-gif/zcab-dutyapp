@@ -1486,6 +1486,29 @@ class MainActivity : ComponentActivity() {
                     detail("Additional details", doc.getString("notes") ?: "")
                     val status = doc.getString("status") ?: "Pending"
                     item.addView(label("STATUS: ${status.uppercase(Locale.getDefault())}", 12f, gold, true))
+                    if (status == "Approved") {
+                        val linkedTripId = doc.getString("tripId").orEmpty()
+                        if (linkedTripId.isNotBlank()) {
+                            item.addView(label("TRIP ASSIGNED • ${linkedTripId.take(10)}", 11f, Color.GREEN, true))
+                        } else {
+                            item.addView(space(6))
+                            item.addView(button("ASSIGN DRIVER & CREATE TRIP").apply {
+                                setOnClickListener {
+                                    assignApprovedBookingToTrip(
+                                        bookingId = doc.id,
+                                        parentUid = doc.getString("parentUid").orEmpty(),
+                                        passengerName = doc.getString("passengerName").orEmpty(),
+                                        institutionName = doc.getString("institutionName").orEmpty(),
+                                        bookingType = doc.getString("bookingType").orEmpty(),
+                                        pickupAddress = doc.getString("pickupAddress").orEmpty(),
+                                        dropAddress = doc.getString("dropAddress").orEmpty(),
+                                        pickupTime = doc.getString("pickupTime").orEmpty(),
+                                        dropTime = doc.getString("dropTime").orEmpty()
+                                    )
+                                }
+                            }, LinearLayout.LayoutParams(-1, dp(46)))
+                        }
+                    }
                     if (status == "Pending") {
                         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                         actions.addView(button("APPROVE").apply {
@@ -1502,6 +1525,123 @@ class MainActivity : ComponentActivity() {
                     list.addView(space(10))
                 }
             }
+    }
+
+    private fun assignApprovedBookingToTrip(
+        bookingId: String,
+        parentUid: String,
+        passengerName: String,
+        institutionName: String,
+        bookingType: String,
+        pickupAddress: String,
+        dropAddress: String,
+        pickupTime: String,
+        dropTime: String
+    ) {
+        if (currentRole != "admin" || bookingId.isBlank() || parentUid.isBlank()) {
+            toast("This approved booking cannot be assigned.")
+            return
+        }
+        val bookingRef = db.collection("bookings").document(bookingId)
+        bookingRef.get().addOnSuccessListener { booking ->
+            if (!booking.exists() || booking.getString("status") != "Approved") {
+                toast("Only approved bookings can be assigned.")
+                return@addOnSuccessListener
+            }
+            if (booking.getString("tripId").orEmpty().isNotBlank()) {
+                toast("This booking is already linked to a trip.")
+                renderBookingApprovals()
+                return@addOnSuccessListener
+            }
+            db.collection("trips").whereEqualTo("bookingId", bookingId).limit(1).get()
+                .addOnSuccessListener { existing ->
+                    val existingTrip = existing.documents.firstOrNull()
+                    if (existingTrip != null) {
+                        bookingRef.update(mapOf(
+                            "tripId" to existingTrip.id,
+                            "assignedAt" to Timestamp.now(),
+                            "updatedAt" to Timestamp.now()
+                        )).addOnSuccessListener {
+                            toast("Existing trip linked to this booking.")
+                            renderBookingApprovals()
+                        }.addOnFailureListener { error ->
+                            toast("Trip exists, but booking link could not be repaired: ${error.localizedMessage}")
+                        }
+                        return@addOnSuccessListener
+                    }
+                    db.collection("users").document(parentUid).get().addOnSuccessListener { parent ->
+                        val parentRole = parent.getString("role")
+                        if (!parent.exists() || parentRole !in listOf("parent", "student")) {
+                            toast("The booking owner is not an approved Parent or Student account.")
+                            return@addOnSuccessListener
+                        }
+                        db.collection("users").whereEqualTo("role", "driver").get()
+                            .addOnSuccessListener { driversSnapshot ->
+                                val drivers = driversSnapshot.documents.map { driver ->
+                                    AccountOption(
+                                        uid = driver.getString("uid") ?: driver.id,
+                                        name = driver.getString("displayName") ?: "",
+                                        email = driver.getString("email") ?: "",
+                                        role = driver.getString("role") ?: "pending"
+                                    )
+                                }.filter { it.uid.isNotBlank() }
+                                    .sortedBy { it.display().lowercase(Locale.ROOT) }
+                                if (drivers.isEmpty()) {
+                                    toast("No approved Driver accounts. Approve a driver before assigning this booking.")
+                                    return@addOnSuccessListener
+                                }
+                                AlertDialog.Builder(this)
+                                    .setTitle("Assign driver • ${passengerName.ifBlank { "Passenger" }}")
+                                    .setItems(drivers.map { "${it.display()} • ${it.email}" }.toTypedArray()) { _, which ->
+                                        val driver = drivers[which]
+                                        val nowTime = Timestamp.now()
+                                        val trip = hashMapOf<String, Any>(
+                                            "bookingId" to bookingId,
+                                            "child" to passengerName.ifBlank { "Passenger" },
+                                            "driverName" to driver.display(),
+                                            "driverUid" to driver.uid,
+                                            "parentUid" to parentUid,
+                                            "route" to institutionName.ifBlank { bookingType.ifBlank { "Transport" } },
+                                            "pickup" to pickupAddress.ifBlank { "Not set" },
+                                            "drop" to dropAddress.ifBlank { "Not set" },
+                                            "pickupTime" to pickupTime,
+                                            "dropTime" to dropTime,
+                                            "bookingType" to bookingType,
+                                            "step" to 0,
+                                            "status" to "Assigned",
+                                            "update" to "Trip assigned from approved booking • ${now()}",
+                                            "createdAt" to nowTime,
+                                            "updatedAt" to nowTime,
+                                            "createdBy" to (auth.currentUser?.uid ?: "")
+                                        )
+                                        db.collection("trips").add(trip)
+                                            .addOnSuccessListener { tripRef ->
+                                                bookingRef.update(mapOf(
+                                                    "tripId" to tripRef.id,
+                                                    "assignedAt" to Timestamp.now(),
+                                                    "updatedAt" to Timestamp.now()
+                                                )).addOnSuccessListener {
+                                                    toast("Driver assigned. Journey is now linked to the Parent account.")
+                                                    renderBookingApprovals()
+                                                }.addOnFailureListener { error ->
+                                                    toast("Trip created, but booking link update failed. Retry assignment to repair it: ${error.localizedMessage}")
+                                                }
+                                            }.addOnFailureListener { error ->
+                                                toast("Trip creation failed: ${error.localizedMessage}")
+                                            }
+                                    }.setNegativeButton("CANCEL", null).show()
+                            }.addOnFailureListener { error ->
+                                toast("Unable to load approved drivers: ${error.localizedMessage}")
+                            }
+                    }.addOnFailureListener { error ->
+                        toast("Unable to verify booking owner: ${error.localizedMessage}")
+                    }
+                }.addOnFailureListener { error ->
+                    toast("Unable to check for an existing trip: ${error.localizedMessage}")
+                }
+        }.addOnFailureListener { error ->
+            toast("Unable to verify booking approval: ${error.localizedMessage}")
+        }
     }
 
     private fun updateBookingStatus(bookingId: String, status: String) {
@@ -1786,6 +1926,12 @@ class MainActivity : ComponentActivity() {
                 item.addView(label(childName, 18f, gold, true))
                 item.addView(label(doc.getString("route") ?: "", 14f, Color.WHITE))
                 item.addView(label("Pickup: ${doc.getString("pickup") ?: "Not set"}", 12f, Color.LTGRAY))
+                doc.getString("drop")?.takeIf { it.isNotBlank() }?.let { item.addView(label("Drop: $it", 12f, Color.LTGRAY)) }
+                val tripTimes = listOfNotNull(
+                    doc.getString("pickupTime")?.takeIf { it.isNotBlank() }?.let { "Pickup time: $it" },
+                    doc.getString("dropTime")?.takeIf { it.isNotBlank() }?.let { "Drop time: $it" }
+                ).joinToString(" • ")
+                if (tripTimes.isNotBlank()) item.addView(label(tripTimes, 11f, Color.LTGRAY))
                 if (role != "parent") item.addView(label("Driver: ${doc.getString("driverName") ?: ""}", 12f, Color.LTGRAY))
                 item.addView(label("Status: ${doc.getString("status") ?: "Assigned"}", 14f, Color.WHITE, true))
                 item.addView(label(doc.getString("update") ?: "", 12f, Color.LTGRAY))
