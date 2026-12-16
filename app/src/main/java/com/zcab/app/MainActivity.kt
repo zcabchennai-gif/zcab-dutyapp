@@ -494,8 +494,39 @@ class MainActivity : ComponentActivity() {
             val groupCard = card()
             val displayedGroupTitle = label(groupTitle, 14f, gold, true)
             groupCard.addView(displayedGroupTitle)
+            val groupRef = db.collection("dutyGroupControls").document(groupKey)
             val assigned = label("Assigned driver: Not set", 11f, Color.LTGRAY)
             groupCard.addView(assigned)
+            val assignGroupDriver = dutyOutlineButton("SELECT DRIVER FOR THIS GROUP") {
+                if (drivers.isEmpty()) {
+                    toast("No approved Driver accounts found.")
+                } else {
+                    AlertDialog.Builder(this).setTitle("Select driver for $groupTitle")
+                        .setItems(drivers.map { it.display() + " • " + it.email }.toTypedArray()) { _, which ->
+                            val driver = drivers[which]
+                            val payload = hashMapOf<String, Any>(
+                                "dutyKey" to groupKey,
+                                "dutyTitle" to displayedGroupTitle.text.toString(),
+                                "driverUid" to driver.uid,
+                                "driverName" to driver.display(),
+                                "updatedBy" to (auth.currentUser?.uid ?: ""),
+                                "updatedAt" to Timestamp.now()
+                            )
+                            assignGroupDriver.isEnabled = false
+                            groupRef.set(payload, com.google.firebase.firestore.SetOptions.merge())
+                                .addOnSuccessListener {
+                                    assigned.text = "Assigned driver: ${driver.display()}"
+                                    assignGroupDriver.text = "DRIVER: ${driver.display()}"
+                                    toast("$groupTitle assigned to ${driver.display()}")
+                                }
+                                .addOnFailureListener { e ->
+                                    toast("Driver assignment failed: ${e.localizedMessage}")
+                                }
+                            assignGroupDriver.isEnabled = true
+                        }.show()
+                }
+            }
+            groupCard.addView(assignGroupDriver, LinearLayout.LayoutParams(-1, dp(40)))
             val control = Switch(this).apply {
                 text = "ENABLE DUTY GROUP"
                 textSize = 12f
@@ -504,7 +535,6 @@ class MainActivity : ComponentActivity() {
             }
             groupCard.addView(control)
             groupCard.addView(dutyOutlineButton("MANAGE STUDENT GROUP") { renderDutyGroup(groupKey, groupTitle) }, LinearLayout.LayoutParams(-1, dp(42)))
-            val groupRef = db.collection("dutyGroupControls").document(groupKey)
             groupRef.get().addOnSuccessListener { doc ->
                 val enabled = doc.getBoolean("enabled") ?: false
                 displayedGroupTitle.text = doc.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
