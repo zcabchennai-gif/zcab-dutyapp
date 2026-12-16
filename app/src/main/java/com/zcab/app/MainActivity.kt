@@ -2,6 +2,8 @@ package com.zcab.app
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
+import android.media.RingtoneManager
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -877,123 +879,80 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
+    private fun safeDutyAddress(address: String, mapUrl: String): String {
+        val clean = address.replace(Regex("https?://\\S+", RegexOption.IGNORE_CASE), "").trim().trim('•', '-', ' ')
+        return clean.ifBlank { if (mapUrl.isNotBlank() || address.contains("http", true)) "Pinned Map Location" else "" }
+    }
+
     private fun renderAssignedDutyGroups(container: LinearLayout) {
         val uid = auth.currentUser?.uid ?: return
         container.addView(label("ASSIGNED STUDENT GROUPS", 16f, gold, true))
         container.addView(label("Pickup and drop checkpoints for your assigned student groups.", 12f, Color.LTGRAY))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
-
-        // Only the six supported duty keys belong on the driver schedule page.
-        // Group by dutyKey as well as document ID so legacy duplicate control
-        // documents cannot render the same duty group more than once.
-        val canonicalKeys = setOf(
-            "anjuman_school_morning", "anjuman_school_afternoon",
-            "siet_college_morning", "siet_college_afternoon",
-            "ahi_academy_morning", "ahi_academy_afternoon"
-        )
-        db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
-            .addOnSuccessListener { groups ->
-                list.removeAllViews()
-                val uniqueGroups = groups.documents
-                    .mapNotNull { doc ->
-                        val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
-                        if (key !in canonicalKeys) null else key to doc
+        val allowed = setOf("anjuman_school_morning", "anjuman_school_afternoon", "siet_college_morning", "siet_college_afternoon", "ahi_academy_morning", "ahi_academy_afternoon")
+        db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get().addOnSuccessListener { result ->
+            list.removeAllViews()
+            val groups = result.documents.mapNotNull { doc ->
+                val key = (doc.getString("dutyKey") ?: doc.id).trim().lowercase(Locale.ROOT)
+                if (key in allowed) key to doc else null
+            }.groupBy { it.first }.mapNotNull { entry -> entry.value.maxByOrNull { it.second.getTimestamp("updatedAt")?.toDate()?.time ?: 0L } }.sortedBy { it.first }
+            if (groups.isEmpty()) { list.addView(empty("No student groups are assigned to you.")); return@addOnSuccessListener }
+            groups.forEach { pair ->
+                val group = pair.second
+                group.reference.collection("students").whereEqualTo("active", true).get().addOnSuccessListener { students ->
+                    val unique = students.documents.groupBy { doc ->
+                        doc.getString("studentId")?.takeIf { it.isNotBlank() } ?: doc.getString("studentUid")?.takeIf { it.isNotBlank() } ?: (doc.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT) + "|" + doc.getString("shift").orEmpty().trim().lowercase(Locale.ROOT))
+                    }.mapNotNull { entry -> entry.value.maxByOrNull { doc -> maxOf(doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L, doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L, doc.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L, doc.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L) } }
+                    if (unique.isEmpty()) return@addOnSuccessListener
+                    val enabled = group.getBoolean("enabled") == true
+                    val groupCard = card().apply { alpha = if (enabled) 1f else 0.48f }
+                    groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
+                    groupCard.addView(label(if (enabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable", 11f, if (enabled) Color.GREEN else Color.LTGRAY, true))
+                    unique.forEach { student ->
+                        val name = student.getString("studentName") ?: "Student"
+                        val pickupUrl = student.getString("pickupMapUrl").orEmpty()
+                        val dropUrl = student.getString("dropMapUrl").orEmpty()
+                        val pickupAddress = safeDutyAddress(student.getString("pickupAddress").orEmpty(), pickupUrl)
+                        val dropAddress = safeDutyAddress(student.getString("dropAddress").orEmpty(), dropUrl)
+                        val phone = student.getString("parentPhone").orEmpty().filter { it.isDigit() || it == '+' }
+                        val row = card().apply { alpha = if (enabled) 1f else 0.5f }
+                        row.addView(label(name, 14f, Color.WHITE, true))
+                        val pickupText = listOf("Pickup: " + student.getString("pickupTime").orEmpty(), pickupAddress).filter { it.isNotBlank() }.joinToString(" • ")
+                        row.addView(label(pickupText, 11f, Color.LTGRAY))
+                        row.addView(label("Status: " + (student.getString("pickupStatus") ?: "Waiting for pickup"), 12f, gold, true))
+                        fun action(caption: String, click: () -> Unit) = dutyOutlineButton(caption, click).apply { isEnabled = enabled; textSize = 9f; minHeight = dp(38) }
+                        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                        top.addView(action("☎ CALL") { if (phone.isBlank()) toast("Parent phone number not saved") else startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone))) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+                        top.addView(space(4))
+                        top.addView(action("⌖ PICKUP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(40), 1f))
+                        top.addView(space(4))
+                        top.addView(action("⌖ DROP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(40), 1f))
+                        row.addView(top)
+                        val pickupActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                        pickupActions.addView(action("✓ PICKUP ARRIVED / ONBOARD") {
+                            student.reference.update(mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())).addOnSuccessListener { showDriverDutySchedules() }.addOnFailureListener { toast("Pickup update failed: " + it.localizedMessage) }
+                        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+                        pickupActions.addView(space(4))
+                        pickupActions.addView(action("↶ RESTORE") {
+                            AlertDialog.Builder(this).setMessage("Restore pickup status to Waiting for pickup?").setNegativeButton("CANCEL", null).setPositiveButton("RESTORE") { _, _ -> student.reference.update(mapOf("pickupStatus" to "Waiting for pickup", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())).addOnSuccessListener { showDriverDutySchedules() }.addOnFailureListener { toast("Restore failed: " + it.localizedMessage) } }.show()
+                        }, LinearLayout.LayoutParams(dp(100), dp(40)))
+                        row.addView(pickupActions)
+                        val dropText = listOf("Drop: " + student.getString("dropTime").orEmpty(), dropAddress).filter { it.isNotBlank() }.joinToString(" • ")
+                        row.addView(label(dropText, 11f, Color.LTGRAY))
+                        row.addView(action("✓ MARK CHILD DROPPED OFF") {
+                            student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())).addOnSuccessListener {
+                                try { RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() } catch (_: Exception) { }
+                                AlertDialog.Builder(this).setTitle("Reached School / Destination").setMessage(name + " has been marked as dropped off.").setPositiveButton("OK", null).show()
+                                showDriverDutySchedules()
+                            }.addOnFailureListener { toast("Drop update failed: " + it.localizedMessage) }
+                        }, LinearLayout.LayoutParams(-1, dp(40)))
+                        groupCard.addView(row); groupCard.addView(space(8))
                     }
-                    .distinctBy { it.first }
-                    .sortedBy { it.first }
-
-                if (uniqueGroups.isEmpty()) {
-                    list.addView(empty("No student groups are assigned to you."))
-                    return@addOnSuccessListener
-                }
-
-                uniqueGroups.forEach { (key, group) ->
-                    group.reference.collection("students").whereEqualTo("active", true).get()
-                        .addOnSuccessListener { students ->
-                            // Older admin flows may have created duplicate student
-                            // documents. Collapse exact identity/schedule duplicates
-                            // for display only; never modify or delete Firestore data.
-                            val uniqueStudents = students.documents.distinctBy { student ->
-                                val studentUid = student.getString("studentUid")
-                                    ?: student.getString("parentUid")
-                                if (!studentUid.isNullOrBlank()) {
-                                    listOf(
-                                        studentUid,
-                                        student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("pickupTime").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("dropTime").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("pickupAddress").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("dropAddress").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("pickupMapUrl").orEmpty().trim(),
-                                        student.getString("dropMapUrl").orEmpty().trim()
-                                    ).joinToString("|")
-                                } else {
-                                    listOf(
-                                        student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("pickupTime").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("dropTime").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("pickupAddress").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("dropAddress").orEmpty().trim().lowercase(Locale.ROOT),
-                                        student.getString("pickupMapUrl").orEmpty().trim(),
-                                        student.getString("dropMapUrl").orEmpty().trim()
-                                    ).joinToString("|")
-                                }
-                            }
-
-                            // Do not show empty SIET/AHI/Anjuman cards.
-                            if (uniqueStudents.isEmpty()) return@addOnSuccessListener
-
-                            val groupCard = card()
-                            val groupEnabled = group.getBoolean("enabled") == true
-                            groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
-                            groupCard.addView(label(
-                                if (groupEnabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
-                                11f,
-                                if (groupEnabled) Color.GREEN else Color.LTGRAY,
-                                true
-                            ))
-                            uniqueStudents.forEach { student ->
-                                val row = card()
-                                val studentName = student.getString("studentName") ?: "Student"
-                                val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
-                                row.addView(label(studentName, 14f, Color.WHITE, true))
-                                row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.LTGRAY))
-                                row.addView(label("Status: " + pickupStatus, 12f, gold, true))
-                                val pickupUrl = student.getString("pickupMapUrl").orEmpty()
-                                val dropUrl = student.getString("dropMapUrl").orEmpty()
-                                row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
-                                row.addView(space(4))
-                                row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
-                                    val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
-                                    student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                        .addOnSuccessListener { toast(studentName + ": " + next); showDriverDutySchedules() }
-                                        .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
-                                }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
-                                row.addView(space(4))
-                                row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.LTGRAY))
-                                row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
-                                row.addView(space(4))
-                                row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
-                                    student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                        .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
-                                        .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
-                                }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
-                                groupCard.addView(row)
-                                groupCard.addView(space(8))
-                            }
-                            list.addView(groupCard)
-                            list.addView(space(10))
-                        }
-                        .addOnFailureListener { e ->
-                            list.addView(empty("Unable to load students for " + (group.getString("dutyTitle") ?: group.id) + ": " + e.localizedMessage))
-                        }
-                }
+                    list.addView(groupCard); list.addView(space(10))
+                }.addOnFailureListener { list.addView(empty("Unable to load students: " + it.localizedMessage)) }
             }
-            .addOnFailureListener { e ->
-                list.removeAllViews()
-                list.addView(empty("Unable to load assigned groups: " + e.localizedMessage))
-            }
+        }.addOnFailureListener { list.removeAllViews(); list.addView(empty("Unable to load assigned groups: " + it.localizedMessage)) }
     }
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
         return Button(this).apply {
