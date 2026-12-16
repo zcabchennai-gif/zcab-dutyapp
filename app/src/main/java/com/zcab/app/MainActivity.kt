@@ -1521,8 +1521,7 @@ class MainActivity : ComponentActivity() {
         }
         db.collection("users").document(uid).update(mapOf(
             "role" to "rejected",
-            "rejectedAt" to Timestamp.now(),
-            "rejectedBy" to (auth.currentUser?.uid ?: "")
+            "approvedAt" to Timestamp.now()
         )).addOnSuccessListener {
             toast("Registration rejected.")
         }.addOnFailureListener { error ->
