@@ -219,23 +219,28 @@ fun ZCabDutyDashboardScreen(
                         Surface(onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onRefresh() }, color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
                                 Text("↻", color = ZCabGoldBright, fontSize = (25 * 1.25f).sp, fontWeight = FontWeight.Black)
-                                Text("REFRESH", color = Color.White, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold)
-                                Text("Refresh • ${refreshIntervalSeconds}s", color = Color.White.copy(alpha = .85f), fontSize = (7 * 1.25f).sp)
+                                Text("REFRESH NOW", color = Color.White, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("AUTO-REFRESH INTERVAL", color = ZCabMuted, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Bold)
-                listOf(15, 30, 60, 120, 300).forEach { seconds ->
-                    FilterChip(
-                        selected = refreshIntervalSeconds == seconds,
-                        onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); refreshIntervalSeconds = seconds },
-                        label = { Text("${seconds}s", fontSize = (8 * 1.25f).sp) }
-                    )
+            GlassCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("AUTO-REFRESH", color = ZCabText, fontSize = (11 * 1.25f).sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Interval: ${refreshIntervalSeconds}s", color = ZCabMuted, fontSize = (10 * 1.25f).sp)
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(15, 30, 60, 120, 300).forEach { seconds ->
+                        FilterChip(
+                            selected = refreshIntervalSeconds == seconds,
+                            onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); refreshIntervalSeconds = seconds },
+                            label = { Text("${seconds}s", fontSize = (8 * 1.25f).sp) }
+                        )
+                    }
+                }
+                Text("The interval is a saved screen preference only. Data refreshes when you tap REFRESH NOW.", color = ZCabMuted, fontSize = (9 * 1.25f).sp)
             }
 
             GlassCard {
