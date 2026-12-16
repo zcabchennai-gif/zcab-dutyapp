@@ -371,7 +371,9 @@ class MainActivity : ComponentActivity() {
                             key = doc.id,
                             title = doc.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: labels[doc.id] ?: doc.id,
                             subtitle = labels[doc.id] ?: "Assigned duty group",
-                            enabled = doc.getBoolean("enabled") == true
+                            enabled = doc.getBoolean("enabled") == true,
+                            pickupTimingEnabled = doc.getBoolean("pickupTimingEnabled") != false,
+                            dropTimingEnabled = doc.getBoolean("dropTimingEnabled") != false
                         )
                     }.sortedBy { it.title }
             }
