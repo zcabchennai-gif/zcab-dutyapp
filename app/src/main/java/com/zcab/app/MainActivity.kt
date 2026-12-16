@@ -1396,6 +1396,16 @@ class MainActivity : ComponentActivity() {
         categoryCard("COLLEGE STUDENT APPROVALS", "Review college student registrations and institution details.", "student")
         categoryCard("DRIVER APPROVALS", "Review driver profiles and available licence / vehicle details.", "driver")
 
+        val officeCard = card()
+        officeCard.addView(label("OFFICE DUTY BOOKING APPROVALS", 16f, gold, true))
+        officeCard.addView(label("Review company and office passenger transport booking requests separately from account registrations.", 12f, Color.LTGRAY))
+        officeCard.addView(space(8))
+        officeCard.addView(dutyOutlineButton("OPEN OFFICE DUTY APPROVAL LIST  ›") {
+            renderOfficeDutyApprovals()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(officeCard)
+        body.addView(space(9))
+
         approvalsListener = db.collection("users").addSnapshotListener { snapshot, error ->
             if (error != null) {
                 totals.text = "Registration totals unavailable: ${error.localizedMessage}"
@@ -1651,6 +1661,93 @@ class MainActivity : ComponentActivity() {
                     list.addView(space(10))
                 }
             }
+    }
+
+    private fun renderOfficeDutyApprovals() {
+        if (currentRole != "admin") {
+            toast("Only Admin can approve office duty bookings.")
+            return
+        }
+        currentWorkspace = "Office Duty Booking Approvals"
+        approvalsListener?.remove()
+        renderShell("OFFICE DUTY APPROVALS", "Review company and office passenger transport requests.", true)
+
+        val summary = label("Loading office duty requests…", 12f, Color.LTGRAY, true)
+        body.addView(summary)
+        body.addView(space(8))
+        val refresh = button("↻  REFRESH OFFICE DUTY LIST")
+        refresh.setOnClickListener { renderOfficeDutyApprovals() }
+        body.addView(refresh, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(10))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+
+        approvalsListener = db.collection("bookings")
+            .addSnapshotListener { snapshot, error ->
+                list.removeAllViews()
+                if (error != null) {
+                    summary.text = "Unable to load office duty bookings."
+                    list.addView(empty("Booking list error: ${error.localizedMessage}"))
+                    return@addSnapshotListener
+                }
+                val docs = snapshot?.documents.orEmpty()
+                    .filter { doc ->
+                        val type = (doc.getString("bookingType") ?: "").trim().lowercase(Locale.getDefault())
+                        type == "office" || type == "office duty" || type == "work" || type == "company"
+                    }
+                    .sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }
+                val pending = docs.count { (it.getString("status") ?: "Pending").equals("Pending", true) }
+                val approved = docs.count { (it.getString("status") ?: "").equals("Approved", true) }
+                val rejected = docs.count { (it.getString("status") ?: "").equals("Rejected", true) }
+                summary.text = "OFFICE BOOKINGS • ${docs.size}     PENDING • $pending     APPROVED • $approved     REJECTED • $rejected"
+                if (docs.isEmpty()) {
+                    list.addView(empty("No Office Duty bookings found. School and College bookings remain in Booking Approvals."))
+                } else {
+                    docs.forEach { doc ->
+                        val item = card()
+                        item.addView(label(doc.getString("passengerName") ?: "Office passenger", 16f, Color.WHITE, true))
+                        item.addView(label("BOOKING ID • ${doc.id}", 10f, Color.LTGRAY))
+                        item.addView(space(6))
+                        val hidden = setOf("password", "passwordhash", "token", "fcmtoken", "devicetoken")
+                        doc.data.orEmpty().entries
+                            .filter { (key, _) ->
+                                key.lowercase(Locale.getDefault()) !in hidden &&
+                                    !key.lowercase(Locale.getDefault()).contains("password") &&
+                                    !key.lowercase(Locale.getDefault()).contains("token")
+                            }
+                            .sortedBy { it.key }
+                            .forEach { (key, value) ->
+                                item.addView(label(approvalFieldTitle(key).uppercase(Locale.getDefault()), 10f, gold, true))
+                                item.addView(label(formatApprovalValue(value), 12f, Color.WHITE))
+                                item.addView(space(4))
+                            }
+                        val status = doc.getString("status") ?: "Pending"
+                        item.addView(label("BOOKING STATUS • ${status.uppercase(Locale.getDefault())}", 12f, gold, true))
+                        if (status.equals("Pending", true)) {
+                            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                            actions.addView(button("APPROVE").apply {
+                                setOnClickListener { updateBookingStatus(doc.id, "Approved") }
+                            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                            actions.addView(space(8))
+                            actions.addView(dutyOutlineButton("REJECT") {
+                                AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Reject office duty booking?")
+                                    .setMessage("Reject booking ${doc.id}?")
+                                    .setNegativeButton("CANCEL", null)
+                                    .setPositiveButton("REJECT") { _, _ -> updateBookingStatus(doc.id, "Rejected") }
+                                    .show()
+                            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                            item.addView(space(8))
+                            item.addView(actions)
+                        }
+                        list.addView(item)
+                        list.addView(space(10))
+                    }
+                }
+            }
+        body.addView(space(12))
+        body.addView(dutyOutlineButton("← BACK TO APPROVAL CENTRE") { renderUserApprovals() },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun updateBookingStatus(bookingId: String, status: String) {
