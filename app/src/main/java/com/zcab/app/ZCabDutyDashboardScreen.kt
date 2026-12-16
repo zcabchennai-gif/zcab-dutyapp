@@ -91,6 +91,7 @@ fun ZCabDutyDashboardScreen(
     var tripsExpanded by remember { mutableStateOf(false) }
     var activeTab by remember { mutableStateOf("Assigned Groups") }
     var expandedGroups by remember { mutableStateOf(setOf<String>()) }
+    var refreshIntervalSeconds by remember { mutableIntStateOf(30) }
     val scroll = rememberScrollState()
     val hapticFeedback = LocalHapticFeedback.current
     val pending = users.count { it.role.equals("pending", true) }
@@ -215,14 +216,25 @@ fun ZCabDutyDashboardScreen(
                     modifier = Modifier.weight(1f).height(104.dp)
                 ) {
                     Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Surface(onClick = onRefresh, color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
+                        Surface(onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onRefresh() }, color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
                                 Text("↻", color = ZCabGoldBright, fontSize = (25 * 1.25f).sp, fontWeight = FontWeight.Black)
                                 Text("REFRESH", color = Color.White, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold)
-                                Text("Dashboard", color = Color.White.copy(alpha = .85f), fontSize = (7 * 1.25f).sp)
+                                Text("Refresh • ${refreshIntervalSeconds}s", color = Color.White.copy(alpha = .85f), fontSize = (7 * 1.25f).sp)
                             }
                         }
                     }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("AUTO-REFRESH INTERVAL", color = ZCabMuted, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Bold)
+                listOf(15, 30, 60, 120, 300).forEach { seconds ->
+                    FilterChip(
+                        selected = refreshIntervalSeconds == seconds,
+                        onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); refreshIntervalSeconds = seconds },
+                        label = { Text("${seconds}s", fontSize = (8 * 1.25f).sp) }
+                    )
                 }
             }
 
@@ -321,14 +333,14 @@ fun ZCabDutyDashboardScreen(
                     DockItem("⌂", "HOME") { activeTab = "Assigned Groups"; onOpenAssignedDutyGroups() }
                     DockItem("◷", "DUTY") { onOpenDutySchedules() }
                     DockItem("▦", "GROUPS") { onOpenAssignedDutyGroups() }
-                    DockItem("♙", "STUDENTS") { onOpenAssignedDutyGroups() }
+                    DockItem("♙", "STUDENTS") { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onOpenDutySchedules() }
                     DockItem("▶", "TRIP") { onOpenMyTrips() }
                 }
                 Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-                    DockItem("☎", "CALL") { onCallFamily() }
-                    DockItem("⌖", "NAVIGATE") { onOpenMap() }
-                    DockItem("▤", "REPORTS") { onOpenMyTrips() }
-                    DockItem("↻", "REFRESH") { onRefresh() }
+                    DockItem("☎", "CALL") { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onCallFamily() }
+                    DockItem("⌖", "NAVIGATE") { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onOpenMap() }
+                    DockItem("▤", "REPORTS") { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onOpenMyTrips() }
+                    DockItem("↻", "REFRESH") { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onRefresh() }
                 }
             }
         }
