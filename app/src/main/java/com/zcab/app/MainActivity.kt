@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private var groupStudentsListener: ListenerRegistration? = null
     private var pendingGpsTripId: String? = null
     private var pendingGpsStudentName: String = ""
+    private var pendingPhoneCall: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,7 +75,11 @@ class MainActivity : ComponentActivity() {
         if (user == null) renderAuth() else loadProfile(user.uid)
     }
 
-    companion object { private const val GPS_PERMISSION_REQUEST = 731 }
+    companion object {
+        private const val GPS_PERMISSION_REQUEST = 731
+        private const val APP_PERMISSION_REQUEST = 732
+        private const val PHONE_CALL_PERMISSION_REQUEST = 733
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -85,6 +90,13 @@ class MainActivity : ComponentActivity() {
             else toast("Location permission denied. Live GPS is not shared.")
             pendingGpsTripId = null
             pendingGpsStudentName = ""
+        } else if (requestCode == PHONE_CALL_PERMISSION_REQUEST) {
+            val phone = pendingPhoneCall
+            pendingPhoneCall = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && !phone.isNullOrBlank()) placePhoneCall(phone)
+            else toast("Phone permission denied. No call was placed.")
+        } else if (requestCode == APP_PERMISSION_REQUEST) {
+            if (currentWorkspace == "App Permissions") renderAppPermissions()
         }
     }
 
@@ -282,6 +294,10 @@ class MainActivity : ComponentActivity() {
         brand.addView(label("Z-CAB", 32f, gold, true))
         brand.addView(label("DUTY MANAGEMENT", 11f, Color.LTGRAY, true))
         heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        if (auth.currentUser != null && title != "Approval pending") {
+            heading.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
+            heading.addView(space(6))
+        }
         if (showBack) heading.addView(dutyOutlineButton("HOME") { renderHome() })
         else if (auth.currentUser != null && title != "Approval pending") heading.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } })
         root.addView(heading); root.addView(space(20))
@@ -1748,11 +1764,87 @@ class MainActivity : ComponentActivity() {
     private fun dialPhone(phone: String) {
         val value = phone.trim()
         if (value.isBlank()) { toast("Phone number is not available."); return }
-        try {
-            startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(value))))
-        } catch (_: Exception) {
-            toast("Phone dialer is not available.")
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+            placePhoneCall(value)
+        } else {
+            pendingPhoneCall = value
+            requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), PHONE_CALL_PERMISSION_REQUEST)
         }
+    }
+
+    private fun placePhoneCall(phone: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_CALL, android.net.Uri.parse("tel:" + android.net.Uri.encode(phone))))
+        } catch (_: SecurityException) {
+            toast("Phone permission is required. Use the App Permissions page.")
+        } catch (_: Exception) {
+            toast("Phone calling is not available on this device.")
+        }
+    }
+
+    private data class AppPermissionItem(
+        val title: String,
+        val detail: String,
+        val permissions: List<String>
+    )
+
+    private fun appPermissionItems(): List<AppPermissionItem> = listOf(
+        AppPermissionItem("CONTACTS", "Allow Z-CAB to read contacts when choosing a parent or guardian.", listOf(Manifest.permission.READ_CONTACTS)),
+        AppPermissionItem("LOCATION", "Allow location access for pickup navigation and driver live GPS during an active trip.", listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
+        AppPermissionItem("MICROPHONE", "Allow microphone access for voice features when available.", listOf(Manifest.permission.RECORD_AUDIO)),
+        AppPermissionItem("NOTIFICATIONS", "Allow duty alerts, pickup reminders and trip updates.", if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
+        AppPermissionItem("PHONE", "Allow calling a parent or driver directly from a call button.", listOf(Manifest.permission.CALL_PHONE)),
+        AppPermissionItem("PHYSICAL ACTIVITY", "Allow activity recognition for movement-aware duty features when available.", if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACTIVITY_RECOGNITION) else emptyList())
+    )
+
+    private fun permissionGranted(item: AppPermissionItem): Boolean =
+        item.permissions.isEmpty() || item.permissions.any {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+
+    private fun requestAppPermission(item: AppPermissionItem) {
+        if (item.permissions.isEmpty()) {
+            toast(item.title + " permission is not required on this Android version.")
+            return
+        }
+        val missing = item.permissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            toast(item.title + " permission is already allowed.")
+            return
+        }
+        requestPermissions(missing.toTypedArray(), APP_PERMISSION_REQUEST)
+    }
+
+    private fun renderAppPermissions() {
+        currentWorkspace = "App Permissions"
+        renderShell("APP PERMISSIONS", "Choose which device features Z-CAB can access. You can change these later in Android Settings.", true)
+        body.addView(label("YOUR DEVICE • PERMISSION STATUS", 13f, gold, true))
+        body.addView(space(8))
+        appPermissionItems().forEach { item ->
+            val permissionCard = card()
+            val allowed = permissionGranted(item)
+            val status = if (allowed && item.permissions.isEmpty()) "NOT REQUIRED ON THIS ANDROID VERSION" else if (allowed) "ALLOWED" else "NOT ALLOWED"
+            permissionCard.addView(label(item.title, 15f, gold, true))
+            permissionCard.addView(label(item.detail, 12f, Color.LTGRAY))
+            permissionCard.addView(space(6))
+            permissionCard.addView(label("STATUS: " + status, 11f, if (allowed) Color.rgb(80, 210, 130) else Color.LTGRAY, true))
+            if (item.permissions.isNotEmpty() && !allowed) {
+                permissionCard.addView(space(6))
+                permissionCard.addView(dutyOutlineButton("ALLOW " + item.title) { requestAppPermission(item) }, LinearLayout.LayoutParams(-1, dp(42)))
+            }
+            body.addView(permissionCard, LinearLayout.LayoutParams(-1, -2))
+            body.addView(space(10))
+        }
+        body.addView(dutyOutlineButton("OPEN ANDROID APP SETTINGS") {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + packageName)))
+            } catch (_: Exception) { toast("Unable to open Android app settings.") }
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(8))
+        body.addView(label("Privacy note: Z-CAB requests each permission only when you choose Allow or use a feature that needs it. Denying an optional permission does not block sign-in.", 11f, Color.LTGRAY))
     }
 
     private fun renderParentGroupDuties(container: LinearLayout) {
