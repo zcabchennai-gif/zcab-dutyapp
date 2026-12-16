@@ -18,12 +18,23 @@ service cloud.firestore {
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.role == 'pending'
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'requestedRole', 'createdAt'])
-        && request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'requestedRole', 'createdAt', 'collegeName', 'course', 'department', 'yearOfStudy', 'guardianName', 'guardianPhone'])
+        && request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'requestedRole', 'createdAt'])
         && request.resource.data.displayName is string
         && request.resource.data.email is string
-        && (!request.resource.data.keys().hasAny(['requestedRole'])
-          || request.resource.data.requestedRole in ['parent', 'student', 'driver'])
+        && request.resource.data.requestedRole in ['parent', 'student', 'driver']
+        && (request.resource.data.requestedRole != 'student'
+          || (
+            request.resource.data.keys().hasAll(['collegeName', 'guardianPhone'])
+            && request.resource.data.collegeName is string
+            && request.resource.data.collegeName.size() > 0
+            && request.resource.data.guardianPhone is string
+            && request.resource.data.guardianPhone.size() > 0
+            && (!request.resource.data.keys().hasAny(['course']) || request.resource.data.course is string)
+            && (!request.resource.data.keys().hasAny(['department']) || request.resource.data.department is string)
+            && (!request.resource.data.keys().hasAny(['yearOfStudy']) || request.resource.data.yearOfStudy is string)
+            && (!request.resource.data.keys().hasAny(['guardianName']) || request.resource.data.guardianName is string)
+          ))
         && request.resource.data.createdAt is timestamp;
 
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
