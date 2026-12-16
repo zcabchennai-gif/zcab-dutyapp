@@ -1469,10 +1469,17 @@ class MainActivity : ComponentActivity() {
                         category == requestedRole
                     }
                     .sortedBy { it.getString("displayName") ?: it.getString("email") ?: it.id }
-                fun accountStatus(doc: com.google.firebase.firestore.DocumentSnapshot): String =
-                    (doc.getString("role") ?: "pending").trim().uppercase(Locale.getDefault())
+                fun accountStatus(doc: com.google.firebase.firestore.DocumentSnapshot): String {
+                    val role = (doc.getString("role") ?: "pending").trim().lowercase(Locale.getDefault())
+                    return when {
+                        role == "pending" -> "PENDING"
+                        role == "rejected" -> "REJECTED"
+                        role == requestedRole -> "APPROVED"
+                        else -> role.uppercase(Locale.getDefault())
+                    }
+                }
                 val pendingCount = applicants.count { accountStatus(it) == "PENDING" }
-                val approvedCount = applicants.count { accountStatus(it) == requestedRole.uppercase(Locale.getDefault()) }
+                val approvedCount = applicants.count { accountStatus(it) == "APPROVED" }
                 val rejectedCount = applicants.count { accountStatus(it) == "REJECTED" }
                 summary.text = "ACCOUNTS • ${applicants.size}     PENDING • $pendingCount     APPROVED • $approvedCount     REJECTED • $rejectedCount"
                 if (applicants.isEmpty()) {
@@ -1551,8 +1558,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun approvalFieldTitle(key: String): String {
-        return key.replace(Regex("([a-z])([A-Z])"), "\\$1 \\$2")
-            .replace('_', ' ')
+        return Regex("([a-z])([A-Z])").replace(key) { match ->
+            "${match.groupValues[1]} ${match.groupValues[2]}"
+        }.replace('_', ' ')
             .trim()
             .split(Regex("\\s+"))
             .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase(Locale.getDefault()) } }
