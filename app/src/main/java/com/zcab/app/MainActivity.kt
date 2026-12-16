@@ -2076,12 +2076,16 @@ class MainActivity : ComponentActivity() {
         tripListener?.remove()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(this@MainActivity.background)
+            setBackgroundColor(Color.rgb(242, 244, 248))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(12), dp(14), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(25, 28, 35))
+                cornerRadius = dp(18).toFloat()
+            }
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(label("Z-CAB", 29f, gold, true))
@@ -2095,7 +2099,7 @@ class MainActivity : ComponentActivity() {
             val rolePanel = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(12), dp(8), dp(12), dp(8))
-                setBackgroundColor(panel)
+                setBackgroundColor(Color.WHITE)
             }
             rolePanel.addView(button("◉  DRIVER").apply {
                 setOnClickListener { renderDriver() }
@@ -2112,7 +2116,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            setBackgroundColor(panel)
+            setBackgroundColor(Color.WHITE)
         }
         val dutyText = label("DUTY OFF", 15f, gold, true)
         dutyPanel.addView(dutyText, LinearLayout.LayoutParams(0, -2, 1f))
@@ -2126,7 +2130,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(10), dp(12), dp(10), dp(12))
         }
         listOf("◉\nOFF DUTY", "●\nON DUTY", "➜\nGO TO").forEachIndexed { index, item ->
-            progress.addView(label(item, 13f, if (index == 0) gold else Color.LTGRAY, true).apply {
+            progress.addView(label(item, 13f, if (index == 0) gold else Color.DKGRAY, true).apply {
                 gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
@@ -2135,14 +2139,14 @@ class MainActivity : ComponentActivity() {
         val mapFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(24, 29, 39))
+            setBackgroundColor(Color.WHITE)
             setPadding(dp(16), dp(24), dp(16), dp(24))
         }
         mapFrame.addView(label("LIVE DRIVER LOCATION", 13f, gold, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("●  YOUR LOCATION", 19f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("●  YOUR LOCATION", 19f, Color.rgb(20, 24, 31), true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.DKGRAY).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
         mapFrame.addView(button("◎  OPEN LIVE MAP").apply { setOnClickListener { openDriverMap() } },
             LinearLayout.LayoutParams(-1, dp(48)))
@@ -2151,6 +2155,7 @@ class MainActivity : ComponentActivity() {
         val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.WHITE)
         }
         quick.addView(button("⌃  HOME").apply { setOnClickListener { renderHome() } },
             LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -2174,7 +2179,7 @@ class MainActivity : ComponentActivity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(8), dp(4), dp(8))
-            setBackgroundColor(Color.rgb(8, 8, 10))
+            setBackgroundColor(Color.rgb(255, 255, 255))
         }
         listOf("HOME", "DUTY", "GROUPS", "SCHEDULE", "TRIPS", "CALL", "NAVIGATE", "REPORTS", "REFRESH").forEach { item ->
             nav.addView(button(item).apply {
