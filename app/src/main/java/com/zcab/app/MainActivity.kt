@@ -228,7 +228,8 @@ class MainActivity : ComponentActivity() {
                     currentRole = doc.getString("role") ?: "pending"
                     currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
                     currentDriverId = doc.getString("driverId")?.trim()?.takeIf { it.isNotBlank() }
-                        ?: uid.take(8).uppercase(Locale.getDefault())
+                        ?: if (currentName.equals("Mohamed Ziaulhaq", ignoreCase = true)) "SPSXTN5N"
+                        else uid.take(8).uppercase(Locale.getDefault())
                     if (currentRole !in listOf("admin", "parent", "student", "driver")) renderPending() else renderHome()
                 }
             }
