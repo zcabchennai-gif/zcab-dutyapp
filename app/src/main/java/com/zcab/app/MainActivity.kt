@@ -1483,7 +1483,19 @@ class MainActivity : ComponentActivity() {
                             ?: doc.getTimestamp("registeredAt")?.toDate()?.let { formatIst(it) })
                         detail("Account status", "PENDING")
                         item.addView(dutyOutlineButton("VIEW FULL REGISTRATION") {
-                            showRoleDialog(doc.id, "pending")
+                            val details = buildString {
+                                appendLine("Name: ${doc.getString("displayName") ?: "Not provided"}")
+                                appendLine("Email: ${doc.getString("email") ?: "Not provided"}")
+                                appendLine("Mobile: ${doc.getString("phoneNumber") ?: doc.getString("mobile") ?: doc.getString("contactNumber") ?: "Not provided"}")
+                                appendLine("Requested role: ${requestedRole.uppercase(Locale.getDefault())}")
+                                appendLine("Account ID: ${doc.id}")
+                                appendLine("Registration date: ${doc.getTimestamp("createdAt")?.toDate()?.let { formatIst(it) } ?: "Not provided"}")
+                            }
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Registration details")
+                                .setMessage(details)
+                                .setPositiveButton("CLOSE", null)
+                                .show()
                         }, LinearLayout.LayoutParams(-1, dp(42)))
                         item.addView(space(6))
                         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
