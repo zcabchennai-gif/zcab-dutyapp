@@ -1929,9 +1929,10 @@ class MainActivity : ComponentActivity() {
                         change.type == com.google.firebase.firestore.DocumentChange.Type.ADDED ->
                             doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
                         else -> {
-                            val pickupChanged = change.type == com.google.firebase.firestore.DocumentChange.Type.MODIFIED &&
-                                change.document.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L
-                            val dropChanged = change.document.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L
+                            val pickupChanged = if (change.type == com.google.firebase.firestore.DocumentChange.Type.MODIFIED)
+                                (doc.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L) else 0L
+                            val dropChanged = if (change.type == com.google.firebase.firestore.DocumentChange.Type.MODIFIED)
+                                (doc.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L) else 0L
                             maxOf(pickupChanged, dropChanged)
                         }
                     }
@@ -1949,6 +1950,34 @@ class MainActivity : ComponentActivity() {
                     toast("$child — $event")
                 }
             }
+    }
+
+    private fun showChildStatusNotification(childName: String, status: String) {
+        val channelId = "zcab_child_trip_updates"
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(
+                channelId, "Child trip updates", NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Pickup and school arrival updates from Z-CAB drivers." })
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), APP_PERMISSION_REQUEST)
+            toast("Allow notifications to receive child trip updates.")
+            return
+        }
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Z-CAB • Child trip update")
+            .setContentText("$childName — $status")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$childName — $status"))
+            .setColor(Color.rgb(46, 160, 92))
+            .setColorized(true)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        try { manager.notify((childName + status).hashCode(), notification) }
+        catch (_: SecurityException) { toast("Allow notifications in Android Settings to receive trip alerts.") }
     }
 
     private fun renderParent() {
