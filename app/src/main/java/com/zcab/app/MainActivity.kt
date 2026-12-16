@@ -665,6 +665,7 @@ class MainActivity : ComponentActivity() {
         }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
         body.addView(space(12))
         val officeGroup = groupKey == "office_duty"
+        val students = groupRef.collection("students")
         body.addView(label(if (officeGroup) "ADD OFFICE PASSENGER" else "GROUP STUDENT MANAGEMENT", 15f, gold, true))
         body.addView(label("Open the form only when you need to add someone.", 11f, Color.LTGRAY))
         val addPerson = button(if (officeGroup) "＋  ADD OFFICE PASSENGER" else "＋  ADD STUDENT")
