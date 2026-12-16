@@ -515,7 +515,6 @@ class MainActivity : ComponentActivity() {
                             groupRef.set(payload, com.google.firebase.firestore.SetOptions.merge())
                                 .addOnSuccessListener {
                                     assigned.text = "Assigned driver: ${driver.display()}"
-                                    assignGroupDriver.text = "DRIVER: ${driver.display()}"
                                     toast("$groupTitle assigned to ${driver.display()}")
                                 }
                                 .addOnFailureListener { e ->
