@@ -429,6 +429,43 @@ class MainActivity : ComponentActivity() {
                     doc.getString("email") ?: "", "driver")
             })
             if (selectedDriver == null) driverChoice.text = "SELECT APPROVED DRIVER (${drivers.size})"
+
+            // Default Z-CAB driver: assign Mohammed Ziaullah to the four
+            // visible duty groups and switch his driver duty ON.
+            val defaultDriver = drivers.firstOrNull {
+                it.display().trim().equals("Mohammed Ziaullah", ignoreCase = true)
+            }
+            if (defaultDriver != null) {
+                db.collection("users").document(defaultDriver.uid).get().addOnSuccessListener { userDoc ->
+                    if (userDoc.getString("dutyStatus") != "on") {
+                        db.collection("users").document(defaultDriver.uid).update(
+                            mapOf("dutyStatus" to "on", "dutyUpdatedAt" to Timestamp.now())
+                        )
+                    }
+                }
+                assignmentGroups.forEach { (groupTitle, groupKey) ->
+                    val groupRef = db.collection("dutyGroupControls").document(groupKey)
+                    groupRef.get().addOnSuccessListener { groupDoc ->
+                        val alreadyConfigured =
+                            groupDoc.getString("driverUid") == defaultDriver.uid &&
+                            groupDoc.getBoolean("enabled") == true
+                        if (!alreadyConfigured) {
+                            groupRef.set(
+                                mapOf(
+                                    "dutyKey" to groupKey,
+                                    "dutyTitle" to groupTitle,
+                                    "enabled" to true,
+                                    "driverUid" to defaultDriver.uid,
+                                    "driverName" to defaultDriver.display(),
+                                    "updatedBy" to (auth.currentUser?.uid ?: ""),
+                                    "updatedAt" to Timestamp.now()
+                                ),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            )
+                        }
+                    }
+                }
+            }
         }
         driverChoice.setOnClickListener {
             if (drivers.isEmpty()) {
@@ -480,13 +517,10 @@ class MainActivity : ComponentActivity() {
         // Admin-controlled duty-group assignment switches. These are separate from
         // the driver's personal availability switch and the student-safety switches.
         val assignmentGroups = listOf(
-            "ANJUMAN SCHOOL • MORNING" to "anjuman_school_morning",
-            "ANJUMAN SCHOOL • AFTERNOON" to "anjuman_school_afternoon",
+            "ANJUMAN SCHOOL • MORNING PICK-UP" to "anjuman_school_morning",
+            "ANJUMAN SCHOOL • AFTERNOON DROP-OFF" to "anjuman_school_afternoon",
             "SIET COLLEGE • MORNING PICKUP / AFTERNOON DROPOFF" to "siet_college_morning",
-            "SIET COLLEGE • AFTERNOON SHIFT" to "siet_college_afternoon",
-            "SIET COLLEGE • EVENING PICKUP / AFTERNOON DROPOFF" to "siet_college_evening",
-            "AHI ACADEMY • MORNING" to "ahi_academy",
-            "AHI ACADEMY • AFTERNOON SHIFT" to "ahi_academy_afternoon"
+            "SIET COLLEGE • AFTERNOON SHIFT" to "siet_college_afternoon"
         )
         body.addView(label("DUTY GROUP ASSIGNMENT • MANUAL CONTROL", 15f, gold, true))
         body.addView(label("Admin controls each shift independently. ON = enabled for assignment; OFF = disabled. No midnight auto-switching.", 12f, Color.LTGRAY))
@@ -578,12 +612,7 @@ class MainActivity : ComponentActivity() {
         // Each duty owns an independent set of student-safety feature switches.
         val dutyFeatureGroups = listOf(
             "ANJUMAN SCHOOL" to "anjuman_school",
-            "SIET COLLEGE MORNING" to "siet_college_morning",
-            "SIET COLLEGE AFTERNOON" to "siet_college_afternoon",
-            "SIET COLLEGE EVENING" to "siet_college_evening",
-            "SIET COLLEGE NIGHT" to "siet_college_night",
-            "AHI ACADEMY MORNING" to "ahi_academy",
-            "AHI ACADEMY AFTERNOON" to "ahi_academy_afternoon"
+            "SIET COLLEGE" to "siet_college_morning"
         )
         val featureOptions = listOf(
             "attendanceEnabled" to "Daily attendance and absence",
