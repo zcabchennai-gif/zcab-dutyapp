@@ -15,9 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.app.AlertDialog
+import android.app.Dialog
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -2253,6 +2257,44 @@ class MainActivity : ComponentActivity() {
     private fun formatIst(date: Date): String = SimpleDateFormat("dd MMM, hh:mm a", Locale.ENGLISH).apply {
         timeZone = TimeZone.getTimeZone("Asia/Kolkata")
     }.format(date)
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    // Use a compact green in-app popup so important status messages are easy to notice.
+    private fun toast(message: String) {
+        if (isFinishing || isDestroyed) return
+        val popup = Dialog(this)
+        val textView = TextView(this).apply {
+            text = message
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(32, 150, 86))
+                cornerRadius = dp(14).toFloat()
+            }
+            elevation = dp(8).toFloat()
+        }
+        popup.setContentView(textView)
+        popup.setCancelable(false)
+        popup.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setDimAmount(0f)
+            setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            setLayout(
+                (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(240)),
+                android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            attributes = attributes.apply { y = dp(34) }
+        }
+        popup.show()
+        popup.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        popup.window?.setLayout(
+            (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(240)),
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (popup.isShowing) popup.dismiss()
+        }, 2200L)
+    }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
