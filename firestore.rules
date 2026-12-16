@@ -87,7 +87,7 @@ service cloud.firestore {
     match /dutySchedules/{scheduleId} {
       allow read: if isAdmin()
         || (signedIn() && resource.data.driverUid == request.auth.uid);
-      allow create, update: if isAdmin()
+      allow create: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'scheduleKey', 'title', 'monthLabel', 'studentName', 'locationUrl',
           'pickupTime', 'dropTime', 'driverUid', 'driverName',
@@ -132,6 +132,16 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp
         && (!request.resource.data.keys().hasAny(['driverUid']) || request.resource.data.driverUid is string)
         && (!request.resource.data.keys().hasAny(['driverName']) || request.resource.data.driverName is string);
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.driverUid == request.auth.uid
+          && resource.data.enabled == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverLat', 'driverLng', 'updatedAt'])
+          && request.resource.data.driverLat is number
+          && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90
+          && request.resource.data.driverLng is number
+          && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180
+          && request.resource.data.updatedAt is timestamp);
       allow delete: if isAdmin();
     }
 
@@ -146,7 +156,7 @@ service cloud.firestore {
             'pickupStatus', 'pickupUpdatedAt', 'dropStatus', 'dropUpdatedAt', 'updatedAt'
           ])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pickupStatus'])
-            || request.resource.data.pickupStatus in ['Pickup arrived', 'Child onboard'])
+            || request.resource.data.pickupStatus in ['Waiting for pickup', 'Pickup arrived', 'Child onboard'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dropStatus'])
             || request.resource.data.dropStatus == 'Dropped off')
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pickupUpdatedAt'])
