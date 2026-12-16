@@ -164,7 +164,7 @@ fun ZCabDutyDashboardScreen(
                 }
                 if (isAdmin) {
                     OutlinedButton(
-                        onClick = { adminExpanded = !adminExpanded },
+                        onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); adminExpanded = !adminExpanded },
                         border = BorderStroke(1.dp, ZCabGold.copy(alpha = .8f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = ZCabGoldBright, containerColor = Color.White.copy(alpha = .06f)),
                         modifier = Modifier.align(Alignment.End).height(34.dp),
@@ -189,7 +189,7 @@ fun ZCabDutyDashboardScreen(
                             Text("FLEET TRIPS • ${trips.size}", color = ZCabGold, fontSize = (10 * 1.25f).sp, fontWeight = FontWeight.ExtraBold)
                             if (trips.isEmpty()) Text("No cloud trips found yet.", color = ZCabMuted, fontSize = (11 * 1.25f).sp)
                             trips.forEach { trip -> TripSummary(trip) }
-                            TextButton(onClick = onAllTrips) { Text("OPEN FULL TRIP MONITOR  →", color = ZCabGreen, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onAllTrips() }) { Text("OPEN FULL TRIP MONITOR  →", color = ZCabGreen, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -333,7 +333,7 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = { hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress); onSignOut() }, modifier = Modifier.fillMaxWidth()) {
             Text("SIGN OUT  •  SECURE ACCOUNT", color = ZCabMuted, fontSize = (10 * 1.25f).sp, fontWeight = FontWeight.Bold)
         }
     }
