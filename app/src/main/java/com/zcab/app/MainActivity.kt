@@ -1614,21 +1614,28 @@ class MainActivity : ComponentActivity() {
                                             "updatedAt" to nowTime,
                                             "createdBy" to (auth.currentUser?.uid ?: "")
                                         )
-                                        db.collection("trips").add(trip)
-                                            .addOnSuccessListener { tripRef ->
-                                                bookingRef.update(mapOf(
-                                                    "tripId" to tripRef.id,
-                                                    "assignedAt" to Timestamp.now(),
-                                                    "updatedAt" to Timestamp.now()
-                                                )).addOnSuccessListener {
-                                                    toast("Driver assigned. Journey is now linked to the Parent account.")
-                                                    renderBookingApprovals()
-                                                }.addOnFailureListener { error ->
-                                                    toast("Trip created, but booking link update failed. Retry assignment to repair it: ${error.localizedMessage}")
-                                                }
-                                            }.addOnFailureListener { error ->
-                                                toast("Trip creation failed: ${error.localizedMessage}")
+                                        val tripRef = db.collection("trips").document()
+                                        db.runTransaction { transaction ->
+                                            val latestBooking = transaction.get(bookingRef)
+                                            if (!latestBooking.exists() || latestBooking.getString("status") != "Approved") {
+                                                throw IllegalStateException("This booking is no longer approved.")
                                             }
+                                            if (latestBooking.getString("tripId").orEmpty().isNotBlank()) {
+                                                throw IllegalStateException("This booking already has an assigned trip.")
+                                            }
+                                            transaction.set(tripRef, trip)
+                                            transaction.update(bookingRef, mapOf(
+                                                "tripId" to tripRef.id,
+                                                "assignedAt" to nowTime,
+                                                "updatedAt" to nowTime
+                                            ))
+                                            null
+                                        }.addOnSuccessListener {
+                                            toast("Driver assigned. Journey is now linked to the Parent account.")
+                                            renderBookingApprovals()
+                                        }.addOnFailureListener { error ->
+                                            toast("Trip assignment failed: ${error.localizedMessage}")
+                                        }
                                     }.setNegativeButton("CANCEL", null).show()
                             }.addOnFailureListener { error ->
                                 toast("Unable to load approved drivers: ${error.localizedMessage}")
