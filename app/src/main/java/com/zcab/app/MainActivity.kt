@@ -1922,56 +1922,33 @@ class MainActivity : ComponentActivity() {
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) return@addSnapshotListener
                 snapshot.documentChanges.forEach { change ->
-                    if (change.type != com.google.firebase.firestore.DocumentChange.Type.ADDED &&
-                        change.type != com.google.firebase.firestore.DocumentChange.Type.MODIFIED) return@forEach
                     val doc = change.document
                     val pickup = doc.getString("pickupStatus") ?: "Waiting for pickup"
                     val drop = doc.getString("dropStatus") ?: "Waiting for drop-off"
-                    val marker = doc.getTimestamp("pickupUpdatedAt")?.toDate()?.time?.toString().orEmpty() +
-                        "|" + doc.getTimestamp("dropUpdatedAt")?.toDate()?.time?.toString().orEmpty()
-                    val key = doc.reference.path + "|" + marker + "|" + pickup + "|" + drop
-                    if (!seenGroupNotices.add(key)) return@forEach
-                    val child = doc.getString("studentName") ?: "Your child"
-                    when {
-                        drop.equals("Dropped off", true) -> {
-                            showChildStatusNotification(child, "Reached school / destination")
-                            toast("$child reached the drop destination.")
-                        }
-                        pickup.equals("Child onboard", true) || pickup.equals("Pickup arrived", true) -> {
-                            showChildStatusNotification(child, pickup)
-                            toast("$child: $pickup")
+                    val changedAt = when {
+                        change.type == com.google.firebase.firestore.DocumentChange.Type.ADDED ->
+                            doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                        else -> {
+                            val pickupChanged = change.type == com.google.firebase.firestore.DocumentChange.Type.MODIFIED &&
+                                change.document.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L
+                            val dropChanged = change.document.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L
+                            maxOf(pickupChanged, dropChanged)
                         }
                     }
+                    if (changedAt == 0L) return@forEach
+                    val child = doc.getString("studentName") ?: "Your child"
+                    val event = when {
+                        drop.equals("Dropped off", true) -> "school/destination reached"
+                        pickup.equals("Child onboard", true) -> "child onboard"
+                        pickup.equals("Pickup arrived", true) -> "driver arrived at pickup"
+                        else -> return@forEach
+                    }
+                    val key = doc.reference.path + "|" + changedAt + "|" + event
+                    if (!seenGroupNotices.add(key)) return@forEach
+                    showChildStatusNotification(child, event)
+                    toast("$child — $event")
                 }
             }
-    }
-
-    private fun showChildStatusNotification(childName: String, status: String) {
-        val channelId = "zcab_child_trip_updates"
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(
-                channelId, "Child trip updates", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "Pickup and school arrival updates from Z-CAB drivers." })
-        }
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Z-CAB • Child trip update")
-            .setContentText("$childName — $status")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$childName — $status"))
-            .setColor(Color.rgb(46, 160, 92))
-            .setColorized(true)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), APP_PERMISSION_REQUEST)
-            toast("Allow notifications to receive child trip updates.")
-            return
-        }
-        try { manager.notify((childName + status).hashCode(), notification) }
-        catch (_: SecurityException) { toast("Allow notifications in Android Settings to receive trip alerts.") }
     }
 
     private fun renderParent() {
