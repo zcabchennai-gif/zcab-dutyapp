@@ -1392,7 +1392,7 @@ class MainActivity : ComponentActivity() {
             body.addView(space(9))
         }
 
-        categoryCard("PARENT APPROVALS", "Review parent accounts and linked child / student information.", "parent")
+        categoryCard("PARENT & SCHOOL STUDENT APPROVALS", "Review parent accounts together with their linked school student / child details.", "parent")
         categoryCard("COLLEGE STUDENT APPROVALS", "Review college student registrations and institution details.", "student")
         categoryCard("DRIVER APPROVALS", "Review driver profiles and available licence / vehicle details.", "driver")
 
@@ -1421,7 +1421,7 @@ class MainActivity : ComponentActivity() {
         }
         approvalsListener?.remove()
         val heading = when (requestedRole) {
-            "parent" -> "PARENT APPROVAL LIST"
+            "parent" -> "PARENT & SCHOOL STUDENT APPROVAL LIST"
             "student" -> "COLLEGE STUDENT APPROVAL LIST"
             else -> "DRIVER APPROVAL LIST"
         }
@@ -1456,43 +1456,37 @@ class MainActivity : ComponentActivity() {
                 } else {
                     applicants.forEach { doc ->
                         val item = card()
-                        fun detail(column: String, value: String?) {
-                            item.addView(label(column.uppercase(Locale.getDefault()), 10f, gold, true))
-                            item.addView(label(value?.takeIf { it.isNotBlank() } ?: "Not provided", 13f, Color.WHITE))
+                        val hiddenApprovalFields = setOf("uid", "role", "requestedRole", "approvedAt", "password", "passwordHash", "token", "fcmToken", "deviceToken")
+                        val registrationFields = doc.data.orEmpty().entries
+                            .filter { (key, _) ->
+                                key.lowercase(Locale.getDefault()) !in hiddenApprovalFields &&
+                                    !key.lowercase(Locale.getDefault()).contains("password") &&
+                                    !key.lowercase(Locale.getDefault()).contains("token")
+                            }
+                            .sortedBy { it.key }
+                        registrationFields.forEach { (key, value) ->
+                            item.addView(label(approvalFieldTitle(key).uppercase(Locale.getDefault()), 10f, gold, true))
+                            item.addView(label(formatApprovalValue(value), 13f, Color.WHITE))
                             item.addView(space(5))
                         }
-                        detail("Name", doc.getString("displayName"))
-                        detail("Email", doc.getString("email"))
-                        detail("Mobile number", doc.getString("phoneNumber") ?: doc.getString("mobile") ?: doc.getString("contactNumber"))
-                        if (requestedRole == "parent") {
-                            detail("Child / student name", doc.getString("childName") ?: doc.getString("studentName"))
-                            detail("School / college", doc.getString("institutionName") ?: doc.getString("schoolName") ?: doc.getString("collegeName"))
-                            detail("Address", doc.getString("address"))
-                        } else if (requestedRole == "student") {
-                            detail("College name", doc.getString("collegeName") ?: doc.getString("institutionName"))
-                            detail("Course / department", doc.getString("course") ?: doc.getString("department"))
-                            detail("Year of study", doc.getString("yearOfStudy") ?: doc.getString("studyYear"))
-                            detail("Parent / guardian", doc.getString("parentName") ?: doc.getString("guardianName"))
-                        } else {
-                            detail("Driver ID", doc.getString("driverId") ?: doc.id.take(10).uppercase(Locale.getDefault()))
-                            detail("Driving licence", doc.getString("licenseNumber") ?: doc.getString("licenceNumber") ?: doc.getString("drivingLicense"))
-                            detail("Vehicle details", doc.getString("vehicleNumber") ?: doc.getString("vehicleDetails"))
-                            detail("Address", doc.getString("address"))
-                        }
-                        detail("Registration date", doc.getTimestamp("createdAt")?.toDate()?.let { formatIst(it) }
-                            ?: doc.getTimestamp("registeredAt")?.toDate()?.let { formatIst(it) })
-                        detail("Account status", "PENDING")
+                        item.addView(label("REQUESTED ACCOUNT TYPE", 10f, gold, true))
+                        item.addView(label(requestedRole.uppercase(Locale.getDefault()), 13f, Color.WHITE))
+                        item.addView(space(5))
+                        item.addView(label("ACCOUNT STATUS", 10f, gold, true))
+                        item.addView(label("PENDING", 13f, Color.WHITE))
+                        item.addView(space(5))
                         item.addView(dutyOutlineButton("VIEW FULL REGISTRATION") {
                             val details = buildString {
-                                appendLine("Name: ${doc.getString("displayName") ?: "Not provided"}")
-                                appendLine("Email: ${doc.getString("email") ?: "Not provided"}")
-                                appendLine("Mobile: ${doc.getString("phoneNumber") ?: doc.getString("mobile") ?: doc.getString("contactNumber") ?: "Not provided"}")
-                                appendLine("Requested role: ${requestedRole.uppercase(Locale.getDefault())}")
+                                appendLine("Z-CAB REGISTRATION DETAILS")
                                 appendLine("Account ID: ${doc.id}")
-                                appendLine("Registration date: ${doc.getTimestamp("createdAt")?.toDate()?.let { formatIst(it) } ?: "Not provided"}")
+                                appendLine("Requested account type: ${requestedRole.uppercase(Locale.getDefault())}")
+                                registrationFields.forEach { (key, value) ->
+                                    appendLine("${approvalFieldTitle(key)}: ${formatApprovalValue(value)}")
+                                }
+                                appendLine("Account status: PENDING")
                             }
                             AlertDialog.Builder(this@MainActivity)
-                                .setTitle("Registration details")
+                                .setTitle("Complete registration details")
                                 .setMessage(details)
                                 .setPositiveButton("CLOSE", null)
                                 .show()
@@ -1524,6 +1518,25 @@ class MainActivity : ComponentActivity() {
         body.addView(space(12))
         body.addView(dutyOutlineButton("← BACK TO APPROVAL CENTRE") { renderUserApprovals() },
             LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun approvalFieldTitle(key: String): String {
+        return key.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+            .replace('_', ' ')
+            .trim()
+            .split(Regex("\\s+"))
+            .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase(Locale.getDefault()) } }
+    }
+
+    private fun formatApprovalValue(value: Any?): String {
+        return when (value) {
+            null -> "Not provided"
+            is Timestamp -> formatIst(value.toDate())
+            is Date -> formatIst(value)
+            is List<*> -> value.joinToString(", ") { it?.toString() ?: "" }.ifBlank { "Not provided" }
+            is Map<*, *> -> value.entries.joinToString("\\n") { "${it.key}: ${it.value}" }.ifBlank { "Not provided" }
+            else -> value.toString().ifBlank { "Not provided" }
+        }
     }
 
     private fun rejectAccount(uid: String) {
