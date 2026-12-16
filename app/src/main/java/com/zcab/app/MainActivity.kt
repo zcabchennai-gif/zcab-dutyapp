@@ -1013,7 +1013,9 @@ class MainActivity : ComponentActivity() {
     private fun renderAssignedDutyGroups(container: LinearLayout) {
         val uid = auth.currentUser?.uid ?: return
         container.addView(label("ASSIGNED STUDENT GROUPS", 16f, gold, true))
-        container.addView(label("Pickup and drop checkpoints for your assigned student groups.", 12f, Color.LTGRAY))
+        container.addView(label("Pickup and drop checkpoints for your assigned student groups.", 12f, Color.DKGRAY))
+        container.addView(dutyOutlineButton("↻  REFRESH DASHBOARD") { showDriverDutySchedules() }, LinearLayout.LayoutParams(-1, dp(42)))
+        container.addView(space(8))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
 
@@ -1077,31 +1079,55 @@ class MainActivity : ComponentActivity() {
                             // Do not show empty SIET/AHI/Anjuman cards.
                             if (uniqueStudents.isEmpty()) return@addOnSuccessListener
 
-                            val groupCard = card()
+                            val groupCard = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(14), dp(14), dp(14))
+                                background = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(Color.WHITE)
+                                    setStroke(dp(1), Color.rgb(218, 222, 228))
+                                    cornerRadius = dp(18).toFloat()
+                                }
+                                elevation = dp(3).toFloat()
+                            }
                             val groupEnabled = group.getBoolean("enabled") == true
                             val pickupTimingEnabled = group.getBoolean("pickupTimingEnabled") != false
                             val dropTimingEnabled = group.getBoolean("dropTimingEnabled") != false
-                            groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
+                            groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 16f, Color.rgb(20, 24, 31), true))
                             groupCard.addView(label(
                                 "PICKUP TIMING: ${if (pickupTimingEnabled) "ON" else "OFF"}  •  DROP TIMING: ${if (dropTimingEnabled) "ON" else "OFF"}",
-                                10f, Color.LTGRAY, true
+                                10f, Color.DKGRAY, true
                             ))
                             groupCard.addView(label(
                                 if (groupEnabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
                                 11f,
-                                if (groupEnabled) Color.GREEN else Color.LTGRAY,
+                                if (groupEnabled) Color.rgb(0, 150, 65) else Color.DKGRAY,
                                 true
                             ))
                             uniqueStudents.forEach { student ->
-                                val row = card()
+                                val row = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                                    background = android.graphics.drawable.GradientDrawable().apply {
+                                        setColor(Color.rgb(247, 248, 250))
+                                        setStroke(dp(1), Color.rgb(226, 229, 234))
+                                        cornerRadius = dp(13).toFloat()
+                                    }
+                                }
                                 val studentName = student.getString("studentName") ?: "Student"
                                 val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
-                                row.addView(label(studentName, 14f, Color.WHITE, true))
+                                row.addView(label(studentName, 15f, Color.rgb(18, 22, 29), true))
                                 val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                 val dropUrl = student.getString("dropMapUrl").orEmpty()
+                                val parentPhone = (student.getString("parentPhone") ?: student.getString("guardianPhone") ?: student.getString("contactPhone")).orEmpty()
+                                row.addView(dutyOutlineButton("☎  CALL FAMILY") {
+                                    if (parentPhone.isBlank()) toast("Family contact number has not been added by Admin.")
+                                    else try { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$parentPhone"))) }
+                                    catch (e: Exception) { toast("Unable to open phone dialer: ${e.localizedMessage}") }
+                                }.apply { isEnabled = parentPhone.isNotBlank() && groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                row.addView(space(5))
                                 if (pickupTimingEnabled) {
-                                    row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.LTGRAY))
-                                    row.addView(label("Status: " + pickupStatus, 12f, gold, true))
+                                    row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.DKGRAY))
+                                    row.addView(label("Status: " + pickupStatus, 12f, Color.rgb(157, 112, 0), true))
                                     row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                     row.addView(space(4))
                                     row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
@@ -1114,7 +1140,7 @@ class MainActivity : ComponentActivity() {
                                     row.addView(label("PICKUP TIMING DISABLED BY ADMIN", 11f, Color.GRAY, true))
                                 }
                                 if (dropTimingEnabled) {
-                                    row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.LTGRAY))
+                                    row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.DKGRAY))
                                     row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                     row.addView(space(4))
                                     row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
@@ -2150,15 +2176,17 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(4), dp(8), dp(4), dp(8))
             setBackgroundColor(Color.rgb(8, 8, 10))
         }
-        listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
+        listOf("HOME", "DUTY", "GROUPS", "SCHEDULE", "TRIPS", "CALL", "NAVIGATE", "REPORTS", "REFRESH").forEach { item ->
             nav.addView(button(item).apply {
-                textSize = 9f
+                textSize = 8f
                 setOnClickListener {
                     when (item) {
-                        "DUTY" -> renderDriver()
+                        "HOME", "DUTY" -> renderDriver()
+                        "GROUPS", "SCHEDULE", "NAVIGATE" -> showDriverDutySchedules()
                         "TRIPS" -> showDriverTrips()
-                        "ACCOUNT", "PROFILE" -> renderHome()
-                        "EARNINGS" -> toast("Earnings dashboard will be available in a future update.")
+                        "CALL" -> toast("Use CALL FAMILY on an assigned student card.")
+                        "REPORTS" -> toast("Driver reports will be available in a future update.")
+                        "REFRESH" -> renderDriver()
                     }
                 }
             }, LinearLayout.LayoutParams(0, dp(48), 1f))
