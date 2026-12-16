@@ -16,6 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.app.AlertDialog
 import android.app.Dialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import androidx.core.app.NotificationCompat
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -68,6 +71,8 @@ class MainActivity : ComponentActivity() {
     private var pendingGpsTripId: String? = null
     private var pendingGpsStudentName: String = ""
     private var pendingPhoneCall: String? = null
+    private var parentNoticeListener: ListenerRegistration? = null
+    private val seenGroupNotices = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,6 +148,7 @@ class MainActivity : ComponentActivity() {
         approvalsListener?.remove()
         groupStudentsListener?.remove()
         assignedDutyGroupsListener?.remove()
+        parentNoticeListener?.remove()
         super.onDestroy()
     }
 
@@ -1022,7 +1028,11 @@ class MainActivity : ComponentActivity() {
                                 row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
-                                    val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
+                                    val next = when (pickupStatus) {
+                                        "Waiting for pickup" -> "Pickup arrived"
+                                        "Pickup arrived" -> "Child onboard"
+                                        else -> "Child onboard"
+                                    }
                                     student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
                                         .addOnSuccessListener { toast(studentName + ": " + next); showDriverDutySchedules() }
                                         .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
@@ -1032,7 +1042,11 @@ class MainActivity : ComponentActivity() {
                                 row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
-                                    student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
+                                    student.reference.update(mapOf(
+                                        "dropStatus" to "Dropped off",
+                                        "dropUpdatedAt" to Timestamp.now(),
+                                        "updatedAt" to Timestamp.now()
+                                    ))
                                         .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
                                         .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
                                 }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
@@ -1899,8 +1913,63 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun listenForParentGroupNotices() {
+        parentNoticeListener?.remove()
+        val uid = auth.currentUser?.uid ?: return
+        parentNoticeListener = db.collectionGroup("students")
+            .whereEqualTo("parentUid", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                snapshot.documentChanges.forEach { change ->
+                    if (change.type != com.google.firebase.firestore.DocumentChange.Type.ADDED &&
+                        change.type != com.google.firebase.firestore.DocumentChange.Type.MODIFIED) return@forEach
+                    val doc = change.document
+                    val pickup = doc.getString("pickupStatus") ?: "Waiting for pickup"
+                    val drop = doc.getString("dropStatus") ?: "Waiting for drop-off"
+                    val marker = doc.getTimestamp("pickupUpdatedAt")?.toDate()?.time?.toString().orEmpty() +
+                        "|" + doc.getTimestamp("dropUpdatedAt")?.toDate()?.time?.toString().orEmpty()
+                    val key = doc.reference.path + "|" + marker + "|" + pickup + "|" + drop
+                    if (!seenGroupNotices.add(key)) return@forEach
+                    val child = doc.getString("studentName") ?: "Your child"
+                    when {
+                        drop.equals("Dropped off", true) -> {
+                            showChildStatusNotification(child, "Reached school / destination")
+                            toast("$child reached the drop destination.")
+                        }
+                        pickup.equals("Child onboard", true) || pickup.equals("Pickup arrived", true) -> {
+                            showChildStatusNotification(child, pickup)
+                            toast("$child: $pickup")
+                        }
+                    }
+                }
+            }
+    }
+
+    private fun showChildStatusNotification(childName: String, status: String) {
+        val channelId = "zcab_child_trip_updates"
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(
+                channelId, "Child trip updates", NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Pickup and school arrival updates from Z-CAB drivers." })
+        }
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Z-CAB • Child trip update")
+            .setContentText("$childName — $status")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$childName — $status"))
+            .setColor(Color.rgb(46, 160, 92))
+            .setColorized(true)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        try { manager.notify((childName + status).hashCode(), notification) }
+        catch (_: SecurityException) { toast("Allow notifications in Android Settings to receive trip alerts.") }
+    }
+
     private fun renderParent() {
         currentWorkspace = "Parent"
+        listenForParentGroupNotices()
         renderShell("Parent workspace", "Your child's assigned journeys and group duty updates.", true)
         body.addView(label("INDIVIDUAL JOURNEYS", 15f, gold, true))
         val trips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1932,6 +2001,17 @@ class MainActivity : ComponentActivity() {
         header.addView(space(6))
         header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
         root.addView(header)
+
+        val driverIdentity = card()
+        driverIdentity.addView(label("DRIVER WORKSPACE", 13f, gold, true))
+        driverIdentity.addView(label(currentName.ifBlank { "Driver" }, 21f, Color.WHITE, true))
+        driverIdentity.addView(label("Driver ID: " + currentDriverId.ifBlank { "—" }, 12f, Color.LTGRAY))
+        val dutyStatusBanner = label("●  LOADING DUTY STATUS", 14f, Color.LTGRAY, true)
+        driverIdentity.addView(space(6))
+        driverIdentity.addView(dutyStatusBanner)
+        root.addView(driverIdentity, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(dp(14), dp(4), dp(14), dp(8))
+        })
 
         // Admins may switch workspaces without changing their Firebase-authorized role.
         if (currentRole == "admin") {
@@ -2038,6 +2118,8 @@ class MainActivity : ComponentActivity() {
         fun paintDuty() {
             dutyText.text = if (dutyOn) "DUTY ON" else "DUTY OFF"
             dutyText.setTextColor(if (dutyOn) Color.rgb(80, 210, 130) else gold)
+            dutyStatusBanner.text = if (dutyOn) "●  DUTY ON" else "○  DUTY OFF"
+            dutyStatusBanner.setTextColor(if (dutyOn) Color.rgb(80, 210, 130) else gold)
             dutyToggle.text = if (dutyOn) "ON  ●" else "OFF  ○"
         }
         dutyToggle.setOnClickListener {
