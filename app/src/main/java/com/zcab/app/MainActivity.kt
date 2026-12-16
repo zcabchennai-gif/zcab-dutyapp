@@ -419,7 +419,9 @@ class MainActivity : ComponentActivity() {
             "ANJUMAN SCHOOL • MORNING PICK-UP" to "anjuman_school_morning",
             "ANJUMAN SCHOOL • AFTERNOON DROP-OFF" to "anjuman_school_afternoon",
             "SIET COLLEGE • MORNING PICKUP / AFTERNOON DROPOFF" to "siet_college_morning",
-            "SIET COLLEGE • AFTERNOON SHIFT" to "siet_college_afternoon"
+            "SIET COLLEGE • AFTERNOON SHIFT" to "siet_college_afternoon",
+            "AHI ACADEMY • MORNING" to "ahi_academy",
+            "AHI ACADEMY • AFTERNOON" to "ahi_academy_afternoon"
         )
 
         val drivers = mutableListOf<AccountOption>()
@@ -613,7 +615,9 @@ class MainActivity : ComponentActivity() {
         // Each duty owns an independent set of student-safety feature switches.
         val dutyFeatureGroups = listOf(
             "ANJUMAN SCHOOL" to "anjuman_school",
-            "SIET COLLEGE" to "siet_college_morning"
+            "SIET COLLEGE" to "siet_college_morning",
+            "AHI ACADEMY • MORNING" to "ahi_academy",
+            "AHI ACADEMY • AFTERNOON" to "ahi_academy_afternoon"
         )
         val featureOptions = listOf(
             "attendanceEnabled" to "Daily attendance and absence",
