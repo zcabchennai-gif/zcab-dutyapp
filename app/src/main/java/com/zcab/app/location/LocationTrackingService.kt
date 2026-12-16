@@ -29,6 +29,7 @@ class LocationTrackingService : Service() {
     private lateinit var fused: FusedLocationProviderClient
     private val db by lazy { FirebaseFirestore.getInstance() }
     private var activeTripId: String? = null
+    private var activeGroupKey: String? = null
     private var callback: LocationCallback? = null
 
     override fun onCreate() {
@@ -53,6 +54,16 @@ class LocationTrackingService : Service() {
                 }
                 startForegroundNotice(student)
                 beginTracking(tripId)
+            }
+            ACTION_START_GROUP -> {
+                val groupKey = intent.getStringExtra(EXTRA_GROUP_KEY).orEmpty()
+                val groupTitle = intent.getStringExtra(EXTRA_GROUP_TITLE).orEmpty()
+                if (groupKey.isBlank() || !hasLocationPermission()) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startForegroundNotice(groupTitle)
+                beginGroupTracking(groupKey)
             }
             ACTION_STOP -> {
                 stopUpdates()
@@ -133,10 +144,44 @@ class LocationTrackingService : Service() {
         }
     }
 
+    private fun beginGroupTracking(groupKey: String) {
+        stopUpdates()
+        activeGroupKey = groupKey
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: run { stopSelf(); return }
+        val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 12_000L)
+            .setMinUpdateIntervalMillis(8_000L).setMinUpdateDistanceMeters(25f).build()
+        val locationCallback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val location = result.lastLocation ?: return
+                val ref = db.collection("dutyGroupControls").document(groupKey)
+                ref.get().addOnSuccessListener { group ->
+                    if (!group.exists() || group.getString("driverUid") != uid ||
+                        group.getBoolean("enabled") != true || group.getBoolean("groupTripActive") != true) {
+                        stopUpdates()
+                        stopForegroundCompat()
+                        stopSelf()
+                        return@addOnSuccessListener
+                    }
+                    val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
+                    ref.update(mapOf(
+                        "driverLat" to location.latitude,
+                        "driverLng" to location.longitude,
+                        "driverSpeedKmh" to speed,
+                        "groupLocationUpdatedAt" to FieldValue.serverTimestamp()
+                    ))
+                }
+            }
+        }
+        callback = locationCallback
+        try { fused.requestLocationUpdates(request, locationCallback, Looper.getMainLooper()) }
+        catch (_: SecurityException) { stopSelf() }
+    }
+
     private fun stopUpdates() {
         callback?.let { fused.removeLocationUpdates(it) }
         callback = null
         activeTripId = null
+        activeGroupKey = null
     }
 
     private fun stopForegroundCompat() {
@@ -154,8 +199,11 @@ class LocationTrackingService : Service() {
     companion object {
         const val ACTION_START = "com.zcab.app.location.START"
         const val ACTION_STOP = "com.zcab.app.location.STOP"
+        const val ACTION_START_GROUP = "com.zcab.app.location.START_GROUP"
         const val EXTRA_TRIP_ID = "trip_id"
         const val EXTRA_STUDENT_NAME = "student_name"
+        const val EXTRA_GROUP_KEY = "group_key"
+        const val EXTRA_GROUP_TITLE = "group_title"
         private const val CHANNEL_ID = "zcab_live_gps"
         private const val NOTIFICATION_ID = 731
     }
