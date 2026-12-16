@@ -1402,11 +1402,20 @@ class MainActivity : ComponentActivity() {
                 return@addSnapshotListener
             }
             val accounts = snapshot?.documents.orEmpty()
-            val pending = accounts.filter { (it.getString("role") ?: "pending") == "pending" }
-            val parents = pending.count { (it.getString("requestedRole") ?: "parent") == "parent" }
-            val students = pending.count { it.getString("requestedRole") == "student" }
-            val drivers = pending.count { it.getString("requestedRole") == "driver" }
-            totals.text = "PENDING TOTAL • ${pending.size}\nPARENTS $parents     COLLEGE STUDENTS $students     DRIVERS $drivers"
+            fun categoryOf(doc: com.google.firebase.firestore.DocumentSnapshot): String {
+                val status = (doc.getString("role") ?: "pending").trim().lowercase(Locale.getDefault())
+                return doc.getString("requestedRole")?.trim()?.lowercase(Locale.getDefault())
+                    ?: when (status) {
+                        "parent", "student", "driver" -> status
+                        "pending", "rejected", "" -> "parent"
+                        else -> status
+                    }
+            }
+            val parents = accounts.count { categoryOf(it) == "parent" }
+            val students = accounts.count { categoryOf(it) == "student" }
+            val drivers = accounts.count { categoryOf(it) == "driver" }
+            val pending = accounts.count { (it.getString("role") ?: "pending").equals("pending", true) }
+            totals.text = "REGISTERED TOTAL • ${accounts.size}   PENDING • $pending\nPARENTS $parents     COLLEGE STUDENTS $students     DRIVERS $drivers"
         }
 
         body.addView(space(12))
@@ -1439,7 +1448,6 @@ class MainActivity : ComponentActivity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
         approvalsListener = db.collection("users")
-            .whereEqualTo("role", "pending")
             .addSnapshotListener { snapshot, error ->
                 list.removeAllViews()
                 if (error != null) {
@@ -1447,15 +1455,32 @@ class MainActivity : ComponentActivity() {
                     list.addView(empty("Unable to load approval list: ${error.localizedMessage}"))
                     return@addSnapshotListener
                 }
+                // Read all user profiles. Pending-only queries hid approved drivers
+                // that already appear in the duty assignment selector.
                 val applicants = snapshot?.documents.orEmpty()
-                    .filter { (it.getString("requestedRole") ?: "parent") == requestedRole }
+                    .filter { doc ->
+                        val status = (doc.getString("role") ?: "pending").trim().lowercase(Locale.getDefault())
+                        val category = doc.getString("requestedRole")?.trim()?.lowercase(Locale.getDefault())
+                            ?: when (status) {
+                                "parent", "student", "driver" -> status
+                                "pending", "rejected", "" -> "parent"
+                                else -> status
+                            }
+                        category == requestedRole
+                    }
                     .sortedBy { it.getString("displayName") ?: it.getString("email") ?: it.id }
-                summary.text = "PENDING • ${applicants.size}"
+                fun accountStatus(doc: com.google.firebase.firestore.DocumentSnapshot): String =
+                    (doc.getString("role") ?: "pending").trim().uppercase(Locale.getDefault())
+                val pendingCount = applicants.count { accountStatus(it) == "PENDING" }
+                val approvedCount = applicants.count { accountStatus(it) == requestedRole.uppercase(Locale.getDefault()) }
+                val rejectedCount = applicants.count { accountStatus(it) == "REJECTED" }
+                summary.text = "ACCOUNTS • ${applicants.size}     PENDING • $pendingCount     APPROVED • $approvedCount     REJECTED • $rejectedCount"
                 if (applicants.isEmpty()) {
-                    list.addView(empty("No pending ${heading.removeSuffix(" APPROVAL LIST").lowercase(Locale.getDefault())} registrations."))
+                    list.addView(empty("No registered ${heading.removeSuffix(" APPROVAL LIST").lowercase(Locale.getDefault())} accounts found."))
                 } else {
                     applicants.forEach { doc ->
                         val item = card()
+                        val status = accountStatus(doc)
                         val hiddenApprovalFields = setOf("uid", "role", "requestedRole", "approvedAt", "password", "passwordHash", "token", "fcmToken", "deviceToken")
                         val registrationFields = doc.data.orEmpty().entries
                             .filter { (key, _) ->
@@ -1464,26 +1489,29 @@ class MainActivity : ComponentActivity() {
                                     !key.lowercase(Locale.getDefault()).contains("token")
                             }
                             .sortedBy { it.key }
+                        item.addView(label(doc.getString("displayName") ?: doc.getString("email") ?: "Registered account", 16f, Color.WHITE, true))
+                        item.addView(label("ACCOUNT ID • ${doc.id}", 10f, Color.LTGRAY))
+                        item.addView(space(6))
                         registrationFields.forEach { (key, value) ->
                             item.addView(label(approvalFieldTitle(key).uppercase(Locale.getDefault()), 10f, gold, true))
                             item.addView(label(formatApprovalValue(value), 13f, Color.WHITE))
                             item.addView(space(5))
                         }
-                        item.addView(label("REQUESTED ACCOUNT TYPE", 10f, gold, true))
+                        item.addView(label("ACCOUNT TYPE", 10f, gold, true))
                         item.addView(label(requestedRole.uppercase(Locale.getDefault()), 13f, Color.WHITE))
                         item.addView(space(5))
                         item.addView(label("ACCOUNT STATUS", 10f, gold, true))
-                        item.addView(label("PENDING", 13f, Color.WHITE))
+                        item.addView(label(status, 13f, if (status == "PENDING") gold else Color.LTGRAY, true))
                         item.addView(space(5))
                         item.addView(dutyOutlineButton("VIEW FULL REGISTRATION") {
                             val details = buildString {
                                 appendLine("Z-CAB REGISTRATION DETAILS")
                                 appendLine("Account ID: ${doc.id}")
-                                appendLine("Requested account type: ${requestedRole.uppercase(Locale.getDefault())}")
+                                appendLine("Account type: ${requestedRole.uppercase(Locale.getDefault())}")
                                 registrationFields.forEach { (key, value) ->
                                     appendLine("${approvalFieldTitle(key)}: ${formatApprovalValue(value)}")
                                 }
-                                appendLine("Account status: PENDING")
+                                appendLine("Account status: $status")
                             }
                             AlertDialog.Builder(this@MainActivity)
                                 .setTitle("Complete registration details")
@@ -1491,24 +1519,26 @@ class MainActivity : ComponentActivity() {
                                 .setPositiveButton("CLOSE", null)
                                 .show()
                         }, LinearLayout.LayoutParams(-1, dp(42)))
-                        item.addView(space(6))
-                        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                        actions.addView(button("APPROVE").apply {
-                            setOnClickListener {
-                                isEnabled = false
-                                updateAccountRole(doc.id, requestedRole)
-                            }
-                        }, LinearLayout.LayoutParams(0, dp(44), 1f))
-                        actions.addView(space(8))
-                        actions.addView(dutyOutlineButton("REJECT") {
-                            AlertDialog.Builder(this@MainActivity)
-                                .setTitle("Reject registration?")
-                                .setMessage("Reject ${doc.getString("displayName") ?: "this account"}? The account will not receive a workspace role.")
-                                .setNegativeButton("CANCEL", null)
-                                .setPositiveButton("REJECT") { _, _ -> rejectAccount(doc.id) }
-                                .show()
-                        }, LinearLayout.LayoutParams(0, dp(44), 1f))
-                        item.addView(actions)
+                        if (status == "PENDING") {
+                            item.addView(space(6))
+                            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                            actions.addView(button("APPROVE").apply {
+                                setOnClickListener {
+                                    isEnabled = false
+                                    updateAccountRole(doc.id, requestedRole)
+                                }
+                            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                            actions.addView(space(8))
+                            actions.addView(dutyOutlineButton("REJECT") {
+                                AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Reject registration?")
+                                    .setMessage("Reject ${doc.getString("displayName") ?: "this account"}?")
+                                    .setNegativeButton("CANCEL", null)
+                                    .setPositiveButton("REJECT") { _, _ -> rejectAccount(doc.id) }
+                                    .show()
+                            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                            item.addView(actions)
+                        }
                         list.addView(item)
                         list.addView(space(10))
                     }
