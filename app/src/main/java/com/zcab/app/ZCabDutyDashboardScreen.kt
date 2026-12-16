@@ -20,16 +20,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabCanvasTop = Color(0xFFF3F5F8)
-private val ZCabCanvasBottom = Color(0xFFE6EBF0)
+private val ZCabCanvasTop = Color(0xFFFFFEFA)
+private val ZCabCanvasBottom = Color(0xFFF0F2F4)
 private val ZCabGold = Color(0xFFD4AF37)
 private val ZCabGoldBright = Color(0xFFEAB308)
 private val ZCabGreen = Color(0xFF16A34A)
 private val ZCabGreenBright = Color(0xFF22C55E)
 private val ZCabInk = Color(0xFF101216)
 private val ZCabText = Color(0xFF17202B)
-private val ZCabMuted = Color(0xFF647181)
-private val ZCabGlassWhite = Color.White.copy(alpha = 0.82f)
+private val ZCabMuted = Color(0xFF3F4B59)
+private val ZCabGlassWhite = Color(0xFFFFFFFF)
 private val ZCabGlassBlack = Color(0xFF101216).copy(alpha = 0.92f)
 private val ZCabGlassBorder = Color.White.copy(alpha = 0.9f)
 
@@ -111,21 +111,21 @@ fun ZCabDutyDashboardScreen(
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("⌁  Z-CAB", color = ZCabGoldBright, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                        Text("DUTY MANAGEMENT", color = Color.White.copy(alpha = .88f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text("⌁  Z-CAB", color = ZCabGoldBright, fontSize = (27 * 1.25f).sp, fontWeight = FontWeight.Black)
+                        Text("DUTY MANAGEMENT", color = Color.White.copy(alpha = .88f), fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Bold, letterSpacing = (2 * 1.25f).sp)
                     }
                     Surface(color = Color.White.copy(alpha = .10f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, Color.White.copy(alpha = .16f))) {
-                        Text("ONE DASHBOARD • DRIVER + ADMIN", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
+                        Text("ONE DASHBOARD • DRIVER + ADMIN", color = Color.White, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp))
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(color = ZCabGold.copy(alpha = .18f), shape = CircleShape, border = BorderStroke(1.dp, ZCabGold)) {
-                        Text("🚖", fontSize = 22.sp, modifier = Modifier.padding(9.dp))
+                        Text("🚖", fontSize = (22 * 1.25f).sp, modifier = Modifier.padding(9.dp))
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(userName.ifBlank { "Z-CAB User" }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!isParent) Text("Driver ID: $driverId", color = Color.White.copy(alpha = .68f), fontSize = 10.sp)
-                        Text(userRole.uppercase(), color = ZCabGoldBright, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(userName.ifBlank { "Z-CAB User" }, color = Color.White, fontSize = (15 * 1.25f).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!isParent) Text("Driver ID: $driverId", color = Color.White.copy(alpha = .68f), fontSize = (10 * 1.25f).sp)
+                        Text(userRole.uppercase(), color = ZCabGoldBright, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Bold)
                     }
                     if (!isParent) {
                         Surface(
@@ -133,11 +133,11 @@ fun ZCabDutyDashboardScreen(
                             shape = RoundedCornerShape(50),
                             border = BorderStroke(1.dp, if (isDutyOn) ZCabGreenBright else Color.White.copy(alpha = .25f))
                         ) {
-                            Row(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(horizontal = 9.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Switch(
                                     checked = isDutyOn,
                                     onCheckedChange = onToggleDuty,
-                                    modifier = Modifier.height(22.dp).width(36.dp),
+                                    modifier = Modifier.height(44.dp).width(64.dp),
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color.White,
                                         checkedTrackColor = ZCabGreen,
@@ -146,16 +146,16 @@ fun ZCabDutyDashboardScreen(
                                     )
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text(if (isDutyOn) "DUTY ON" else "DUTY OFF", color = if (isDutyOn) ZCabGreenBright else Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(if (isDutyOn) "DUTY ON" else "DUTY OFF", color = if (isDutyOn) ZCabGreenBright else Color.White, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(color = ZCabGreen.copy(alpha = .2f), shape = CircleShape) { Box(Modifier.size(7.dp).background(ZCabGreenBright, CircleShape)) }
-                    Text("Z-CAB FLEET STATUS • CONNECTED", color = Color.White.copy(alpha = .78f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("Z-CAB FLEET STATUS • CONNECTED", color = Color.White.copy(alpha = .78f), fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Text(planLabel, color = ZCabGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(planLabel, color = ZCabGold, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 if (isAdmin) {
                     OutlinedButton(
@@ -164,7 +164,7 @@ fun ZCabDutyDashboardScreen(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = ZCabGoldBright, containerColor = Color.White.copy(alpha = .06f)),
                         modifier = Modifier.align(Alignment.End).height(34.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                    ) { Text(if (adminExpanded) "HIDE ADMIN  ▴" else "SHOW ADMIN  ▾", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) }
+                    ) { Text(if (adminExpanded) "HIDE ADMIN  ▴" else "SHOW ADMIN  ▾", fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.ExtraBold) }
                 }
             }
         }
@@ -173,16 +173,16 @@ fun ZCabDutyDashboardScreen(
             AnimatedVisibility(visible = adminExpanded) {
                 GlassCard(dark = false) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                        Text("Review registrations, transport bookings and duty groups from one control centre.", color = ZCabMuted, fontSize = 11.sp)
+                        Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = (13 * 1.25f).sp, fontWeight = FontWeight.Black)
+                        Text("Review registrations, transport bookings and duty groups from one control centre.", color = ZCabMuted, fontSize = (11 * 1.25f).sp)
                         DarkGlassAction("USER APPROVALS • PENDING ($pending)", onOpenUserApprovals)
                         DarkGlassAction("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals)
                         DarkGlassAction("DUTY GROUP MANAGEMENT • SCHEDULES & STUDENTS", onManageDutyGroups)
                         DarkGlassAction("ASSIGN / REVIEW ALL 7 DUTY GROUPS", onManageDutyGroups)
                         DarkGlassAction(if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼", { tripsExpanded = !tripsExpanded })
                         if (tripsExpanded) {
-                            Text("FLEET TRIPS • ${trips.size}", color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                            if (trips.isEmpty()) Text("No cloud trips found yet.", color = ZCabMuted, fontSize = 11.sp)
+                            Text("FLEET TRIPS • ${trips.size}", color = ZCabGold, fontSize = (10 * 1.25f).sp, fontWeight = FontWeight.ExtraBold)
+                            if (trips.isEmpty()) Text("No cloud trips found yet.", color = ZCabMuted, fontSize = (11 * 1.25f).sp)
                             trips.forEach { trip -> TripSummary(trip) }
                             TextButton(onClick = onAllTrips) { Text("OPEN FULL TRIP MONITOR  →", color = ZCabGreen, fontWeight = FontWeight.Bold) }
                         }
@@ -193,8 +193,8 @@ fun ZCabDutyDashboardScreen(
 
         if (isParent) {
             GlassCard {
-                Text("PARENT & STUDENT WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                Text(userName, color = ZCabText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("PARENT & STUDENT WORKSPACE", color = ZCabGold, fontSize = (13 * 1.25f).sp, fontWeight = FontWeight.Black)
+                Text(userName, color = ZCabText, fontSize = (18 * 1.25f).sp, fontWeight = FontWeight.Bold)
                 DarkGlassAction("BOOK SCHOOL • COLLEGE • OFFICE TRANSPORT", onOpenBooking)
                 DarkGlassAction("MY CHILD'S JOURNEYS", onOpenMyTrips)
             }
@@ -207,18 +207,18 @@ fun ZCabDutyDashboardScreen(
                 Surface(
                     color = ZCabGlassBlack, shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, ZCabGold.copy(alpha = .55f)),
-                    modifier = Modifier.weight(1f).height(82.dp)
+                    modifier = Modifier.weight(1f).height(104.dp)
                 ) {
                     Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("↻", color = ZCabGoldBright, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                        Text("REFRESH", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        Text("Dashboard", color = Color.White.copy(alpha = .65f), fontSize = 7.sp)
+                        Text("↻", color = ZCabGoldBright, fontSize = (25 * 1.25f).sp, fontWeight = FontWeight.Black)
+                        Text("REFRESH", color = Color.White, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.Bold)
+                        Text("Dashboard", color = Color.White.copy(alpha = .65f), fontSize = (7 * 1.25f).sp)
                     }
                 }
             }
 
             GlassCard {
-                Text("QUICK ACTIONS", color = ZCabGold, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Text("QUICK ACTIONS", color = ZCabGold, fontSize = (11 * 1.25f).sp, fontWeight = FontWeight.Black)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickAction("⌖", "GO TO / MAP", onOpenMap, Modifier.weight(1f))
                     QuickAction("◷", "MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
@@ -246,7 +246,7 @@ fun ZCabDutyDashboardScreen(
                         Text(
                             when (tab) { "Assigned Groups" -> "GROUPS"; "Today Schedule" -> "TODAY"; "Live Trip" -> "LIVE"; else -> "HISTORY" },
                             color = if (selected) ZCabGoldBright else ZCabText,
-                            fontSize = 8.sp, fontWeight = FontWeight.ExtraBold,
+                            fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(vertical = 11.dp).wrapContentWidth(Alignment.CenterHorizontally)
                         )
                     }
@@ -258,13 +258,13 @@ fun ZCabDutyDashboardScreen(
                     GlassCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("MY ASSIGNED DUTY GROUPS", color = ZCabGold, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                                Text("Each duty keeps its own group and timing controls.", color = ZCabMuted, fontSize = 10.sp)
+                                Text("MY ASSIGNED DUTY GROUPS", color = ZCabGold, fontSize = (12 * 1.25f).sp, fontWeight = FontWeight.Black)
+                                Text("Each duty keeps its own group and timing controls.", color = ZCabMuted, fontSize = (10 * 1.25f).sp)
                             }
                             StatusPill("LIVE", true)
                         }
                         if (assignedDutyGroups.isEmpty()) {
-                            Text("No active duty groups assigned yet. Ask Admin to assign a group and switch it ON.", color = ZCabMuted, fontSize = 11.sp)
+                            Text("No active duty groups assigned yet. Ask Admin to assign a group and switch it ON.", color = ZCabMuted, fontSize = (11 * 1.25f).sp)
                         } else {
                             assignedDutyGroups.forEach { group ->
                                 DutyGroupCard(
@@ -280,20 +280,20 @@ fun ZCabDutyDashboardScreen(
                     }
                 }
                 "Today Schedule" -> GlassCard {
-                    Text("TODAY'S PICKUP & DROP SCHEDULE", color = ZCabGold, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                    Text("Open the duty schedule to view saved student timings and route stops.", color = ZCabMuted, fontSize = 11.sp)
+                    Text("TODAY'S PICKUP & DROP SCHEDULE", color = ZCabGold, fontSize = (12 * 1.25f).sp, fontWeight = FontWeight.Black)
+                    Text("Open the duty schedule to view saved student timings and route stops.", color = ZCabMuted, fontSize = (11 * 1.25f).sp)
                     DarkGlassAction("OPEN DUTY SCHEDULES", onOpenDutySchedules)
                 }
                 "Live Trip" -> GlassCard {
-                    Text("LIVE TRIP MONITOR", color = ZCabGold, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                    Text("Live GPS sharing starts only for an assigned active trip with location permission granted.", color = ZCabMuted, fontSize = 11.sp)
+                    Text("LIVE TRIP MONITOR", color = ZCabGold, fontSize = (12 * 1.25f).sp, fontWeight = FontWeight.Black)
+                    Text("Live GPS sharing starts only for an assigned active trip with location permission granted.", color = ZCabMuted, fontSize = (11 * 1.25f).sp)
                     trips.take(4).forEach { TripSummary(it) }
                     DarkGlassAction("OPEN MY TRIPS", onOpenMyTrips)
                     DarkGlassAction("OPEN LIVE MAP", onOpenMap)
                 }
                 else -> GlassCard {
-                    Text("TRIP HISTORY", color = ZCabGold, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                    Text("Review completed journeys and trip records.", color = ZCabMuted, fontSize = 11.sp)
+                    Text("TRIP HISTORY", color = ZCabGold, fontSize = (12 * 1.25f).sp, fontWeight = FontWeight.Black)
+                    Text("Review completed journeys and trip records.", color = ZCabMuted, fontSize = (11 * 1.25f).sp)
                     DarkGlassAction("OPEN TRIP HISTORY", onOpenMyTrips)
                 }
             }
@@ -324,7 +324,7 @@ fun ZCabDutyDashboardScreen(
         }
 
         TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-            Text("SIGN OUT  •  SECURE ACCOUNT", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("SIGN OUT  •  SECURE ACCOUNT", color = ZCabMuted, fontSize = (10 * 1.25f).sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -337,7 +337,7 @@ private fun GlassCard(dark: Boolean = false, content: @Composable ColumnScope.()
         border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = .72f) else ZCabGlassBorder),
         modifier = Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(21.dp))
     ) {
-        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
     }
 }
 
@@ -349,9 +349,9 @@ private fun MetricTile(title: String, value: String, hint: String, modifier: Mod
         modifier = modifier.height(82.dp).shadow(4.dp, RoundedCornerShape(16.dp))
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, color = ZCabMuted, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold)
-            Text(value, color = if (goldValue) ZCabGold else ZCabText, fontSize = 20.sp, fontWeight = FontWeight.Black)
-            Text(hint, color = ZCabMuted, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = ZCabMuted, fontSize = (7 * 1.25f).sp, fontWeight = FontWeight.ExtraBold)
+            Text(value, color = if (goldValue) ZCabGold else ZCabText, fontSize = (20 * 1.25f).sp, fontWeight = FontWeight.Black)
+            Text(hint, color = ZCabMuted, fontSize = (7 * 1.25f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -359,10 +359,10 @@ private fun MetricTile(title: String, value: String, hint: String, modifier: Mod
 @Composable
 private fun QuickAction(icon: String, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(onClick = onClick, color = ZCabGlassBlack, shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, ZCabGold.copy(alpha = .45f)), modifier = modifier) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Text(icon, color = ZCabGoldBright, fontSize = 17.sp)
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Text(icon, color = ZCabGoldBright, fontSize = (17 * 1.25f).sp)
             Spacer(Modifier.width(6.dp))
-            Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            Text(title, color = Color.White, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -370,47 +370,47 @@ private fun QuickAction(icon: String, title: String, onClick: () -> Unit, modifi
 @Composable
 private fun DarkGlassAction(text: String, onClick: () -> Unit) {
     Surface(onClick = onClick, color = ZCabGlassBlack, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, ZCabGold.copy(alpha = .55f)), modifier = Modifier.fillMaxWidth()) {
-        Text(text, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+        Text(text, color = Color.White, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
     }
 }
 
 @Composable
 private fun StatusPill(text: String, active: Boolean) {
     Surface(color = if (active) ZCabGreen.copy(alpha = .12f) else Color.LightGray, shape = RoundedCornerShape(50), border = BorderStroke(1.dp, if (active) ZCabGreen else Color.Gray)) {
-        Text(text, color = if (active) ZCabGreen else ZCabMuted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+        Text(text, color = if (active) ZCabGreen else ZCabMuted, fontSize = (8 * 1.25f).sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
     }
 }
 
 @Composable
 private fun DutyGroupCard(group: ZCabDutyGroupItem, expanded: Boolean, onExpand: () -> Unit, onOpen: () -> Unit) {
-    Surface(color = Color.White.copy(alpha = .74f), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color.White), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Surface(color = Color(0xFFFFFFFF), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color.White), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = ZCabGold.copy(alpha = .15f), shape = RoundedCornerShape(10.dp)) {
-                    Text("▣", color = ZCabGold, fontSize = 18.sp, modifier = Modifier.padding(8.dp))
+                    Text("▣", color = ZCabGold, fontSize = (18 * 1.25f).sp, modifier = Modifier.padding(8.dp))
                 }
                 Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(group.title, color = ZCabText, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(group.subtitle, color = ZCabMuted, fontSize = 9.sp)
+                    Text(group.title, color = ZCabText, fontSize = (12 * 1.25f).sp, fontWeight = FontWeight.ExtraBold)
+                    Text(group.subtitle, color = ZCabMuted, fontSize = (9 * 1.25f).sp)
                 }
                 StatusPill(if (group.enabled) "GROUP ON" else "GROUP OFF", group.enabled)
-                TextButton(onClick = onExpand) { Text(if (expanded) "⌃" else "⌄", color = ZCabInk, fontSize = 18.sp) }
+                TextButton(onClick = onExpand) { Text(if (expanded) "⌃" else "⌄", color = ZCabInk, fontSize = (18 * 1.25f).sp) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 TimingChip("PICKUP TIMING", group.pickupTimingEnabled)
                 TimingChip("DROP TIMING", group.dropTimingEnabled)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) { Text("EDIT", color = ZCabGold, fontSize = 9.sp, fontWeight = FontWeight.Black) }
+                TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) { Text("EDIT", color = ZCabGold, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Black) }
             }
             AnimatedVisibility(expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("STUDENT / ROUTE DETAILS", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text("Open the group schedule for student names, saved pickup/drop times, call and navigation actions.", color = ZCabMuted, fontSize = 10.sp)
+                    Text("STUDENT / ROUTE DETAILS", color = ZCabMuted, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Bold)
+                    Text("Open the group schedule for student names, saved pickup/drop times, call and navigation actions.", color = ZCabMuted, fontSize = (10 * 1.25f).sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         DarkGlassAction("VIEW STUDENTS & ROUTE", onOpen)
                     }
-                    Text("Trip stages: Start Pickup  →  Arrived / Onboard  →  Mark Drop", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("Trip stages: Start Pickup  →  Arrived / Onboard  →  Mark Drop", color = ZCabMuted, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.Bold)
                     DarkGlassAction("OPEN ACTIVE TRIP CONTROLS", onOpen)
                 }
             }
@@ -420,15 +420,15 @@ private fun DutyGroupCard(group: ZCabDutyGroupItem, expanded: Boolean, onExpand:
 
 @Composable
 private fun TimingChip(title: String, enabled: Boolean) {
-    Surface(color = if (enabled) ZCabGreen.copy(alpha = .10f) else Color.LightGray.copy(alpha = .6f), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (enabled) ZCabGreen.copy(alpha = .4f) else Color.Gray.copy(alpha = .3f))) {
-        Text("$title  ${if (enabled) "ON" else "OFF"}", color = if (enabled) ZCabGreen else ZCabMuted, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp))
+    Surface(color = if (enabled) ZCabGreen.copy(alpha = .10f) else Color.LightGray.copy(alpha = .6f), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, if (enabled) ZCabGreen.copy(alpha = .4f) else Color.Gray.copy(alpha = .3f))) {
+        Text("$title  ${if (enabled) "ON" else "OFF"}", color = if (enabled) ZCabGreen else ZCabMuted, fontSize = (7 * 1.25f).sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp))
     }
 }
 
 @Composable
 private fun StagePill(text: String, active: Boolean) {
     Surface(color = if (active) ZCabGlassBlack else Color.White.copy(alpha = .8f), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (active) ZCabGold else Color.LightGray)) {
-        Text(text, color = if (active) ZCabGoldBright else ZCabMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(6.dp))
+        Text(text, color = if (active) ZCabGoldBright else ZCabMuted, fontSize = (7 * 1.25f).sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(6.dp))
     }
 }
 
@@ -436,21 +436,21 @@ private fun StagePill(text: String, active: Boolean) {
 private fun TripSummary(trip: ZCabTripItem) {
     Surface(color = Color.White.copy(alpha = .75f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color.White), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(trip.child, color = ZCabText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(trip.route, color = ZCabMuted, fontSize = 10.sp)
-            Text("Pickup: ${trip.pickup}  •  Driver: ${trip.driver.ifBlank { "Not assigned" }}", color = ZCabMuted, fontSize = 9.sp)
-            Text("STATUS • ${trip.status}", color = ZCabGreen, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-            if (trip.update.isNotBlank()) Text(trip.update, color = ZCabMuted, fontSize = 9.sp)
+            Text(trip.child, color = ZCabText, fontSize = (12 * 1.25f).sp, fontWeight = FontWeight.Bold)
+            Text(trip.route, color = ZCabMuted, fontSize = (10 * 1.25f).sp)
+            Text("Pickup: ${trip.pickup}  •  Driver: ${trip.driver.ifBlank { "Not assigned" }}", color = ZCabMuted, fontSize = (9 * 1.25f).sp)
+            Text("STATUS • ${trip.status}", color = ZCabGreen, fontSize = (9 * 1.25f).sp, fontWeight = FontWeight.ExtraBold)
+            if (trip.update.isNotBlank()) Text(trip.update, color = ZCabMuted, fontSize = (9 * 1.25f).sp)
         }
     }
 }
 
 @Composable
 private fun DockItem(icon: String, title: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(10.dp), modifier = Modifier.width(58.dp)) {
+    Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(10.dp), modifier = Modifier.width(68.dp)) {
         Column(Modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(icon, color = ZCabGoldBright, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(title, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(icon, color = ZCabGoldBright, fontSize = (18 * 1.25f).sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Color.White, fontSize = (7 * 1.25f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
