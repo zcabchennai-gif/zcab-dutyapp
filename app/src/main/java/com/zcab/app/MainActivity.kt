@@ -527,6 +527,11 @@ class MainActivity : ComponentActivity() {
         // the driver's personal availability switch and the student-safety switches.
         body.addView(label("DUTY GROUP ASSIGNMENT • MANUAL CONTROL", 15f, gold, true))
         body.addView(label("Admin controls each shift independently. ON = enabled for assignment; OFF = disabled. No midnight auto-switching.", 12f, Color.LTGRAY))
+        body.addView(label("AHI ACADEMY • DUTY GROUP COLUMNS", 13f, gold, true))
+        val ahiAcademyColumns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 2f
+        }
         assignmentGroups.forEach { (groupTitle, groupKey) ->
             val groupCard = card()
             val displayedGroupTitle = label(groupTitle, 14f, gold, true)
@@ -608,7 +613,18 @@ class MainActivity : ComponentActivity() {
                 control.isEnabled = false
                 toast("Unable to load $groupTitle control: ${error.localizedMessage}")
             }
-            body.addView(groupCard)
+            if (groupKey.startsWith("ahi_academy")) {
+                val columnParams = LinearLayout.LayoutParams(0, -2, 1f)
+                if (groupKey == "ahi_academy") columnParams.marginEnd = dp(5)
+                else columnParams.marginStart = dp(5)
+                ahiAcademyColumns.addView(groupCard, columnParams)
+            } else {
+                body.addView(groupCard)
+                body.addView(space(8))
+            }
+        }
+        if (ahiAcademyColumns.childCount > 0) {
+            body.addView(ahiAcademyColumns, LinearLayout.LayoutParams(-1, -2))
             body.addView(space(8))
         }
 
