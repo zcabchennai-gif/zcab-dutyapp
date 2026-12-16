@@ -43,6 +43,8 @@ data class ZCabTripItem(
     val update: String
 )
 
+data class ZCabDutyGroupItem(val key: String, val title: String, val subtitle: String)
+
 @Composable
 fun ZCabDutyDashboardScreen(
     userName: String,
@@ -53,10 +55,12 @@ fun ZCabDutyDashboardScreen(
     planLabel: String,
     users: List<ZCabUserItem>,
     trips: List<ZCabTripItem>,
+    assignedDutyGroups: List<ZCabDutyGroupItem>,
     onToggleDuty: (Boolean) -> Unit,
     onOpenMap: () -> Unit,
     onOpenMyTrips: () -> Unit,
     onOpenDutySchedules: () -> Unit,
+    onOpenAssignedDutyGroups: () -> Unit,
     onOpenBooking: () -> Unit,
     onOpenBookingApprovals: () -> Unit,
     onOpenUserApprovals: () -> Unit,
@@ -229,6 +233,38 @@ fun ZCabDutyDashboardScreen(
                         GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
                     }
                     GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
+                    Surface(
+                        color = ZCabInnerCardBg,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, ZCabBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("MY ASSIGNED DUTY GROUPS", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Groups assigned to your driver account and currently switched ON.", color = ZCabMuted, fontSize = 10.sp)
+                            if (assignedDutyGroups.isEmpty()) {
+                                Text("No active duty groups assigned yet. Ask Admin to assign you to a group and switch it ON.", color = ZCabMuted, fontSize = 11.sp)
+                            } else {
+                                assignedDutyGroups.forEach { group ->
+                                    Surface(color = ZCabCardBg, shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(1.dp, ZCabGold.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(group.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(group.subtitle, color = ZCabMuted, fontSize = 10.sp)
+                                            Text("ASSIGNED • DUTY ON", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                            OutlinedButton(onClick = onOpenAssignedDutyGroups,
+                                                border = BorderStroke(1.dp, ZCabGold),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZCabGold),
+                                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                                                Text("VIEW STUDENTS & PICKUP", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text("Location sharing starts with an assigned trip and required permission.", color = ZCabMuted, fontSize = 10.sp)
                 }
             }
