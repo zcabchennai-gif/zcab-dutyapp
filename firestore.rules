@@ -87,7 +87,7 @@ service cloud.firestore {
     match /dutySchedules/{scheduleId} {
       allow read: if isAdmin()
         || (signedIn() && resource.data.driverUid == request.auth.uid);
-      allow create: if isAdmin()
+      allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'scheduleKey', 'title', 'monthLabel', 'studentName', 'locationUrl',
           'pickupTime', 'dropTime', 'driverUid', 'driverName',
