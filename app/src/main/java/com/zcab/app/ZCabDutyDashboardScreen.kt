@@ -241,7 +241,7 @@ fun ZCabDutyDashboardScreen(
                     ) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("MY ASSIGNED DUTY GROUPS", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Groups assigned to your driver account and currently switched ON.", color = ZCabMuted, fontSize = 10.sp)
+                            Text("All groups assigned to your account. Each group's ON/OFF status is shown separately.", color = ZCabMuted, fontSize = 10.sp)
                             if (assignedDutyGroups.isEmpty()) {
                                 Text("No active duty groups assigned yet. Ask Admin to assign you to a group and switch it ON.", color = ZCabMuted, fontSize = 11.sp)
                             } else {
