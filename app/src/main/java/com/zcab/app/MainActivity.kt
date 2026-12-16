@@ -918,7 +918,16 @@ class MainActivity : ComponentActivity() {
                                 val studentUid = student.getString("studentUid")
                                     ?: student.getString("parentUid")
                                 if (!studentUid.isNullOrBlank()) {
-                                    "$studentUid|${student.getString("studentName").orEmpty()}|${student.getString("pickupTime").orEmpty()}|${student.getString("dropTime").orEmpty()}"
+                                    listOf(
+                                        studentUid,
+                                        student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("pickupTime").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("dropTime").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("pickupAddress").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("dropAddress").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("pickupMapUrl").orEmpty().trim(),
+                                        student.getString("dropMapUrl").orEmpty().trim()
+                                    ).joinToString("|")
                                 } else {
                                     listOf(
                                         student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT),
