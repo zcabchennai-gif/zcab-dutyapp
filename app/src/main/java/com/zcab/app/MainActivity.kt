@@ -668,7 +668,63 @@ class MainActivity : ComponentActivity() {
                 item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + d.getString("parentPhone").orEmpty(), 11f, Color.LTGRAY))
                 item.addView(label("Pickup: " + d.getString("pickupTime").orEmpty() + " • " + d.getString("pickupAddress").orEmpty(), 11f, Color.WHITE))
                 item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.WHITE))
-                item.addView(dutyOutlineButton("REMOVE STUDENT") { AlertDialog.Builder(this).setMessage("Remove this student from the group?").setNegativeButton("CANCEL", null).setPositiveButton("REMOVE") { _, _ -> d.reference.delete().addOnSuccessListener { toast("Student removed") } }.show() })
+                item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
+                    val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+                    fun editField(hint: String, field: String): EditText {
+                        val edit = input(hint).apply { setText(d.getString(field).orEmpty()) }
+                        form.addView(edit); form.addView(space(5)); return edit
+                    }
+                    val editName = editField("Student full name", "studentName")
+                    val editParent = editField("Parent / guardian name", "parentName")
+                    val editPhone = editField("Parent phone number", "parentPhone")
+                    val editPickup = editField("Pickup address", "pickupAddress")
+                    val editPickupUrl = editField("Pickup Google Maps URL", "pickupMapUrl")
+                    val editDrop = editField("Drop / school address", "dropAddress")
+                    val editDropUrl = editField("Drop Google Maps URL", "dropMapUrl")
+                    val editPickupTime = editField("Pickup time", "pickupTime")
+                    val editDropTime = editField("Drop time", "dropTime")
+                    val scroll = ScrollView(this).apply { addView(form) }
+                    val dialog = AlertDialog.Builder(this).setTitle("EDIT STUDENT DETAILS")
+                        .setView(scroll)
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("SAVE CHANGES", null)
+                        .create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val studentName = editName.text.toString().trim()
+                            val parentName = editParent.text.toString().trim()
+                            val parentPhone = editPhone.text.toString().trim()
+                            val pickupAddress = editPickup.text.toString().trim()
+                            val dropAddress = editDrop.text.toString().trim()
+                            if (studentName.isBlank() || parentName.isBlank() || parentPhone.isBlank() || pickupAddress.isBlank() || dropAddress.isBlank()) {
+                                toast("Enter student, parent, phone, pickup and drop details.")
+                                return@setOnClickListener
+                            }
+                            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                            saveButton.isEnabled = false
+                            d.reference.update(mapOf(
+                                "studentName" to studentName,
+                                "parentName" to parentName,
+                                "parentPhone" to parentPhone,
+                                "pickupAddress" to pickupAddress,
+                                "pickupMapUrl" to editPickupUrl.text.toString().trim(),
+                                "dropAddress" to dropAddress,
+                                "dropMapUrl" to editDropUrl.text.toString().trim(),
+                                "pickupTime" to editPickupTime.text.toString().trim(),
+                                "dropTime" to editDropTime.text.toString().trim(),
+                                "updatedAt" to Timestamp.now()
+                            )).addOnSuccessListener {
+                                dialog.dismiss()
+                                toast("Student details saved")
+                            }.addOnFailureListener { e ->
+                                saveButton.isEnabled = true
+                                toast("Student save failed: " + e.localizedMessage)
+                            }
+                        }
+                    }
+                    dialog.show()
+                }, LinearLayout.LayoutParams(-1, dp(40)))
+                item.addView(dutyOutlineButton("REMOVE STUDENT") { AlertDialog.Builder(this).setMessage("Remove this student from the group?").setNegativeButton("CANCEL", null).setPositiveButton("REMOVE") { _, _ -> d.reference.delete().addOnSuccessListener { toast("Student removed") }.addOnFailureListener { e -> toast("Remove failed: " + e.localizedMessage) } }.show() })
                 list.addView(item); list.addView(space(8))
             }
         }
