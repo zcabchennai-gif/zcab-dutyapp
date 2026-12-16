@@ -62,7 +62,6 @@ fun ZCabDutyDashboardScreen(
     onOpenUserApprovals: () -> Unit,
     onNewCloudTrip: () -> Unit,
     onAllTrips: () -> Unit,
-    onManageMonthlySchedules: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(true) }
@@ -134,11 +133,6 @@ fun ZCabDutyDashboardScreen(
                             Modifier.fillMaxWidth()
                         )
                         CompactGoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
-                        CompactGoldActionButton(
-                            "ALL DUTY GROUPS • STUDENTS • SCHEDULES",
-                            onManageMonthlySchedules,
-                            Modifier.fillMaxWidth()
-                        )
                         CompactGoldActionButton("NEW CLOUD TRIP", onNewCloudTrip, Modifier.fillMaxWidth())
                         CompactGoldActionButton(
                             if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
