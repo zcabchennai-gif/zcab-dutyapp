@@ -43,7 +43,7 @@ data class ZCabTripItem(
     val update: String
 )
 
-data class ZCabDutyGroupItem(val key: String, val title: String, val subtitle: String)
+data class ZCabDutyGroupItem(val key: String, val title: String, val subtitle: String, val enabled: Boolean)
 
 @Composable
 fun ZCabDutyDashboardScreen(
@@ -251,7 +251,9 @@ fun ZCabDutyDashboardScreen(
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(group.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Text(group.subtitle, color = ZCabMuted, fontSize = 10.sp)
-                                            Text("ASSIGNED • DUTY ON", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text(if (group.enabled) "ASSIGNED • DUTY ON" else "ASSIGNED • DUTY OFF",
+                                                color = if (group.enabled) ZCabGreen else ZCabMuted,
+                                                fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                                             OutlinedButton(onClick = onOpenAssignedDutyGroups,
                                                 border = BorderStroke(1.dp, ZCabGold),
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ZCabGold),
