@@ -898,9 +898,18 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
+    private fun resolveDutyMapUrl(address: String, mapUrl: String): String {
+        if (mapUrl.isNotBlank()) return mapUrl.trim()
+        val match = Regex("https?://[^\\s]+", RegexOption.IGNORE_CASE).find(address)
+        return match?.value?.trimEnd('.', ',', ';', ')', ']') ?: ""
+    }
+
     private fun safeDutyAddress(address: String, mapUrl: String): String {
-        val clean = address.replace(Regex("https?://\\S+", RegexOption.IGNORE_CASE), "").trim().trim('•', '-', ' ')
-        return clean.ifBlank { if (mapUrl.isNotBlank() || address.contains("http", true)) "Pinned Map Location" else "" }
+        val clean = address.replace(Regex("https?://[^\\s]+", RegexOption.IGNORE_CASE), "")
+            .trim().trim('•', '-', ' ')
+        return clean.ifBlank {
+            if (resolveDutyMapUrl(address, mapUrl).isNotBlank()) "Pinned Map Location" else ""
+        }
     }
 
     private fun renderAssignedDutyGroups(container: LinearLayout) {
@@ -930,10 +939,12 @@ class MainActivity : ComponentActivity() {
                     groupCard.addView(label(if (enabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable", 11f, if (enabled) Color.GREEN else Color.LTGRAY, true))
                     unique.forEach { student ->
                         val name = student.getString("studentName") ?: "Student"
-                        val pickupUrl = student.getString("pickupMapUrl").orEmpty()
-                        val dropUrl = student.getString("dropMapUrl").orEmpty()
-                        val pickupAddress = safeDutyAddress(student.getString("pickupAddress").orEmpty(), pickupUrl)
-                        val dropAddress = safeDutyAddress(student.getString("dropAddress").orEmpty(), dropUrl)
+                        val rawPickupAddress = student.getString("pickupAddress").orEmpty()
+                        val rawDropAddress = student.getString("dropAddress").orEmpty()
+                        val pickupUrl = resolveDutyMapUrl(rawPickupAddress, student.getString("pickupMapUrl").orEmpty())
+                        val dropUrl = resolveDutyMapUrl(rawDropAddress, student.getString("dropMapUrl").orEmpty())
+                        val pickupAddress = safeDutyAddress(rawPickupAddress, pickupUrl)
+                        val dropAddress = safeDutyAddress(rawDropAddress, dropUrl)
                         val phone = student.getString("parentPhone").orEmpty().filter { it.isDigit() || it == '+' }
                         val row = card().apply { alpha = if (enabled) 1f else 0.5f }
                         row.addView(label(name, 14f, Color.WHITE, true))
