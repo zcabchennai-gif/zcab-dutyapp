@@ -430,7 +430,7 @@ private fun TimingChip(title: String, enabled: Boolean) {
 
 @Composable
 private fun StagePill(text: String, active: Boolean) {
-    Surface(color = if (active) ZCabGlassBlack else Color.White.copy(alpha = .8f), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (active) ZCabGold else Color.LightGray), modifier = Modifier.weight(1f)) {
+    Surface(color = if (active) ZCabGlassBlack else Color.White.copy(alpha = .8f), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (active) ZCabGold else Color.LightGray)) {
         Text(text, color = if (active) ZCabGoldBright else ZCabMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(6.dp))
     }
 }
