@@ -1521,7 +1521,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun approvalFieldTitle(key: String): String {
-        return key.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+        return key.replace(Regex("([a-z])([A-Z])"), "\\$1 \\$2")
             .replace('_', ' ')
             .trim()
             .split(Regex("\\s+"))
@@ -1534,7 +1534,7 @@ class MainActivity : ComponentActivity() {
             is Timestamp -> formatIst(value.toDate())
             is Date -> formatIst(value)
             is List<*> -> value.joinToString(", ") { it?.toString() ?: "" }.ifBlank { "Not provided" }
-            is Map<*, *> -> value.entries.joinToString("\\n") { "${it.key}: ${it.value}" }.ifBlank { "Not provided" }
+            is Map<*, *> -> value.entries.joinToString("\n") { "${it.key}: ${it.value}" }.ifBlank { "Not provided" }
             else -> value.toString().ifBlank { "Not provided" }
         }
     }
