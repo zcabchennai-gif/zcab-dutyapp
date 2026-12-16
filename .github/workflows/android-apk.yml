@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/ist-journey-timestamps
+      - feature/separate-account-approval-pages
   pull_request:
     branches:
       - main
