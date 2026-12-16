@@ -627,7 +627,7 @@ class MainActivity : ComponentActivity() {
         groupStudentsListener = null
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Group"
-        renderShell(groupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
+        renderShell(groupTitle, if (groupKey == "office_duty") "Assigned driver • maximum 10 office passengers • pickup and drop schedule" else "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
         val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
@@ -775,7 +775,7 @@ class MainActivity : ComponentActivity() {
                     catch (_: Exception) { toast("Unable to open drop map.") }
                 }, LinearLayout.LayoutParams(0, dp(38), 1f))
                 item.addView(quickActions)
-                item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
+                item.addView(dutyOutlineButton(if (officeGroup) "EDIT PASSENGER DETAILS" else "EDIT STUDENT DETAILS") {
                     val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
                     fun editField(hint: String, field: String): EditText {
                         val edit = input(hint).apply { setText(d.getString(field).orEmpty()) }
@@ -791,7 +791,7 @@ class MainActivity : ComponentActivity() {
                     val editPickupTime = editField("Pickup time", "pickupTime")
                     val editDropTime = editField("Drop time", "dropTime")
                     val scroll = ScrollView(this).apply { addView(form) }
-                    val dialog = AlertDialog.Builder(this).setTitle("EDIT STUDENT DETAILS")
+                    val dialog = AlertDialog.Builder(this).setTitle(if (officeGroup) "EDIT PASSENGER DETAILS" else "EDIT STUDENT DETAILS")
                         .setView(scroll)
                         .setNegativeButton("CANCEL", null)
                         .setPositiveButton("SAVE CHANGES", null)
@@ -831,7 +831,7 @@ class MainActivity : ComponentActivity() {
                     }
                     dialog.show()
                 }, LinearLayout.LayoutParams(-1, dp(40)))
-                item.addView(dutyOutlineButton("REMOVE STUDENT") { AlertDialog.Builder(this).setMessage("Remove this student from the group?").setNegativeButton("CANCEL", null).setPositiveButton("REMOVE") { _, _ -> d.reference.delete().addOnSuccessListener { toast("Student removed") }.addOnFailureListener { e -> toast("Remove failed: " + e.localizedMessage) } }.show() })
+                item.addView(dutyOutlineButton(if (officeGroup) "REMOVE PASSENGER" else "REMOVE STUDENT") { AlertDialog.Builder(this).setMessage(if (officeGroup) "Remove this passenger from the group?" else "Remove this student from the group?").setNegativeButton("CANCEL", null).setPositiveButton("REMOVE") { _, _ -> d.reference.delete().addOnSuccessListener { toast("Student removed") }.addOnFailureListener { e -> toast("Remove failed: " + e.localizedMessage) } }.show() })
                 list.addView(item); list.addView(space(8))
             }
         }
