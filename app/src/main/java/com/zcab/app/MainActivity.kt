@@ -315,12 +315,12 @@ class MainActivity : ComponentActivity() {
                     return@addSnapshotListener
                 }
                 composeAssignedDutyGroups = snapshot?.documents.orEmpty()
-                    .filter { it.getBoolean("enabled") == true }
                     .map { doc ->
                         ZCabDutyGroupItem(
                             key = doc.id,
                             title = doc.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: labels[doc.id] ?: doc.id,
-                            subtitle = labels[doc.id] ?: "Assigned duty group"
+                            subtitle = labels[doc.id] ?: "Assigned duty group",
+                            enabled = doc.getBoolean("enabled") == true
                         )
                     }.sortedBy { it.title }
             }
@@ -453,6 +453,30 @@ class MainActivity : ComponentActivity() {
             "safetyIncidentReportsEnabled" to "Safety or incident reports",
             "guardianNotificationsHistoryEnabled" to "Guardian notifications and trip history"
         )
+        val assignAllToMe = button("ASSIGN ALL 6 DUTY GROUPS TO MY ACCOUNT")
+        assignAllToMe.setOnClickListener {
+            val uid = auth.currentUser?.uid
+            if (uid.isNullOrBlank()) { toast("Please sign in again."); return@setOnClickListener }
+            assignAllToMe.isEnabled = false
+            val batch = db.batch()
+            groups.forEach { (key, title, _) ->
+                batch.update(db.collection("dutyGroupControls").document(key), mapOf(
+                    "driverUid" to uid,
+                    "driverName" to currentName,
+                    "updatedBy" to uid,
+                    "updatedAt" to Timestamp.now()
+                ))
+            }
+            batch.commit().addOnSuccessListener {
+                assignAllToMe.isEnabled = true
+                toast("All six duty groups assigned to your account. Existing ON/OFF settings were kept.")
+            }.addOnFailureListener { e ->
+                assignAllToMe.isEnabled = true
+                toast("Assignment failed: " + e.localizedMessage)
+            }
+        }
+        body.addView(assignAllToMe, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(10))
         groups.forEach { (key, title, subtitle) ->
             val groupRef = db.collection("dutyGroupControls").document(key)
             val featureRef = db.collection("dutyFeatureSettings").document(key)
@@ -792,11 +816,12 @@ class MainActivity : ComponentActivity() {
         db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
             .addOnSuccessListener { groups ->
                 list.removeAllViews()
-                val active = groups.documents.filter { it.getBoolean("enabled") == true }
-                if (active.isEmpty()) { list.addView(empty("No enabled student groups are assigned to you.")); return@addOnSuccessListener }
-                active.forEach { group ->
+                val assigned = groups.documents
+                if (assigned.isEmpty()) { list.addView(empty("No student groups are assigned to you.")); return@addOnSuccessListener }
+                assigned.forEach { group ->
                     val groupCard = card()
                     groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
+                    groupCard.addView(label(if (group.getBoolean("enabled") == true) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable", 11f, if (group.getBoolean("enabled") == true) Color.GREEN else Color.LTGRAY, true))
                     val studentsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     groupCard.addView(studentsBox)
                     group.reference.collection("students").whereEqualTo("active", true).get()
