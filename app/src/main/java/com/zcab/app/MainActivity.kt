@@ -795,10 +795,8 @@ class MainActivity : ComponentActivity() {
         body.addView(space(12))
 
         if (schedules.isEmpty()) {
-            val emptyCard = card()
-            emptyCard.addView(label("NO DUTY SCHEDULES ASSIGNED", 15f, gold, true))
-            emptyCard.addView(label("Your administrator has not assigned a school or college schedule yet.", 12f, Color.LTGRAY))
-            body.addView(emptyCard)
+            body.addView(label("No individual duty schedules assigned. Assigned student groups are shown below.", 12f, Color.LTGRAY))
+            body.addView(space(8))
         } else {
             schedules.forEach { doc ->
                 val title = doc.getString("title") ?: "School / College Duty"
@@ -885,26 +883,70 @@ class MainActivity : ComponentActivity() {
         container.addView(label("Pickup and drop checkpoints for your assigned student groups.", 12f, Color.LTGRAY))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
+
+        // Only the six supported duty keys belong on the driver schedule page.
+        // Group by dutyKey as well as document ID so legacy duplicate control
+        // documents cannot render the same duty group more than once.
+        val canonicalKeys = setOf(
+            "anjuman_school_morning", "anjuman_school_afternoon",
+            "siet_college_morning", "siet_college_afternoon",
+            "ahi_academy_morning", "ahi_academy_afternoon"
+        )
         db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
             .addOnSuccessListener { groups ->
                 list.removeAllViews()
-                val assigned = groups.documents
-                if (assigned.isEmpty()) { list.addView(empty("No student groups are assigned to you.")); return@addOnSuccessListener }
-                assigned.forEach { group ->
-                    val groupCard = card()
-                    groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
-                    groupCard.addView(label(if (group.getBoolean("enabled") == true) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable", 11f, if (group.getBoolean("enabled") == true) Color.GREEN else Color.LTGRAY, true))
-                    val studentsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                    groupCard.addView(studentsBox)
+                val uniqueGroups = groups.documents
+                    .mapNotNull { doc ->
+                        val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
+                        if (key !in canonicalKeys) null else key to doc
+                    }
+                    .distinctBy { it.first }
+                    .sortedBy { it.first }
+
+                if (uniqueGroups.isEmpty()) {
+                    list.addView(empty("No student groups are assigned to you."))
+                    return@addOnSuccessListener
+                }
+
+                uniqueGroups.forEach { (key, group) ->
                     group.reference.collection("students").whereEqualTo("active", true).get()
                         .addOnSuccessListener { students ->
-                            studentsBox.removeAllViews()
-                            if (students.isEmpty) studentsBox.addView(empty("No students in this group."))
-                            students.documents.forEach { student ->
+                            // Older admin flows may have created duplicate student
+                            // documents. Collapse exact identity/schedule duplicates
+                            // for display only; never modify or delete Firestore data.
+                            val uniqueStudents = students.documents.distinctBy { student ->
+                                val studentUid = student.getString("studentUid")
+                                    ?: student.getString("parentUid")
+                                if (!studentUid.isNullOrBlank()) {
+                                    "$studentUid|${student.getString("studentName").orEmpty()}|${student.getString("pickupTime").orEmpty()}|${student.getString("dropTime").orEmpty()}"
+                                } else {
+                                    listOf(
+                                        student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("pickupTime").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("dropTime").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("pickupAddress").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("dropAddress").orEmpty().trim().lowercase(Locale.ROOT),
+                                        student.getString("pickupMapUrl").orEmpty().trim(),
+                                        student.getString("dropMapUrl").orEmpty().trim()
+                                    ).joinToString("|")
+                                }
+                            }
+
+                            // Do not show empty SIET/AHI/Anjuman cards.
+                            if (uniqueStudents.isEmpty()) return@addOnSuccessListener
+
+                            val groupCard = card()
+                            groupCard.addView(label(group.getString("dutyTitle") ?: group.id, 15f, gold, true))
+                            groupCard.addView(label(
+                                if (group.getBoolean("enabled") == true) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
+                                11f,
+                                if (group.getBoolean("enabled") == true) Color.GREEN else Color.LTGRAY,
+                                true
+                            ))
+                            uniqueStudents.forEach { student ->
                                 val row = card()
                                 val studentName = student.getString("studentName") ?: "Student"
                                 val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
-                                val dropStatus = student.getString("dropStatus") ?: "Waiting for drop"
                                 row.addView(label(studentName, 14f, Color.WHITE, true))
                                 row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.LTGRAY))
                                 row.addView(label("Status: " + pickupStatus, 12f, gold, true))
@@ -927,13 +969,21 @@ class MainActivity : ComponentActivity() {
                                         .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
                                         .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
                                 }, LinearLayout.LayoutParams(-1, dp(40)))
-                                studentsBox.addView(row); studentsBox.addView(space(8))
+                                groupCard.addView(row)
+                                groupCard.addView(space(8))
                             }
+                            list.addView(groupCard)
+                            list.addView(space(10))
                         }
-                    list.addView(groupCard); list.addView(space(10))
+                        .addOnFailureListener { e ->
+                            list.addView(empty("Unable to load students for " + (group.getString("dutyTitle") ?: group.id) + ": " + e.localizedMessage))
+                        }
                 }
             }
-            .addOnFailureListener { e -> list.addView(empty("Unable to load assigned groups: " + e.localizedMessage)) }
+            .addOnFailureListener { e ->
+                list.removeAllViews()
+                list.addView(empty("Unable to load assigned groups: " + e.localizedMessage))
+            }
     }
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
         return Button(this).apply {
