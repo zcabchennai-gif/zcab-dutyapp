@@ -1919,6 +1919,8 @@ class MainActivity : ComponentActivity() {
         brand.addView(label("Z-CAB", 29f, gold, true))
         brand.addView(label("DRIVER DUTY", 11f, Color.LTGRAY, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
+        header.addView(space(6))
         header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
         root.addView(header)
 
