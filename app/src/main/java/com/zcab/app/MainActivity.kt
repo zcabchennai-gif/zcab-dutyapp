@@ -381,6 +381,29 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    private fun refreshDashboard() {
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            toast("Please sign in again.")
+            return
+        }
+        val requests = mutableListOf<com.google.android.gms.tasks.Task<*>>()
+        requests.add(db.collection("users").document(uid).get(com.google.firebase.firestore.Source.SERVER))
+        if (currentRole == "driver" || currentRole == "admin") {
+            requests.add(db.collection("dutyGroupControls").whereEqualTo("driverUid", uid)
+                .get(com.google.firebase.firestore.Source.SERVER))
+        }
+        if (currentRole == "admin") {
+            requests.add(db.collection("trips").get(com.google.firebase.firestore.Source.SERVER))
+            requests.add(db.collection("users").get(com.google.firebase.firestore.Source.SERVER))
+        }
+        com.google.android.gms.tasks.Tasks.whenAllComplete(requests).addOnCompleteListener { completed ->
+            val failed = completed.result?.any { !it.isSuccessful } == true
+            toast(if (failed) "Some dashboard data could not refresh. Live updates remain enabled."
+                  else "Dashboard refreshed")
+        }
+    }
+
     private fun renderHome() {
         currentWorkspace = "Dashboard"
         listenAssignedDutyGroups()
@@ -474,7 +497,7 @@ class MainActivity : ComponentActivity() {
                     onOpenUserApprovals = { renderUserApprovals() },
                     onManageDutyGroups = { renderDutyManagement() },
                     onCallFamily = { showDriverContacts() },
-                    onRefresh = { renderHome() },
+                    onRefresh = { refreshDashboard() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
                         renderShell("All cloud trips", "Admin trip monitoring and management.", true)
@@ -1138,7 +1161,7 @@ class MainActivity : ComponentActivity() {
                                 if (pickupTimingEnabled) {
                                     row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.DKGRAY))
                                     row.addView(label("Status: " + pickupStatus, 12f, Color.rgb(157, 112, 0), true))
-                                    row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                    row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup", student.getString("pickupAddress").orEmpty()) }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                     row.addView(space(4))
                                     row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
                                         val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
@@ -1151,7 +1174,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (dropTimingEnabled) {
                                     row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.DKGRAY))
-                                    row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                    row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop", student.getString("dropAddress").orEmpty()) }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                     row.addView(space(4))
                                     row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
                                         student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
