@@ -376,6 +376,7 @@ class MainActivity : ComponentActivity() {
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
                     onOpenUserApprovals = { renderUserApprovals() },
+                    onManageDutyGroups = { renderDutyManagement() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
                         renderShell("All cloud trips", "Admin trip monitoring and management.", true)
@@ -387,6 +388,105 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun renderDutyManagement() {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        currentWorkspace = "Duty Management"
+        renderShell("ADMIN WORKSPACE", "Driver duty control and school / college schedules.", true)
+
+        val groups = listOf(
+            Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30"),
+            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Afternoon drop-off • 3:15"),
+            Triple("siet_college_morning", "SIET-COLLEGE GROUP", "Morning pickup"),
+            Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift"),
+            Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
+            Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift")
+        )
+        val features = listOf(
+            "attendanceEnabled" to "Daily attendance and absence",
+            "pickupConfirmationEnabled" to "Pickup confirmation with time and location",
+            "institutionArrivalDepartureEnabled" to "School / college arrival and departure",
+            "dropoffConfirmationEnabled" to "Drop-off confirmation with time and location",
+            "lateDelayRecordsEnabled" to "Late arrival and delay records",
+            "safetyIncidentReportsEnabled" to "Safety or incident reports",
+            "guardianNotificationsHistoryEnabled" to "Guardian notifications and trip history"
+        )
+        groups.forEach { (key, title, subtitle) ->
+            val groupRef = db.collection("dutyGroupControls").document(key)
+            val featureRef = db.collection("dutyFeatureSettings").document(key)
+            val groupCard = card()
+            groupCard.addView(label(title, 17f, gold, true))
+            groupCard.addView(label(subtitle, 11f, Color.LTGRAY))
+            val driverStatus = label("Assigned driver: Loading…", 11f, Color.LTGRAY)
+            groupCard.addView(driverStatus)
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val enabled = Switch(this).apply { text = "DUTY GROUP ON / OFF"; setTextColor(Color.WHITE) }
+            controls.addView(enabled, LinearLayout.LayoutParams(0, dp(48), 1f))
+            val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
+                db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
+                    val options = snap.documents.map { doc ->
+                        AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
+                    }
+                    if (options.isEmpty()) toast("No approved drivers found.")
+                    else AlertDialog.Builder(this).setTitle("Assign driver to $title")
+                        .setItems(options.map { it.display() + " • " + it.email }.toTypedArray()) { _, index ->
+                            val selected = options[index]
+                            groupRef.set(mapOf("dutyKey" to key, "dutyTitle" to title, "driverUid" to selected.uid,
+                                "driverName" to selected.display(), "updatedBy" to (auth.currentUser?.uid ?: ""),
+                                "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge())
+                                .addOnSuccessListener { driverStatus.text = "Assigned driver: " + selected.display(); toast("Driver assigned to $subtitle") }
+                                .addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
+                        }.show()
+                }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
+            }
+            controls.addView(chooseDriver)
+            groupCard.addView(controls)
+            groupRef.get().addOnSuccessListener { doc ->
+                enabled.setOnCheckedChangeListener(null)
+                enabled.isChecked = doc.getBoolean("enabled") == true
+                driverStatus.text = "Assigned driver: " + (doc.getString("driverName") ?: "Not set")
+                enabled.setOnCheckedChangeListener { _, next ->
+                    saveDutyGroupControl(groupRef, key, title, next, null, enabled, driverStatus)
+                }
+            }.addOnFailureListener { e -> toast("Group settings failed: " + e.localizedMessage) }
+
+            val manage = dutyOutlineButton("MANAGE STUDENT GROUP") { renderDutyGroup(key, title) }
+            groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(42)))
+            groupCard.addView(space(8))
+            groupCard.addView(label("STUDENT SAFETY & GUARDIAN SETTINGS", 12f, gold, true))
+            groupCard.addView(label("Each duty has independent switches. Changes here do not affect other groups.", 10f, Color.LTGRAY))
+            val featureList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            groupCard.addView(featureList)
+            featureRef.get().addOnSuccessListener { saved ->
+                featureList.removeAllViews()
+                features.forEach { (field, caption) ->
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                    row.addView(label(caption, 10f, Color.WHITE), LinearLayout.LayoutParams(0, dp(40), 1f))
+                    val toggle = Switch(this).apply { isChecked = saved.getBoolean(field) ?: true }
+                    toggle.setOnCheckedChangeListener { _, checked ->
+                        featureRef.set(mapOf(
+                            "dutyKey" to key, "dutyTitle" to title, field to checked,
+                            "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
+                        ), com.google.firebase.firestore.SetOptions.merge())
+                            .addOnFailureListener { e ->
+                                toggle.setOnCheckedChangeListener(null); toggle.isChecked = !checked
+                                toggle.setOnCheckedChangeListener { _, retry -> featureRef.set(mapOf(
+                                    "dutyKey" to key, "dutyTitle" to title, field to retry,
+                                    "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
+                                ), com.google.firebase.firestore.SetOptions.merge()) }
+                                toast("Feature update failed: " + e.localizedMessage)
+                            }
+                    }
+                    row.addView(toggle)
+                    featureList.addView(row)
+                }
+            }.addOnFailureListener { e -> featureList.addView(empty("Feature settings unavailable: " + e.localizedMessage)) }
+            body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
+            body.addView(space(12))
+        }
+        body.addView(button("BACK TO DASHBOARD").apply { setOnClickListener { renderHome() } },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun renderDutyGroup(groupKey: String, groupTitle: String) {
