@@ -464,13 +464,15 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onOpenMap = { openDriverMap() },
-                    onOpenMyTrips = { if (currentRole in listOf("parent", "student")) renderParent() else showDriverTrips() },
+                    onOpenMyTrips = { when (currentRole) { "parent", "student" -> renderParent(); "admin" -> renderAdminTrips(); else -> showDriverTrips() } },
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenAssignedDutyGroups = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
                     onOpenUserApprovals = { renderUserApprovals() },
                     onManageDutyGroups = { renderDutyManagement() },
+                    onCallFamily = { showDriverContacts() },
+                    onRefresh = { renderHome() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
                         renderShell("All cloud trips", "Admin trip monitoring and management.", true)
@@ -937,7 +939,11 @@ class MainActivity : ComponentActivity() {
                 val title = doc.getString("title") ?: "School / College Duty"
                 val month = doc.getString("monthLabel") ?: "Month not specified"
                 val student = doc.getString("studentName") ?: "Student"
-                val url = doc.getString("locationUrl").orEmpty()
+                val legacyUrl = doc.getString("locationUrl").orEmpty()
+                val pickupAddress = doc.getString("pickupAddress") ?: doc.getString("location") ?: ""
+                val dropAddress = doc.getString("dropAddress") ?: ""
+                val pickupUrl = doc.getString("pickupMapUrl").orEmpty().ifBlank { legacyUrl }
+                val dropUrl = doc.getString("dropMapUrl").orEmpty()
                 val pickup = doc.getString("pickupTime") ?: "Not set"
                 val drop = doc.getString("dropTime") ?: "Not set"
 
@@ -991,11 +997,11 @@ class MainActivity : ComponentActivity() {
                     gravity = Gravity.CENTER
                 }
                 actions.addView(dutyOutlineButton("NAVIGATE TO PICKUP") {
-                    openScheduleLocation(url, "pickup")
+                    openScheduleLocation(pickupUrl, "pickup", pickupAddress)
                 }, LinearLayout.LayoutParams(0, dp(44), 1f))
                 actions.addView(space(8))
                 actions.addView(dutyOutlineButton("NAVIGATE TO DROP") {
-                    openScheduleLocation(url, "drop")
+                    openScheduleLocation(dropUrl.ifBlank { if (dropAddress.isBlank()) legacyUrl else "" }, "drop", dropAddress)
                 }, LinearLayout.LayoutParams(0, dp(44), 1f))
                 scheduleCard.addView(actions)
                 body.addView(scheduleCard, LinearLayout.LayoutParams(-1, -2).apply {
@@ -1215,7 +1221,7 @@ class MainActivity : ComponentActivity() {
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
         return Button(this).apply {
             text = textValue
-            textSize = 10f
+            textSize = 12f
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(gold)
@@ -1225,26 +1231,36 @@ class MainActivity : ComponentActivity() {
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            minHeight = dp(42)
+            minHeight = dp(48)
             stateListAnimator = null
-            setOnClickListener { onAction() }
+            setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); onAction() }
         }
     }
 
-    private fun openScheduleLocation(url: String, leg: String) {
-        if (url.isBlank()) {
-            toast("Admin has not added a location URL for this schedule.")
-            return
-        }
+    private fun openScheduleLocation(url: String, leg: String, address: String = "") {
+        val target = url.trim()
         try {
-            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
-            intent.setPackage("com.google.android.apps.maps")
-            if (intent.resolveActivity(packageManager) == null) {
-                intent.setPackage(null)
+            val intent = if (target.isNotBlank()) {
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target))
+            } else if (address.isNotBlank()) {
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                    "google.navigation:q=" + android.net.Uri.encode(address) + "&mode=d"
+                ))
+            } else {
+                toast("Admin has not added a $leg address or map link for this schedule.")
+                return
             }
+            intent.setPackage("com.google.android.apps.maps")
+            if (intent.resolveActivity(packageManager) == null) intent.setPackage(null)
             startActivity(intent)
         } catch (e: Exception) {
-            toast("Unable to open $leg navigation: ${e.localizedMessage}")
+            if (address.isNotBlank()) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                        "https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(address)
+                    )))
+                } catch (_: Exception) { toast("Unable to open $leg navigation: ${e.localizedMessage}") }
+            } else toast("Unable to open $leg navigation: ${e.localizedMessage}")
         }
     }
 
@@ -2248,9 +2264,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openDriverMap() {
-        val uri = android.net.Uri.parse("google.navigation:q=Current+Location")
+        val uri = android.net.Uri.parse("geo:0,0?z=16")
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps"))
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                setPackage("com.google.android.apps.maps")
+            }
+            if (intent.resolveActivity(packageManager) != null) startActivity(intent)
+            else startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps")))
         } catch (_: Exception) {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps")))
@@ -2258,6 +2278,47 @@ class MainActivity : ComponentActivity() {
                 toast("Google Maps is not available on this device.")
             }
         }
+    }
+
+    private fun showDriverContacts() {
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank()) { toast("Please sign in again."); return }
+        toast("Loading assigned family contacts…")
+        db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+            .addOnSuccessListener { groups ->
+                val activeGroups = groups.documents.filter { it.getBoolean("enabled") == true }
+                if (activeGroups.isEmpty()) { toast("No active assigned duty groups found."); return@addOnSuccessListener }
+                val reads = activeGroups.map { group ->
+                    group.reference.collection("students").whereEqualTo("active", true).get()
+                }
+                com.google.android.gms.tasks.Tasks.whenAllSuccess<com.google.firebase.firestore.QuerySnapshot>(reads)
+                    .addOnSuccessListener { snapshots ->
+                        val contacts = snapshots.flatMap { it.documents }.mapNotNull { student ->
+                            val phone = (student.getString("parentPhone") ?: student.getString("guardianPhone") ?: student.getString("contactPhone")).orEmpty().trim()
+                            if (phone.isBlank()) null else (student.getString("studentName") ?: "Family contact") to phone
+                        }.distinctBy { it.second }
+                        if (contacts.isEmpty()) { toast("No family phone numbers are saved for your assigned students."); return@addOnSuccessListener }
+                        AlertDialog.Builder(this).setTitle("CALL PARENT / FAMILY")
+                            .setItems(contacts.map { "${it.first} • ${it.second}" }.toTypedArray()) { _, index ->
+                                try {
+                                    startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", contacts[index].second, null)))
+                                } catch (e: Exception) {
+                                    toast("Unable to open phone dialer: ${e.localizedMessage}")
+                                }
+                            }.show()
+                    }
+                    .addOnFailureListener { e -> toast("Unable to load family contacts: ${e.localizedMessage}") }
+            }
+            .addOnFailureListener { e -> toast("Unable to load assigned groups: ${e.localizedMessage}") }
+    }
+
+    private fun renderAdminTrips() {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        currentWorkspace = "Admin Trips"
+        renderShell("All cloud trips", "Admin trip monitoring and management.", true)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+        listenTrips(list, "admin")
     }
 
     private fun showDriverTrips() {
@@ -2387,11 +2448,18 @@ class MainActivity : ComponentActivity() {
 
     private fun input(hintText: String) = EditText(this).apply {
         hint = hintText; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE)
-        textSize = 14f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
+        textSize = 16f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
     }
 
     private fun button(textValue: String) = Button(this).apply {
-        text = textValue; textSize = 12f; setTextColor(Color.BLACK); setBackgroundColor(gold); isAllCaps = false
+        text = textValue; textSize = 14f; setTextColor(Color.BLACK); setBackgroundColor(gold); isAllCaps = false
+        minHeight = dp(48)
+        setOnTouchListener { view, event ->
+            if (event.action == android.view.MotionEvent.ACTION_UP && view.isEnabled) {
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+            }
+            false
+        }
     }
 
     private fun card() = LinearLayout(this).apply {
@@ -2400,7 +2468,7 @@ class MainActivity : ComponentActivity() {
 
     private fun empty(message: String) = label(message, 13f, Color.LTGRAY)
     private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        text = value; textSize = size * 1.15f; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
     // Display all journey event times in India Standard Time regardless of device timezone.
