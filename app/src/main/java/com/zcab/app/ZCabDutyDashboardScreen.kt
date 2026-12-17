@@ -8,6 +8,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.composed
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xF2FFFFFF)
+private val ZCabPageBg = Color(0xFFFFFFFF)
 private val ZCabWhite = Color(0xFFFFFFFF)
 private val ZCabGreen = Color(0xFF00C853)
 private val ZCabGreenLight = Color(0xFFE8F7EE)
@@ -82,12 +86,14 @@ fun ZCabDutyDashboardScreen(
     val scroll = rememberScrollState()
     val pending = users.count { it.role.equals("pending", true) }
 
+    BackHandler(enabled = page != "hub" && page != "parent") { page = "hub" }
+
     Column(
         Modifier.fillMaxSize().background(ZCabPageBg).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = Color(0xE6FFFFFF), shape = RoundedCornerShape(14.dp),
+        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -151,7 +157,7 @@ fun ZCabDutyDashboardScreen(
                     InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
                 } else {
                     assignedDutyGroups.forEach { group ->
-                        Surface(color = Color(0xE6FFFFFF), shape = RoundedCornerShape(12.dp),
+                        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -179,8 +185,8 @@ fun ZCabDutyDashboardScreen(
 
 @Composable
 private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, onClick: () -> Unit) {
-    Surface(color = Color(0xFF101512), shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable(onClick = onClick)) {
+    Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().aspectRatio(1f).zCabHapticClickable(onClick)) {
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(symbol, color = ZCabGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Column {
@@ -195,8 +201,12 @@ private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, onC
 @Composable
 private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (onBack != null) Text("← WORKSPACE CENTRE", color = ZCabGreen, fontSize = 11.sp,
-            fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() }.padding(vertical = 5.dp))
+        if (onBack != null) {
+            Surface(color = ZCabGreen, shape = RoundedCornerShape(10.dp), modifier = Modifier.zCabHapticClickable { onBack() }) {
+                Text("←  BACK TO WORKSPACE CENTRE", color = ZCabWhite, fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
+        }
         Text(title, color = ZCabGreen, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         Text(subtitle, color = ZCabMuted, fontSize = 12.sp)
     }
@@ -204,8 +214,8 @@ private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
 
 @Composable
 private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(color = Color(0xFF101512), shape = RoundedCornerShape(11.dp),
-        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().zCabHapticClickable(onClick)) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = ZCabGreen, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             Text(subtitle, color = ZCabMuted, fontSize = 11.sp)
@@ -235,5 +245,14 @@ private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier =
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = ZCabWhite),
         shape = RoundedCornerShape(10.dp)) {
         Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+
+private fun Modifier.zCabHapticClickable(onClick: () -> Unit): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
+    clickable {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onClick()
     }
 }
