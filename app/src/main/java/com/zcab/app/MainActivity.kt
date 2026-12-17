@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
     private var groupStudentsListener: ListenerRegistration? = null
     private var pendingGpsTripId: String? = null
     private var pendingGpsStudentName: String = ""
+    private var pendingGpsGroupKey: String? = null
+    private var pendingGpsGroupTitle: String = ""
     private var pendingPhoneCall: String? = null
     private var parentNoticeListener: ListenerRegistration? = null
     private val seenGroupNotices = mutableSetOf<String>()
@@ -96,10 +98,14 @@ class MainActivity : ComponentActivity() {
         if (requestCode == GPS_PERMISSION_REQUEST) {
             val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
             val id = pendingGpsTripId
-            if (granted && !id.isNullOrBlank()) startGpsService(id, pendingGpsStudentName)
+            val groupKey = pendingGpsGroupKey
+            if (granted && !groupKey.isNullOrBlank()) startGroupGpsService(groupKey, pendingGpsGroupTitle)
+            else if (granted && !id.isNullOrBlank()) startGpsService(id, pendingGpsStudentName)
             else toast("Location permission denied. Live GPS is not shared.")
             pendingGpsTripId = null
             pendingGpsStudentName = ""
+            pendingGpsGroupKey = null
+            pendingGpsGroupTitle = ""
         } else if (requestCode == PHONE_CALL_PERMISSION_REQUEST) {
             val phone = pendingPhoneCall
             pendingPhoneCall = null
@@ -131,6 +137,39 @@ class MainActivity : ComponentActivity() {
         catch (e: Exception) { toast("Unable to start GPS: ${e.localizedMessage}") }
     }
 
+    private fun requestGroupGpsForDuty(groupKey: String, groupTitle: String) {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) { startGroupGpsService(groupKey, groupTitle); return }
+        pendingGpsGroupKey = groupKey
+        pendingGpsGroupTitle = groupTitle
+        val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) requested.add(Manifest.permission.POST_NOTIFICATIONS)
+        requestPermissions(requested.toTypedArray(), GPS_PERMISSION_REQUEST)
+    }
+
+    private fun startGroupGpsService(groupKey: String, groupTitle: String) {
+        val ref = db.collection("dutyGroupControls").document(groupKey)
+        ref.update(mapOf("groupTripActive" to true, "groupTripStartedAt" to Timestamp.now(), "groupTripUpdatedAt" to Timestamp.now()))
+            .addOnSuccessListener {
+                val intent = Intent(this, LocationTrackingService::class.java).apply {
+                    action = LocationTrackingService.ACTION_START_GROUP
+                    putExtra(LocationTrackingService.EXTRA_GROUP_KEY, groupKey)
+                    putExtra(LocationTrackingService.EXTRA_GROUP_TITLE, groupTitle)
+                }
+                try { ContextCompat.startForegroundService(this, intent); toast("Live vehicle sharing started for " + groupTitle) }
+                catch (e: Exception) { toast("Unable to start group GPS: " + e.localizedMessage) }
+            }.addOnFailureListener { e -> toast("Could not start group sharing: " + e.localizedMessage) }
+    }
+
+    private fun stopGroupGpsSharing(groupKey: String) {
+        db.collection("dutyGroupControls").document(groupKey).update(mapOf("groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now()))
+            .addOnSuccessListener {
+                val intent = Intent(this, LocationTrackingService::class.java).apply { action = LocationTrackingService.ACTION_STOP }
+                try { startService(intent) } catch (_: Exception) { }
+                toast("Group vehicle sharing stopped")
+            }.addOnFailureListener { e -> toast("Could not stop group sharing: " + e.localizedMessage) }
+    }
     private fun stopGpsService(tripId: String) {
         val intent = Intent(this, LocationTrackingService::class.java).apply {
             action = LocationTrackingService.ACTION_STOP
