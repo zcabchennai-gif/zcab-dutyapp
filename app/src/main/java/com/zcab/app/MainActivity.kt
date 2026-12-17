@@ -1907,7 +1907,7 @@ class MainActivity : ComponentActivity() {
     private fun empty(message: String) = label(message, 13f, Color.rgb(75, 85, 99))
     private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value; textSize = size; setTextColor(Color.rgb(17, 24, 39))
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
     // Display all journey event times in India Standard Time regardless of device timezone.
