@@ -1116,12 +1116,38 @@ class MainActivity : ComponentActivity() {
                                 val row = card()
                                 val studentName = student.getString("studentName") ?: "Student"
                                 val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
-                                row.addView(label(studentName, 14f, Color.rgb(17, 24, 39), true))
-                                row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.rgb(75, 85, 99)))
+                                row.addView(label(studentName, 16f, Color.rgb(17, 24, 39), true))
+                                val parentName = student.getString("parentName").orEmpty()
+                                val parentPhone = student.getString("parentPhone").orEmpty()
+                                if (parentName.isNotBlank() || parentPhone.isNotBlank()) {
+                                    row.addView(label("Parent: $parentName • $parentPhone", 11f, Color.rgb(75, 85, 99)))
+                                }
+                                val pickupTime = student.getString("pickupTime").orEmpty()
+                                val dropTime = student.getString("dropTime").orEmpty()
+                                row.addView(label("PICKUP • $pickupTime", 12f, Color.rgb(17, 24, 39), true))
+                                row.addView(label(student.getString("pickupAddress").orEmpty(), 11f, Color.rgb(75, 85, 99)))
                                 row.addView(label("Status: " + pickupStatus, 12f, gold, true))
                                 val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                 val dropUrl = student.getString("dropMapUrl").orEmpty()
-                                row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                val contactRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                                contactRow.addView(dutyOutlineButton("CALL PARENT") {
+                                    if (parentPhone.isBlank()) toast("Parent phone number is not saved.")
+                                    else try { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$parentPhone"))) }
+                                    catch (_: Exception) { toast("Phone dialler is unavailable.") }
+                                }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                contactRow.addView(space(4))
+                                contactRow.addView(dutyOutlineButton("WHATSAPP") {
+                                    if (parentPhone.isBlank()) toast("Parent phone number is not saved.")
+                                    else {
+                                        val digits = parentPhone.filter { it.isDigit() }
+                                        val wa = android.net.Uri.parse("https://wa.me/$digits")
+                                        try { startActivity(Intent(Intent.ACTION_VIEW, wa)) }
+                                        catch (_: Exception) { toast("WhatsApp is unavailable.") }
+                                    }
+                                }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                row.addView(contactRow)
+                                row.addView(space(4))
+                                row.addView(dutyOutlineButton("HOME PICKUP NAVIGATION") { openScheduleLocation(pickupUrl, "home pickup") }.apply { isEnabled = groupEnabled && pickupUrl.isNotBlank() }, LinearLayout.LayoutParams(-1, dp(38)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
                                     val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
@@ -1130,8 +1156,9 @@ class MainActivity : ComponentActivity() {
                                         .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
                                 }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
-                                row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.rgb(75, 85, 99)))
-                                row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
+                                row.addView(label("SCHOOL / COLLEGE DROP • $dropTime", 12f, Color.rgb(17, 24, 39), true))
+                                row.addView(label(student.getString("dropAddress").orEmpty(), 11f, Color.rgb(75, 85, 99)))
+                                row.addView(dutyOutlineButton("SCHOOL / COLLEGE NAVIGATION") { openScheduleLocation(dropUrl, "school / college drop") }.apply { isEnabled = groupEnabled && dropUrl.isNotBlank() }, LinearLayout.LayoutParams(-1, dp(38)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
                                     student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
