@@ -131,8 +131,6 @@ fun ZCabDutyDashboardScreen(
                 ) {
                     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        CompactGoldActionButton("CALL ADMIN • 9940071351", onCallAdmin, Modifier.fillMaxWidth())
-                        CompactGoldActionButton("MESSAGE Z-CAB ON WHATSAPP", onWhatsAppAdmin, Modifier.fillMaxWidth())
                         Text("Review new Parent and Driver registrations separately from transport booking requests.", color = ZCabMuted, fontSize = 11.sp)
                         val pendingAccounts = users.count { it.role.equals("pending", true) }
                         CompactGoldActionButton(
