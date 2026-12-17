@@ -818,20 +818,43 @@ class MainActivity : ComponentActivity() {
                 item.addView(label("Pickup: " + d.getString("pickupTime").orEmpty() + " • " + d.getString("pickupAddress").orEmpty(), 11f, Color.rgb(28, 43, 34)))
                 item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.rgb(28, 43, 34)))
                 val attendanceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                attendanceRow.addView(label("ATTENDANCE", 10f, Color.rgb(32, 150, 86), true), LinearLayout.LayoutParams(0, dp(34), 1f))
                 val attendanceNow = d.getString("attendanceStatus") ?: "Present"
-                listOf("Present", "Absent", "Leave").forEach { choice ->
-                    attendanceRow.addView(dutyOutlineButton(choice.uppercase(Locale.ROOT)) {
-                        d.reference.update(mapOf(
-                            "attendanceStatus" to choice,
-                            "attendanceUpdatedAt" to Timestamp.now(),
-                            "attendanceUpdatedBy" to (auth.currentUser?.uid ?: ""),
-                            "updatedAt" to Timestamp.now()
-                        )).addOnSuccessListener { toast((d.getString("studentName") ?: "Student") + " marked " + choice) }
-                            .addOnFailureListener { e -> toast("Attendance update failed: " + e.localizedMessage) }
-                    }.apply { textSize = 8.5f; alpha = if (attendanceNow.equals(choice, true)) 1f else 0.7f },
-                        LinearLayout.LayoutParams(0, dp(32), 1f))
+                val presentSwitch = Switch(this).apply {
+                    text = "PRESENT"
+                    textSize = 9f
+                    isChecked = attendanceNow.equals("Present", true)
+                    setTextColor(if (isChecked) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                 }
+                presentSwitch.setOnCheckedChangeListener { _, isPresent ->
+                    presentSwitch.isEnabled = false
+                    val status = if (isPresent) "Present" else "Absent"
+                    d.reference.update(mapOf(
+                        "attendanceStatus" to status,
+                        "attendanceUpdatedAt" to Timestamp.now(),
+                        "attendanceUpdatedBy" to (auth.currentUser?.uid ?: ""),
+                        "updatedAt" to Timestamp.now()
+                    )).addOnSuccessListener {
+                        presentSwitch.isEnabled = true
+                        presentSwitch.setTextColor(if (isPresent) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
+                        toast((d.getString("studentName") ?: "Student") + " marked " + status)
+                    }.addOnFailureListener { e ->
+                        presentSwitch.setOnCheckedChangeListener(null)
+                        presentSwitch.isChecked = !isPresent
+                        presentSwitch.isEnabled = true
+                        presentSwitch.setTextColor(if (!isPresent) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
+                        toast("Attendance update failed: " + e.localizedMessage)
+                    }
+                }
+                attendanceRow.addView(presentSwitch, LinearLayout.LayoutParams(0, dp(32), 1f))
+                attendanceRow.addView(dutyOutlineButton("LEAVE") {
+                    d.reference.update(mapOf(
+                        "attendanceStatus" to "Leave",
+                        "attendanceUpdatedAt" to Timestamp.now(),
+                        "attendanceUpdatedBy" to (auth.currentUser?.uid ?: ""),
+                        "updatedAt" to Timestamp.now()
+                    )).addOnSuccessListener { toast((d.getString("studentName") ?: "Student") + " marked Leave") }
+                        .addOnFailureListener { e -> toast("Attendance update failed: " + e.localizedMessage) }
+                }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(30), 1f))
                 item.addView(attendanceRow)
                 val contactRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val parentPhone = d.getString("parentPhone").orEmpty()
