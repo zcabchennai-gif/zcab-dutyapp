@@ -964,6 +964,7 @@ class MainActivity : ComponentActivity() {
                     val progress = progressSnapshot.documents.associateBy { it.id }
                     val ordered = assigned.sortedWith(
                         compareBy<Pair<String, DocumentSnapshot>>(
+                            { progress[it.first]?.getBoolean("completed") == true },
                             { progress[it.first]?.getLong("sortOrder") ?: Long.MAX_VALUE },
                             { it.second.getString("dutyTitle") ?: it.first }
                         )
