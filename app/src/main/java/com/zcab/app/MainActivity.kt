@@ -236,6 +236,8 @@ class MainActivity : ComponentActivity() {
         usersListener?.remove()
         approvalsListener?.remove()
         groupStudentsListener?.remove()
+        studentRosterListeners.forEach { it.remove() }
+        studentRosterListeners.clear()
         assignedDutyGroupsListener?.remove()
         parentNoticeListener?.remove()
         super.onDestroy()
@@ -1110,6 +1112,7 @@ class MainActivity : ComponentActivity() {
                                 return@addSnapshotListener
                             }
                             if (students == null) return@addSnapshotListener
+                            roster.removeAllViews()
                                 val activeStudents = students.documents.filter { it.getBoolean("active") != false }
                                     .distinctBy { student ->
                                         listOf(
