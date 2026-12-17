@@ -245,6 +245,11 @@ class MainActivity : ComponentActivity() {
         if (currentWorkspace != null) renderHome() else super.onBackPressed()
     }
 
+    private fun redSwitch(): Switch = Switch(this).apply {
+        thumbTintList = android.content.res.ColorStateList.valueOf(Color.RED)
+        trackTintList = android.content.res.ColorStateList.valueOf(Color.RED)
+    }
+
     private fun renderAuth(message: String = "") {
         currentWorkspace = null
         renderShell("Secure sign in", "Z-CAB account access • Admin, Parent, College Student and Driver", false)
@@ -570,6 +575,7 @@ class MainActivity : ComponentActivity() {
                         body.addView(list)
                         listenTrips(list, "admin")
                     },
+                    onOpenDutyHistory = { renderDutyHistory() },
                     onCallAdmin = { dialPhone("9940071351") },
                     onWhatsAppAdmin = { openAdminWhatsApp() },
                     onSignOut = { signOut() }
@@ -613,7 +619,7 @@ class MainActivity : ComponentActivity() {
             val driverStatus = label("Assigned driver: Loading…", 11f, Color.rgb(91, 105, 96))
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val enabled = Switch(this).apply { text = "DUTY GROUP OFF"; setTextColor(Color.rgb(190, 35, 45)) }
+            val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; setTextColor(Color.rgb(190, 35, 45)) }
             controls.addView(enabled, LinearLayout.LayoutParams(0, dp(48), 1f))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
@@ -684,7 +690,7 @@ class MainActivity : ComponentActivity() {
                 features.forEach { (field, caption) ->
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                     row.addView(label(caption, 10f, Color.rgb(28, 43, 34)), LinearLayout.LayoutParams(0, dp(40), 1f))
-                    val toggle = Switch(this).apply { isChecked = saved.getBoolean(field) ?: true }
+                    val toggle = redSwitch().apply { isChecked = saved.getBoolean(field) ?: true }
                     toggle.setOnCheckedChangeListener { _, checked ->
                         featureRef.set(mapOf(
                             "dutyKey" to key, "dutyTitle" to title, field to checked,
@@ -824,7 +830,7 @@ class MainActivity : ComponentActivity() {
                 item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.rgb(28, 43, 34)))
                 val attendanceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val attendanceNow = d.getString("attendanceStatus") ?: "Present"
-                val presentSwitch = Switch(this).apply {
+                val presentSwitch = redSwitch().apply {
                     text = "PRESENT"
                     textSize = 9f
                     isChecked = attendanceNow.equals("Present", true)
@@ -1076,15 +1082,6 @@ class MainActivity : ComponentActivity() {
                             if (completed) Color.rgb(91, 105, 96) else if (groupEnabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45),
                             true
                         ))
-                        if (!completed && groupEnabled) {
-                            val gpsActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                            gpsActions.addView(dutyOutlineButton("START GPS") { requestGroupGpsForDuty(key, group.getString("dutyTitle") ?: key) }, LinearLayout.LayoutParams(0, dp(36), 1f))
-                            gpsActions.addView(space(4))
-                            gpsActions.addView(dutyOutlineButton("LIVE MAP") { showLiveVehicleMap(group.getString("dutyTitle") ?: key, group.reference) }, LinearLayout.LayoutParams(0, dp(36), 1f))
-                            gpsActions.addView(space(4))
-                            gpsActions.addView(dutyOutlineButton("STOP GPS") { stopGroupGpsSharing(key) }, LinearLayout.LayoutParams(0, dp(36), 1f))
-                            groupCard.addView(gpsActions)
-                        }
                         if (completed) {
                             groupCard.addView(label("Completed duties are faded and moved below active duties.", 11f, Color.rgb(91, 105, 96)))
                         } else if (!groupEnabled) {
@@ -1142,7 +1139,7 @@ class MainActivity : ComponentActivity() {
                                     row.addView(label("ATTENDANCE • TODAY", 10f, Color.rgb(32, 150, 86), true))
                                     val attendance = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                                     val currentAttendance = student.getString("attendanceStatus") ?: "Present"
-                                    val presentSwitch = Switch(this).apply {
+                                    val presentSwitch = redSwitch().apply {
                                         text = "PRESENT"
                                         textSize = 10f
                                         isChecked = currentAttendance.equals("Present", true)
@@ -1727,7 +1724,7 @@ class MainActivity : ComponentActivity() {
                     val enabled = doc.getBoolean("accountEnabled") != false
                     info.addView(label(if (enabled) "ACCESS ENABLED" else "ACCESS DISABLED", 10f, if (enabled) Color.rgb(32, 150, 86) else Color.RED, true))
                     row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-                    val toggle = Switch(this).apply { isChecked = enabled; text = if (enabled) "ON" else "OFF" }
+                    val toggle = redSwitch().apply { isChecked = enabled; text = if (enabled) "ON" else "OFF" }
                     toggle.setOnCheckedChangeListener { _, next ->
                         toggle.isEnabled = false
                         db.collection("users").document(doc.id).update(mapOf(
