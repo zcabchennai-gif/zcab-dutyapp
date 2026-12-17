@@ -1318,8 +1318,21 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Admin"
         usersListener?.remove()
         approvalsListener?.remove()
-        renderShell("Admin workspace", "Approve Driver applications, review bookings and create cloud trip assignments.", true)
+        renderShell("Admin workspace", "Approve accounts, review bookings and manage live vehicle journeys.", true)
 
+        body.addView(label("ADMIN HELP & SUPPORT", 13f, gold, true))
+        body.addView(button("CALL ADMIN • 9940071351").apply {
+            setOnClickListener { dialPhone("9940071351") }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(6))
+        body.addView(button("MESSAGE Z-CAB ON WHATSAPP").apply {
+            setOnClickListener { openAdminWhatsApp() }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(10))
+        body.addView(button("PARENT • STUDENT • DRIVER APPROVALS / ENABLE / DISABLE").apply {
+            setOnClickListener { renderUserApprovals() }
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(12))
         body.addView(label("DRIVER APPROVAL", 13f, gold, true))
         body.addView(label("Review new Driver applications. Only approved Drivers can be assigned to trips and duty schedules.", 12f, Color.rgb(91, 105, 96)))
         val driverApplications = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
