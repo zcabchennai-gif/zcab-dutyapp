@@ -2331,12 +2331,8 @@ class MainActivity : ComponentActivity() {
         quick.addView(button("⌃  HOME").apply { setOnClickListener { renderHome() } },
             LinearLayout.LayoutParams(0, dp(48), 1f))
         quick.addView(space(8))
-        quick.addView(button("HELP").apply {
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity).setTitle("Z-CAB Driver Help")
-                    .setMessage("For duty or trip assistance, contact your Z-CAB administrator.")
-                    .setPositiveButton("OK", null).show()
-            }
+        quick.addView(button("HELP • WHATSAPP").apply {
+            setOnClickListener { openAdminWhatsApp() }
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
         root.addView(quick)
         root.addView(button("♛  SUBSCRIPTION PLANS  ›").apply {
