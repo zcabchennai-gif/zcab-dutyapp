@@ -2042,6 +2042,29 @@ class MainActivity : ComponentActivity() {
         body.addView(label("Privacy note: Z-CAB requests each permission only when you choose Allow or use a feature that needs it. Denying an optional permission does not block sign-in.", 11f, Color.rgb(91, 105, 96)))
     }
 
+    private fun renderParentLiveGroupPicker() {
+        val uid = auth.currentUser?.uid ?: return
+        db.collectionGroup("students").whereEqualTo("parentUid", uid).get().addOnSuccessListener { students ->
+            val refs = students.documents.mapNotNull { it.reference.parent.parent }.distinctBy { it.id }
+            if (refs.isEmpty()) { toast("No assigned group vehicle is linked to this Parent account yet."); return@addOnSuccessListener }
+            val names = mutableListOf<String>()
+            val validRefs = mutableListOf<com.google.firebase.firestore.DocumentReference>()
+            var remaining = refs.size
+            refs.forEach { ref ->
+                ref.get().addOnSuccessListener { group ->
+                    if (group.exists()) { validRefs.add(ref); names.add(group.getString("dutyTitle") ?: ref.id) }
+                    remaining--
+                    if (remaining == 0) {
+                        if (validRefs.isEmpty()) toast("No group vehicle is available.")
+                        else AlertDialog.Builder(this).setTitle("Choose your child vehicle").setItems(names.toTypedArray()) { _, index -> showLiveVehicleMap(names[index], validRefs[index]) }.show()
+                    }
+                }.addOnFailureListener {
+                    remaining--
+                    if (remaining == 0 && validRefs.isNotEmpty()) AlertDialog.Builder(this).setTitle("Choose your child vehicle").setItems(names.toTypedArray()) { _, index -> showLiveVehicleMap(names[index], validRefs[index]) }.show()
+                }
+            }
+        }.addOnFailureListener { e -> toast("Unable to find your group vehicles: " + e.localizedMessage) }
+    }
     private fun renderParentGroupDuties(container: LinearLayout) {
         val uid = auth.currentUser?.uid ?: return
         container.addView(label("MY CHILDREN'S GROUP DUTIES", 15f, gold, true))
