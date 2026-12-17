@@ -1515,85 +1515,91 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun renderUserApprovals() {
-        if (currentRole != "admin") {
-            toast("Only Admin can approve user accounts")
-            return
-        }
+        if (currentRole != "admin") { toast("Only Admin can approve user accounts"); return }
         currentWorkspace = "User Approvals"
         approvalsListener?.remove()
-        renderShell("APPROVAL CENTRE", "One place to review Parent, College Student and Driver registrations.", true)
-
+        renderShell("APPROVAL CENTRE", "Approve Parent, College Student and Driver accounts, then enable or disable access.", true)
         val summary = card()
-        summary.addView(label("PENDING ACCOUNT REGISTRATIONS", 14f, gold, true))
-        summary.addView(label("Assign each approved account the correct workspace role. The user's requested account type is shown below.", 12f, Color.rgb(91, 105, 96)))
-        body.addView(summary)
-        body.addView(space(10))
-
-        val refresh = button("↻  REFRESH APPROVALS")
-        refresh.setOnClickListener { renderUserApprovals() }
-        body.addView(refresh, LinearLayout.LayoutParams(-1, dp(44)))
-        body.addView(space(8))
+        summary.addView(label("ACCOUNT APPROVAL & ACCESS CONTROL", 14f, gold, true))
+        summary.addView(label("Approve pending registrations. Use each approved account switch to enable or pause access.", 12f, Color.rgb(91, 105, 96)))
+        body.addView(summary); body.addView(space(10))
+        body.addView(button("REFRESH APPROVALS").apply { setOnClickListener { renderUserApprovals() } }, LinearLayout.LayoutParams(-1, dp(44)))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
-        list.addView(label("Loading pending accounts…", 12f, Color.rgb(91, 105, 96)))
-
-        approvalsListener = db.collection("users")
-            .whereEqualTo("role", "pending")
-            .addSnapshotListener { snapshot, error ->
-                list.removeAllViews()
-                if (error != null) {
-                    list.addView(empty("Unable to load pending accounts: ${error.localizedMessage}"))
-                    return@addSnapshotListener
-                }
-                val pendingAccounts = snapshot?.documents.orEmpty().sortedBy {
-                    it.getString("displayName") ?: it.getString("email") ?: it.id
-                }
-                val parentCount = pendingAccounts.count { (it.getString("requestedRole") ?: "parent") == "parent" }
-                val studentCount = pendingAccounts.count { it.getString("requestedRole") == "student" }
-                val driverCount = pendingAccounts.count { it.getString("requestedRole") == "driver" }
-                list.addView(label("PENDING TOTAL • ${pendingAccounts.size}", 14f, gold, true))
-                list.addView(label("PARENTS $parentCount     COLLEGE STUDENTS $studentCount     DRIVERS $driverCount", 11f, Color.rgb(28, 43, 34), true))
-                list.addView(space(8))
-                if (pendingAccounts.isEmpty()) {
-                    list.addView(space(8))
-                    list.addView(empty("No pending user registrations."))
-                } else {
-                    val categories = listOf(
-                        "PARENT" to pendingAccounts.filter { (it.getString("requestedRole") ?: "parent") == "parent" },
-                        "COLLEGE STUDENT" to pendingAccounts.filter { it.getString("requestedRole") == "student" },
-                        "DRIVER" to pendingAccounts.filter { it.getString("requestedRole") == "driver" },
-                        "OTHER / UNSPECIFIED" to pendingAccounts.filter { (it.getString("requestedRole") ?: "") !in listOf("parent", "student", "driver") }
-                    )
-                    categories.forEach { (category, accounts) ->
-                        if (accounts.isNotEmpty()) {
-                            list.addView(label("$category • ${accounts.size}", 13f, gold, true))
-                            accounts.forEach { doc ->
-                        val applicant = card()
-                        val name = doc.getString("displayName") ?: "New account"
-                        val email = doc.getString("email") ?: "No email"
-                        val requested = (doc.getString("requestedRole") ?: "not specified")
-                            .uppercase(Locale.getDefault())
-                        applicant.addView(label(name, 16f, Color.rgb(28, 43, 34), true))
-                        applicant.addView(label(email, 12f, Color.rgb(91, 105, 96)))
-                        applicant.addView(space(5))
-                        applicant.addView(label("REQUESTED ACCOUNT TYPE • $requested", 11f, gold, true))
-                        applicant.addView(space(8))
-                        applicant.addView(button("REVIEW & ASSIGN ROLE").apply {
-                            setOnClickListener { showRoleDialog(doc.id, "pending") }
-                        }, LinearLayout.LayoutParams(-1, dp(44)))
-                        list.addView(applicant)
-                        list.addView(space(9))
+        approvalsListener = db.collection("users").addSnapshotListener { snapshot, error ->
+            list.removeAllViews()
+            if (error != null) { list.addView(empty("Unable to load accounts: " + error.localizedMessage)); return@addSnapshotListener }
+            val accounts = snapshot?.documents.orEmpty().filter { it.id != auth.currentUser?.uid }
+            val pending = accounts.filter { (it.getString("role") ?: "pending") == "pending" }
+            val approved = accounts.filter { it.getString("role") in listOf("parent", "student", "driver") }
+            list.addView(label("PENDING APPROVALS • " + pending.size, 14f, gold, true))
+            val pendingGroups = listOf(
+                "PARENT" to pending.filter { (it.getString("requestedRole") ?: "parent") == "parent" },
+                "COLLEGE STUDENT" to pending.filter { it.getString("requestedRole") == "student" },
+                "DRIVER" to pending.filter { it.getString("requestedRole") == "driver" }
+            )
+            pendingGroups.forEach { (category, docs) ->
+                if (docs.isNotEmpty()) {
+                    list.addView(space(6)); list.addView(label(category + " • " + docs.size, 12f, gold, true))
+                    docs.forEach { doc ->
+                        val item = card()
+                        item.addView(label(doc.getString("displayName") ?: "New account", 15f, Color.rgb(28, 43, 34), true))
+                        item.addView(label(doc.getString("email") ?: "", 11f, Color.rgb(91, 105, 96)))
+                        item.addView(button("APPROVE " + category).apply {
+                            setOnClickListener {
+                                val role = when (category) { "PARENT" -> "parent"; "COLLEGE STUDENT" -> "student"; else -> "driver" }
+                                updateAccountRole(doc.id, role)
                             }
-                        }
+                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                        list.addView(item); list.addView(space(7))
                     }
-                    list.addView(space(10))
-                    list.addView(label("Parent-managed students appear in their Parent's booking details; they do not need a separate login.", 11f, Color.rgb(91, 105, 96)))
                 }
             }
-
+            if (pending.isEmpty()) list.addView(empty("No pending registrations."))
+            list.addView(space(14))
+            list.addView(label("APPROVED ACCOUNTS • ENABLE / DISABLE", 14f, gold, true))
+            list.addView(label("OFF pauses access to the app data and workspaces. ON restores access.", 11f, Color.rgb(91, 105, 96)))
+            val approvedGroups = listOf(
+                "PARENT" to approved.filter { it.getString("role") == "parent" },
+                "COLLEGE STUDENT" to approved.filter { it.getString("role") == "student" },
+                "DRIVER" to approved.filter { it.getString("role") == "driver" }
+            )
+            approvedGroups.forEach { (category, docs) ->
+                list.addView(space(8)); list.addView(label(category + " • " + docs.size, 12f, gold, true))
+                if (docs.isEmpty()) list.addView(empty("No approved " + category + " accounts."))
+                docs.forEach { doc ->
+                    val item = card()
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                    val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    info.addView(label(doc.getString("displayName") ?: "Account", 14f, Color.rgb(28, 43, 34), true))
+                    info.addView(label(doc.getString("email") ?: "", 10f, Color.rgb(91, 105, 96)))
+                    val enabled = doc.getBoolean("accountEnabled") != false
+                    info.addView(label(if (enabled) "ACCESS ENABLED" else "ACCESS DISABLED", 10f, if (enabled) Color.rgb(32, 150, 86) else Color.RED, true))
+                    row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+                    val toggle = Switch(this).apply { isChecked = enabled; text = if (enabled) "ON" else "OFF" }
+                    toggle.setOnCheckedChangeListener { _, next ->
+                        toggle.isEnabled = false
+                        db.collection("users").document(doc.id).update(mapOf(
+                            "accountEnabled" to next,
+                            "accountStatusUpdatedAt" to Timestamp.now(),
+                            "accountStatusUpdatedBy" to (auth.currentUser?.uid ?: "")
+                        )).addOnSuccessListener {
+                            toggle.isEnabled = true
+                            toast(if (next) "Account enabled" else "Account disabled")
+                        }.addOnFailureListener { e ->
+                            toggle.setOnCheckedChangeListener(null)
+                            toggle.isChecked = !next
+                            toggle.text = if (next) "OFF" else "ON"
+                            toggle.isEnabled = true
+                            toast("Account status update failed: " + e.localizedMessage)
+                        }
+                    }
+                    row.addView(toggle); item.addView(row); list.addView(item); list.addView(space(7))
+                }
+            }
+        }
         body.addView(space(10))
-        body.addView(dutyOutlineButton("← BACK TO ADMIN DASHBOARD") { renderHome() },
-            LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(dutyOutlineButton("BACK TO ADMIN DASHBOARD") { renderHome() }, LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun renderBookingApprovals() {
