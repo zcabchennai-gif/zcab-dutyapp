@@ -236,7 +236,7 @@ fun ZCabDutyDashboardScreen(
                         GoldActionButton("LIVE VEHICLE MAP", onOpenMap, Modifier.weight(1f))
                         GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
                     }
-                    GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
+                    GoldActionButton("MY ASSIGNED DUTY GROUPS • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
                     GoldActionButton("HELP • MESSAGE Z-CAB ON WHATSAPP", onWhatsAppAdmin, Modifier.fillMaxWidth())
                     Surface(
                         color = ZCabInnerCardBg,
