@@ -68,6 +68,7 @@ fun ZCabDutyDashboardScreen(
     onOpenUserApprovals: () -> Unit,
     onManageDutyGroups: () -> Unit,
     onAllTrips: () -> Unit,
+    onOpenHistoryBackup: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(true) }
@@ -235,6 +236,7 @@ fun ZCabDutyDashboardScreen(
                         GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
                     }
                     GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
+                    GoldActionButton("ALL DUTY HISTORY • BACKUP • N2N SYNC", onOpenHistoryBackup, Modifier.fillMaxWidth())
                     Surface(
                         color = ZCabInnerCardBg,
                         shape = RoundedCornerShape(8.dp),
