@@ -247,8 +247,12 @@ class MainActivity : ComponentActivity() {
 
     private fun redSwitch(): Switch = Switch(this).apply {
         val zCabGreen = Color.rgb(0, 200, 83)
+        val zCabRed = Color.rgb(229, 57, 53)
         thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-        trackTintList = android.content.res.ColorStateList.valueOf(zCabGreen)
+        trackTintList = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(zCabGreen, zCabRed)
+        )
     }
 
     private fun renderAuth(message: String = "") {
