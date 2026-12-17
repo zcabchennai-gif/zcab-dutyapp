@@ -629,12 +629,15 @@ class MainActivity : ComponentActivity() {
         }
         body.addView(assignAllToMe, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(space(10))
+        // Show one institution card, with separate morning/afternoon controls inside it.
+        val institutionCards = linkedMapOf<String, LinearLayout>()
         groups.forEach { (key, title, subtitle) ->
             val groupRef = db.collection("dutyGroupControls").document(key)
             val featureRef = db.collection("dutyFeatureSettings").document(key)
-            val groupCard = card()
-            groupCard.addView(label(title, 17f, gold, true))
-            groupCard.addView(label(subtitle, 11f, Color.rgb(91, 105, 96)))
+            val groupCard = institutionCards.getOrPut(title) {
+                card().apply { addView(label(title, 17f, gold, true)) }
+            }
+            groupCard.addView(label(subtitle.uppercase(), 11f, Color.rgb(91, 105, 96), true))
             val driverStatus = label("Assigned driver: Loading…", 11f, Color.rgb(91, 105, 96))
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -672,7 +675,7 @@ class MainActivity : ComponentActivity() {
                 }
             }.addOnFailureListener { e -> toast("Group settings failed: " + e.localizedMessage) }
 
-            val manage = dutyOutlineButton("MANAGE STUDENT GROUP") { renderDutyGroup(key, title) }
+            val manage = dutyOutlineButton("MANAGE " + subtitle.substringBefore(" •").uppercase() + " STUDENTS") { renderDutyGroup(key, title + " • " + subtitle) }
             groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(42)))
             groupCard.addView(space(8))
             groupCard.addView(label("STUDENT SAFETY & GUARDIAN SETTINGS", 12f, gold, true))
@@ -703,7 +706,9 @@ class MainActivity : ComponentActivity() {
                     featureList.addView(row)
                 }
             }.addOnFailureListener { e -> featureList.addView(empty("Feature settings unavailable: " + e.localizedMessage)) }
-            body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
+        }
+        institutionCards.values.forEach { institutionCard ->
+            body.addView(institutionCard, LinearLayout.LayoutParams(-1, -2))
             body.addView(space(12))
         }
         body.addView(button("BACK TO DASHBOARD").apply { setOnClickListener { renderHome() } },
