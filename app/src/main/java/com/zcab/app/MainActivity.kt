@@ -458,6 +458,34 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    private fun renderAppPermissions() {
+        currentWorkspace = "App Permissions"
+        renderShell("APP PERMISSIONS", "Review Z-CAB access and manage permissions in Android settings.", true)
+        val items = listOf(
+            "Location" to "Needed for driver live GPS during an active assigned trip.",
+            "Notifications" to "Used for duty reminders, trip updates and alerts.",
+            "Contacts" to "Only enable if you choose to use contact import or lookup.",
+            "Phone" to "Call buttons open the phone dialler; Z-CAB does not place calls directly.",
+            "Microphone" to "Not currently required by the listed duty workflows.",
+            "Physical activity" to "Not currently required by the listed duty workflows."
+        )
+        items.forEach { (name, description) ->
+            val item = card()
+            item.addView(label(name, 14f, Color.rgb(17, 24, 39), true))
+            item.addView(label(description, 11f, Color.rgb(75, 85, 99)))
+            body.addView(item); body.addView(space(6))
+        }
+        body.addView(button("OPEN ANDROID APP PERMISSIONS").apply {
+            setOnClickListener {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:$packageName")))
+                } catch (_: Exception) { toast("Android app settings are unavailable.") }
+            }
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(label("Only grant permissions when Android requests them for a feature you choose. Do not enable microphone, contacts or physical activity without a clear need.", 11f, Color.rgb(75, 85, 99)))
+    }
+
     private fun renderHistoryBackup() {
         currentWorkspace = "History & Backup"
         renderShell("DUTY HISTORY • BACKUP • N2N", "Cloud records for Admin, Driver and Parent accounts.", true)
