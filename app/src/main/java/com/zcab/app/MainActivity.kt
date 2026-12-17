@@ -1675,6 +1675,14 @@ class MainActivity : ComponentActivity() {
                     val status = doc.getString("status") ?: "Pending"
                     item.addView(label("STATUS: ${status.uppercase(Locale.getDefault())}", 12f, gold, true))
                     if (status == "Approved") {
+                        val assignedGroupKey = doc.getString("groupKey").orEmpty()
+                        val assignedGroupTitle = doc.getString("groupTitle").orEmpty()
+                        if (assignedGroupKey.isNotBlank()) {
+                            item.addView(label("ASSIGNED TO DUTY GROUP • $assignedGroupTitle", 11f, Color.rgb(22, 132, 76), true))
+                            item.addView(button("OPEN ASSIGNED DUTY GROUP").apply {
+                                setOnClickListener { renderDutyGroup(assignedGroupKey, assignedGroupTitle) }
+                            }, LinearLayout.LayoutParams(-1, dp(44)))
+                        } else {
                         val linkedTripId = doc.getString("tripId").orEmpty()
                         if (linkedTripId.isNotBlank()) {
                             item.addView(label("TRIP ASSIGNED • ${linkedTripId.take(10)}", 11f, Color.GREEN, true))
@@ -1695,6 +1703,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }, LinearLayout.LayoutParams(-1, dp(46)))
+                        }
                         }
                     }
                     if (status == "Pending") {
