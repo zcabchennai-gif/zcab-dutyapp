@@ -217,7 +217,7 @@ fun ZCabDutyDashboardScreen(
                             onClick = { onToggleDuty(!isDutyOn) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isDutyOn) ZCabGold else ZCabInnerCardBg,
-                                contentColor = if (isDutyOn) ZCabGoldText else Color.White
+                                contentColor = if (isDutyOn) ZCabGoldText else Color(0xFF111827)
                             ),
                             border = BorderStroke(1.dp, ZCabGold),
                             contentPadding = PaddingValues(horizontal = 14.dp),
