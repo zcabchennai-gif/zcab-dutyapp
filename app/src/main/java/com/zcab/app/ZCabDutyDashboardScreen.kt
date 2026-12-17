@@ -69,6 +69,7 @@ fun ZCabDutyDashboardScreen(
     onManageDutyGroups: () -> Unit,
     onAllTrips: () -> Unit,
     onOpenHistoryBackup: () -> Unit,
+    onOpenAppPermissions: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(false) }
@@ -205,6 +206,8 @@ fun ZCabDutyDashboardScreen(
                 Text(planLabel, color = ZCabGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
+
+        CompactGoldActionButton("APP PERMISSIONS • LOCATION • NOTIFICATIONS", onOpenAppPermissions, Modifier.fillMaxWidth())
 
         AnimatedVisibility(visible = !isAdmin || driverExpanded) {
             Surface(
