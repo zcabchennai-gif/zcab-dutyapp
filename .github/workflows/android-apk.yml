@@ -6,9 +6,11 @@ on:
       - main
       - fix/ist-journey-timestamps
       - v8-5-separate-workspaces-issue-16
+      - fix/group-duty-student-actions-realtime
   pull_request:
     branches:
       - main
+      - v8-5-separate-workspaces-issue-16
   workflow_dispatch:
 
 permissions:
