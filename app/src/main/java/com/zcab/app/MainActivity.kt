@@ -1056,7 +1056,7 @@ class MainActivity : ComponentActivity() {
                     )
                     list.removeAllViews()
                     ordered.forEachIndexed { index, (key, group) ->
-                        val groupCard = card().apply { setBackgroundColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)) }
+                        val groupCard = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(10), dp(10), dp(10), dp(10)) }
                         groupCard.tag = key
                         groupCard.alpha = if (progress[key]?.getBoolean("completed") == true) 0.68f else 1f
                         groupCard.setOnLongClickListener {
@@ -1113,7 +1113,7 @@ class MainActivity : ComponentActivity() {
                                     roster.addView(label("No students added to this group yet. Admin can add students or import existing schedules.", 11f, Color.rgb(91, 105, 96)))
                                 }
                                 activeStudents.forEach { student ->
-                                    val row = card().apply { setBackgroundColor(Color.WHITE); setPadding(dp(6), dp(5), dp(6), dp(5)); elevation = dp(1).toFloat() }
+                                    val row = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(6), dp(5), dp(6), dp(5)); elevation = dp(1).toFloat() }
                                     val studentName = student.getString("studentName") ?: "Student"
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                     val dropStatus = student.getString("dropStatus") ?: "Waiting for drop-off"
