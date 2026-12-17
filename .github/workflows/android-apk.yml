@@ -1,4 +1,4 @@
-name: Z-CAB Duty Android APK
+name: Z-CAB V8.6 Android APK
 
 on:
   push:
@@ -40,16 +40,16 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:assembleDebug --stacktrace
 
-      - name: Verify V8.5 debug APK
+      - name: Verify V8.6 debug APK
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/zcab-apk-badging.txt
           grep -F "package: name='com.zcab.app'" /tmp/zcab-apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          echo "## V8.5 APK verification" >> "$GITHUB_STEP_SUMMARY"
+          echo "## V8.6 APK verification" >> "$GITHUB_STEP_SUMMARY"
           echo "- APK exists and is non-empty." >> "$GITHUB_STEP_SUMMARY"
           echo "- Package ID: com.zcab.app" >> "$GITHUB_STEP_SUMMARY"
           echo "- APK signature verification passed." >> "$GITHUB_STEP_SUMMARY"
