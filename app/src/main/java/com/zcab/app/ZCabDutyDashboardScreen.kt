@@ -67,6 +67,7 @@ fun ZCabDutyDashboardScreen(
     onManageDutyGroups: () -> Unit,
     onAllTrips: () -> Unit,
     onCallAdmin: () -> Unit,
+    onWhatsAppAdmin: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(true) }
@@ -131,6 +132,7 @@ fun ZCabDutyDashboardScreen(
                     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         CompactGoldActionButton("CALL ADMIN • 9940071351", onCallAdmin, Modifier.fillMaxWidth())
+                        CompactGoldActionButton("MESSAGE Z-CAB ON WHATSAPP", onWhatsAppAdmin, Modifier.fillMaxWidth())
                         Text("Review new Parent and Driver registrations separately from transport booking requests.", color = ZCabMuted, fontSize = 11.sp)
                         val pendingAccounts = users.count { it.role.equals("pending", true) }
                         CompactGoldActionButton(
@@ -229,9 +231,10 @@ fun ZCabDutyDashboardScreen(
                 if (userRole.equals("parent", true)) {
                     GoldActionButton("BOOK SCHOOL • COLLEGE • OFFICE TRANSPORT", onOpenBooking, Modifier.fillMaxWidth())
                     GoldActionButton("MY CHILD'S JOURNEYS", onOpenMyTrips, Modifier.fillMaxWidth())
+                    GoldActionButton("LIVE VEHICLE MAP • MY CHILDREN", onOpenMap, Modifier.fillMaxWidth())
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GoldActionButton("GO TO / MAP", onOpenMap, Modifier.weight(1f))
+                        GoldActionButton("LIVE VEHICLE MAP", onOpenMap, Modifier.weight(1f))
                         GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
                     }
                     GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
