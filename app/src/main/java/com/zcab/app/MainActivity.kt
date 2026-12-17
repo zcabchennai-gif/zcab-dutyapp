@@ -705,7 +705,38 @@ class MainActivity : ComponentActivity() {
                             )
                             if (shiftTime.isNotBlank()) assignment["scheduleTime"] = shiftTime
                             groupRef.set(assignment, com.google.firebase.firestore.SetOptions.merge())
-                                .addOnSuccessListener { driverStatus.text = "Assigned driver: " + selected.display(); toast("Driver assigned to $subtitle") }
+                                .addOnSuccessListener {
+                                    driverStatus.text = "Assigned driver: " + selected.display()
+                                    if (shiftTime.isNotBlank()) {
+                                        groupRef.collection("students").get().addOnSuccessListener { students ->
+                                            val batch = db.batch()
+                                            students.documents.forEach { student ->
+                                                val studentUpdates = hashMapOf<String, Any>(
+                                                    "shiftName" to shiftName,
+                                                    "scheduleDays" to "EVERY_DAY",
+                                                    "reminderEnabled" to true,
+                                                    "updatedAt" to Timestamp.now()
+                                                )
+                                                if (student.getString("reminderTime").isNullOrBlank()) {
+                                                    studentUpdates["reminderTime"] = shiftTime
+                                                }
+                                                if (student.getString("pickupTime").isNullOrBlank()) {
+                                                    studentUpdates["pickupTime"] = if (shiftTime == "07:30") "07:30 AM" else "03:15 PM"
+                                                }
+                                                batch.update(student.reference, studentUpdates)
+                                            }
+                                            if (students.isEmpty()) {
+                                                toast("Driver assigned to $subtitle. Add students to this group.")
+                                            } else {
+                                                batch.commit().addOnSuccessListener {
+                                                    toast("Driver assigned. ${students.size()} students set for every day at $shiftTime.")
+                                                }.addOnFailureListener { e -> toast("Driver assigned, but student schedule update failed: " + e.localizedMessage) }
+                                            }
+                                        }.addOnFailureListener { e -> toast("Driver assigned, but students could not be updated: " + e.localizedMessage) }
+                                    } else {
+                                        toast("Driver assigned to $subtitle")
+                                    }
+                                }
                                 .addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
                         }.show()
                 }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
