@@ -2062,6 +2062,7 @@ class MainActivity : ComponentActivity() {
                             item.addView(label(student.getString("studentName") ?: "Student", 16f, gold, true))
                             item.addView(label(group.getString("dutyTitle") ?: group.id, 12f, Color.rgb(28, 43, 34), true))
                             item.addView(label("Assigned driver: " + (group.getString("driverName") ?: "Not assigned"), 12f, Color.rgb(91, 105, 96)))
+                            item.addView(dutyOutlineButton("FOLLOW LIVE VEHICLE ON MAP") { showLiveVehicleMap(group.getString("dutyTitle") ?: group.id, group.reference) }, LinearLayout.LayoutParams(-1, dp(42)))
                             item.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 12f, Color.rgb(91, 105, 96)))
                             item.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 12f, Color.rgb(91, 105, 96)))
                             item.addView(label("Pickup status: " + (student.getString("pickupStatus") ?: "Waiting for pickup"), 12f, gold, true))
@@ -2160,6 +2161,8 @@ class MainActivity : ComponentActivity() {
         body.addView(trips)
         listenTrips(trips, "parent")
         body.addView(space(16))
+        body.addView(button("LIVE VEHICLE MAP • MY CHILDREN").apply { setOnClickListener { renderParentLiveGroupPicker() } }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(8))
         val groups = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(groups)
         renderParentGroupDuties(groups)
@@ -2252,6 +2255,9 @@ class MainActivity : ComponentActivity() {
         mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.rgb(91, 105, 96)).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
         mapFrame.addView(button("◎  OPEN LIVE MAP").apply { setOnClickListener { openDriverMap() } },
+            LinearLayout.LayoutParams(-1, dp(48)))
+        mapFrame.addView(space(6))
+        mapFrame.addView(button("START / VIEW LIVE GROUP VEHICLE").apply { setOnClickListener { openDriverLiveMapPicker() } },
             LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(mapFrame, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -2417,6 +2423,7 @@ class MainActivity : ComponentActivity() {
                     item.addView(label("${if (complete) "✓" else "○"}  $checkpoint", 12f, if (complete) gold else Color.rgb(105, 119, 110), complete))
                 }
                 if (role == "parent") {
+                    item.addView(dutyOutlineButton("FOLLOW LIVE VEHICLE ON MAP") { showLiveVehicleMap(childName, doc.reference) }, LinearLayout.LayoutParams(-1, dp(42)))
                     val lat = doc.getDouble("driverLat")
                     val lng = doc.getDouble("driverLng")
                     val speed = doc.getDouble("driverSpeedKmh") ?: 0.0
