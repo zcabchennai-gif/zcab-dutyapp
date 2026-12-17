@@ -16,14 +16,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabBlack = Color(0xFF0D0D0F)
-private val ZCabCardBg = Color(0xFF1A1A1D)
-private val ZCabInnerCardBg = Color(0xFF131316)
-private val ZCabGold = Color(0xFFD4AF37)
-private val ZCabGoldText = Color(0xFF111111)
-private val ZCabBorder = Color(0xFF2C2C30)
-private val ZCabGreen = Color(0xFF34C759)
-private val ZCabMuted = Color(0xFFB0B0B5)
+private val ZCabBlack = Color(0xFFFFFFFF)
+private val ZCabCardBg = Color(0xFFFFFFFF)
+private val ZCabInnerCardBg = Color(0xFFF3F8F4)
+private val ZCabGold = Color(0xFF16A34A)
+private val ZCabGoldText = Color(0xFFFFFFFF)
+private val ZCabBorder = Color(0xFFDCE7DE)
+private val ZCabGreen = Color(0xFF15803D)
+private val ZCabMuted = Color(0xFF4B5563)
 
 data class ZCabUserItem(
     val uid: String,
@@ -98,7 +98,7 @@ fun ZCabDutyDashboardScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Z-CAB", color = ZCabGold, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     Text(if (isAdmin) "ONE DASHBOARD • DRIVER + ADMIN" else "DRIVER DUTY DASHBOARD",
-                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        color = Color(0xFF111827), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("Welcome, $userName • ${userRole.uppercase()}",
                         color = ZCabMuted, fontSize = 12.sp)
                 }
@@ -213,7 +213,7 @@ fun ZCabDutyDashboardScreen(
                             onClick = { onToggleDuty(!isDutyOn) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isDutyOn) ZCabGold else ZCabInnerCardBg,
-                                contentColor = if (isDutyOn) ZCabGoldText else Color.White
+                                contentColor = if (isDutyOn) ZCabGoldText else Color(0xFF111827)
                             ),
                             border = BorderStroke(1.dp, ZCabGold),
                             contentPadding = PaddingValues(horizontal = 14.dp),
