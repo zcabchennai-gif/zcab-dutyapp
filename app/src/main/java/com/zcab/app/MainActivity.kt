@@ -444,6 +444,7 @@ class MainActivity : ComponentActivity() {
                     onOpenUserApprovals = { renderUserApprovals() },
                     onManageDutyGroups = { renderDutyManagement() },
                     onOpenHistoryBackup = { renderHistoryBackup() },
+                    onOpenAppPermissions = { renderAppPermissions() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
                         renderShell("All cloud trips", "Admin trip monitoring and management.", true)
