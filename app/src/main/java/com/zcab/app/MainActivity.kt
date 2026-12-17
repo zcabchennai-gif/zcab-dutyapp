@@ -1331,7 +1331,6 @@ class MainActivity : ComponentActivity() {
                     list.removeAllViews()
                     list.addView(empty("Unable to load duty order: " + error.localizedMessage))
                 }
-            }
             .addOnFailureListener { e ->
                 list.removeAllViews()
                 list.addView(empty("Unable to load Admin-assigned duties: " + e.localizedMessage))
