@@ -873,8 +873,20 @@ class MainActivity : ComponentActivity() {
                                 batch.update(student.reference, updates)
                             }
                             val finish: () -> Unit = {
-                                logDutyHistory(groupKey, "DRIVER_ASSIGNED", status = "Assigned to " + d.display())
-                                toast("Driver assigned • $shiftName • " + (if (shiftTime.isBlank()) "existing schedule" else "Every day at $shiftTime"))
+                                db.collection("driverDutyProgress").document(d.uid).collection("groups")
+                                    .document(groupKey).set(mapOf(
+                                        "completed" to false,
+                                        "assignedAt" to Timestamp.now(),
+                                        "updatedAt" to Timestamp.now()
+                                    ), com.google.firebase.firestore.SetOptions.merge())
+                                    .addOnSuccessListener {
+                                        logDutyHistory(groupKey, "DRIVER_ASSIGNED", status = "Assigned to " + d.display())
+                                        toast("Driver assigned • $shiftName • " + (if (shiftTime.isBlank()) "existing schedule" else "Every day at $shiftTime"))
+                                    }
+                                    .addOnFailureListener { e ->
+                                        logDutyHistory(groupKey, "DRIVER_ASSIGNED", status = "Assigned to " + d.display())
+                                        toast("Driver assigned; duty reset needs sync: " + e.localizedMessage)
+                                    }
                             }
                             if (rosterSnapshot.isEmpty()) finish()
                             else batch.commit().addOnSuccessListener { finish() }.addOnFailureListener { e ->
