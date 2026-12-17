@@ -16,14 +16,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabBlack = Color(0xFF0D0D0F)
-private val ZCabCardBg = Color(0xFF1A1A1D)
-private val ZCabInnerCardBg = Color(0xFF131316)
-private val ZCabGold = Color(0xFFD4AF37)
-private val ZCabGoldText = Color(0xFF111111)
-private val ZCabBorder = Color(0xFF2C2C30)
-private val ZCabGreen = Color(0xFF34C759)
-private val ZCabMuted = Color(0xFFB0B0B5)
+private val ZCabBlack = Color(0xFFFFFFFF)
+private val ZCabCardBg = Color(0xFFF1F8F3)
+private val ZCabInnerCardBg = Color(0xFFE7F2EA)
+private val ZCabGold = Color(0xFF209656)
+private val ZCabGoldText = Color(0xFFFFFFFF)
+private val ZCabBorder = Color(0xFFC8DCCF)
+private val ZCabGreen = Color(0xFF209656)
+private val ZCabMuted = Color(0xFF5B6960)
 
 data class ZCabUserItem(
     val uid: String,
@@ -66,6 +66,7 @@ fun ZCabDutyDashboardScreen(
     onOpenUserApprovals: () -> Unit,
     onManageDutyGroups: () -> Unit,
     onAllTrips: () -> Unit,
+    onCallAdmin: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var adminExpanded by remember { mutableStateOf(true) }
@@ -98,7 +99,7 @@ fun ZCabDutyDashboardScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Z-CAB", color = ZCabGold, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     Text(if (isAdmin) "ONE DASHBOARD • DRIVER + ADMIN" else "DRIVER DUTY DASHBOARD",
-                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        color = Color(0xFF1C2B22), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("Welcome, $userName • ${userRole.uppercase()}",
                         color = ZCabMuted, fontSize = 12.sp)
                 }
@@ -129,6 +130,7 @@ fun ZCabDutyDashboardScreen(
                 ) {
                     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                        CompactGoldActionButton("CALL ADMIN • 9940071351", onCallAdmin, Modifier.fillMaxWidth())
                         Text("Review new Parent and Driver registrations separately from transport booking requests.", color = ZCabMuted, fontSize = 11.sp)
                         val pendingAccounts = users.count { it.role.equals("pending", true) }
                         CompactGoldActionButton(
@@ -241,7 +243,7 @@ fun ZCabDutyDashboardScreen(
                     ) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("MY ASSIGNED DUTY GROUPS", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Groups assigned to your driver account and currently switched ON.", color = ZCabMuted, fontSize = 10.sp)
+                            Text("All groups assigned to your account. Each group's ON/OFF status is shown separately.", color = ZCabMuted, fontSize = 10.sp)
                             if (assignedDutyGroups.isEmpty()) {
                                 Text("No active duty groups assigned yet. Ask Admin to assign you to a group and switch it ON.", color = ZCabMuted, fontSize = 11.sp)
                             } else {

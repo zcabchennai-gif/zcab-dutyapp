@@ -5,12 +5,19 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function activeAccount() {
+      return signedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountEnabled != false
+      );
+    }
+
     function userRole(uid) {
       return get(/databases/$(database)/documents/users/$(uid)).data.role;
     }
 
     function isAdmin() {
-      return signedIn() && userRole(request.auth.uid) == 'admin';
+      return activeAccount() && userRole(request.auth.uid) == 'admin';
     }
 
     match /users/{userId} {
@@ -36,7 +43,7 @@ service cloud.firestore {
           isAdmin()
           && userId != request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['role', 'displayName', 'approvedAt'])
+            .hasOnly(['role', 'displayName', 'approvedAt', 'accountEnabled', 'accountStatusUpdatedAt', 'accountStatusUpdatedBy'])
           && (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
             || request.resource.data.role in ['pending', 'parent', 'student', 'driver', 'admin']
@@ -57,8 +64,11 @@ service cloud.firestore {
               : request.resource.data.approvedAt is timestamp
             )
           )
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountEnabled']) || request.resource.data.accountEnabled is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountStatusUpdatedAt']) || request.resource.data.accountStatusUpdatedAt is timestamp)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountStatusUpdatedBy']) || request.resource.data.accountStatusUpdatedBy == request.auth.uid)
         )
-        || (signedIn()
+        || (activeAccount()
           && request.auth.uid == userId
           && request.resource.data.role == resource.data.role
           && request.resource.data.uid == resource.data.uid
@@ -86,7 +96,7 @@ service cloud.firestore {
 
     match /dutySchedules/{scheduleId} {
       allow read: if isAdmin()
-        || (signedIn() && resource.data.driverUid == request.auth.uid);
+        || (activeAccount() && resource.data.driverUid == request.auth.uid);
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'scheduleKey', 'title', 'monthLabel', 'studentName', 'locationUrl',
@@ -116,7 +126,7 @@ service cloud.firestore {
 
 
     match /dutyGroupControls/{dutyKey} {
-      allow read: if signedIn();
+      allow read: if activeAccount();
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'dutyKey', 'dutyTitle', 'enabled', 'driverUid', 'driverName',
@@ -133,13 +143,50 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['driverUid']) || request.resource.data.driverUid is string)
         && (!request.resource.data.keys().hasAny(['driverName']) || request.resource.data.driverName is string);
       allow delete: if isAdmin();
+      allow update: if activeAccount()
+        && request.auth.uid == resource.data.driverUid
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt'])
+            && request.resource.data.groupTripActive is bool
+            && request.resource.data.groupTripUpdatedAt is timestamp
+            && (!request.resource.data.groupTripActive || resource.data.enabled == true)
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['groupTripStartedAt']) || request.resource.data.groupTripStartedAt is timestamp))
+          ||
+          (resource.data.groupTripActive == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverLat', 'driverLng', 'driverSpeedKmh', 'groupLocationUpdatedAt'])
+            && request.resource.data.driverLat is number
+            && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90
+            && request.resource.data.driverLng is number
+            && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180
+            && request.resource.data.driverSpeedKmh is number
+            && request.resource.data.driverSpeedKmh >= 0
+            && request.resource.data.groupLocationUpdatedAt is timestamp)
+        );
+    }
+
+    // Driver-owned progress for completion and preferred duty ordering.
+    // Admin assignment remains authoritative in dutyGroupControls.driverUid.
+    match /driverDutyProgress/{driverUid}/groups/{dutyKey} {
+      allow read: if activeAccount() && (isAdmin() || request.auth.uid == driverUid);
+      allow create, update: if activeAccount()
+        && request.auth.uid == driverUid
+        && userRole(driverUid) == 'driver'
+        && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == driverUid
+        && request.resource.data.keys().hasOnly(['completed', 'completedAt', 'sortOrder', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['completed', 'sortOrder', 'updatedAt'])
+        && request.resource.data.completed is bool
+        && request.resource.data.sortOrder is int
+        && request.resource.data.sortOrder >= 0
+        && request.resource.data.updatedAt is timestamp
+        && (!request.resource.data.keys().hasAny(['completedAt']) || request.resource.data.completedAt is timestamp);
+      allow delete: if isAdmin();
     }
 
     match /dutyGroupControls/{dutyKey}/students/{studentId} {
-      allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == request.auth.uid);
+      allow read: if isAdmin() || (activeAccount() && (get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == request.auth.uid || resource.data.parentUid == request.auth.uid));
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
-        || (signedIn()
+        || (activeAccount()
           && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.enabled == true
           && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -156,7 +203,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp);
     }
     match /dutyFeatureSettings/{dutyKey} {
-      allow read: if signedIn();
+      allow read: if activeAccount();
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'dutyKey', 'dutyTitle', 'updatedAt', 'updatedBy',
@@ -183,7 +230,7 @@ service cloud.firestore {
     match /bookings/{bookingId} {
       // A Parent can submit a request and read only their own requests.
       // Admin can review all requests and change only the review fields.
-      allow create: if signedIn()
+      allow create: if activeAccount()
         && userRole(request.auth.uid) in ['parent', 'student']
         && request.resource.data.keys().hasOnly([
           'bookingType', 'monthLabel', 'passengerName', 'institutionName',
@@ -213,16 +260,29 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
 
-      allow read: if signedIn()
+      allow read: if activeAccount()
         && (isAdmin() || resource.data.parentUid == request.auth.uid);
 
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt'])
-        && request.resource.data.status in ['Approved', 'Rejected']
-        && request.resource.data.reviewedBy == request.auth.uid
-        && request.resource.data.reviewedAt is timestamp
-        && request.resource.data.updatedAt is timestamp;
+      allow update: if isAdmin() && (
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+          && request.resource.data.status in ['Approved', 'Rejected']
+          && request.resource.data.reviewedBy == request.auth.uid
+          && request.resource.data.reviewedAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+        )
+        || (
+          resource.data.status == 'Approved'
+          && request.resource.data.status == 'Approved'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['tripId', 'assignedAt', 'updatedAt'])
+          && request.resource.data.tripId is string
+          && request.resource.data.tripId.size() > 0
+          && request.resource.data.assignedAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+        )
+      );
 
       allow delete: if isAdmin();
     }
@@ -231,6 +291,7 @@ service cloud.firestore {
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'child', 'driverName', 'driverUid', 'parentUid', 'route', 'pickup',
+          'drop', 'pickupTime', 'dropTime', 'bookingType', 'bookingId',
           'step', 'status', 'update', 'createdAt', 'updatedAt', 'createdBy'
         ])
         && request.resource.data.keys().hasAll([
@@ -252,9 +313,14 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.createdBy == request.auth.uid
         && userRole(request.resource.data.driverUid) == 'driver'
-        && userRole(request.resource.data.parentUid) == 'parent';
+        && userRole(request.resource.data.parentUid) in ['parent', 'student']
+        && (!request.resource.data.keys().hasAny(['bookingId']) || request.resource.data.bookingId is string)
+        && (!request.resource.data.keys().hasAny(['drop']) || request.resource.data.drop is string)
+        && (!request.resource.data.keys().hasAny(['pickupTime']) || request.resource.data.pickupTime is string)
+        && (!request.resource.data.keys().hasAny(['dropTime']) || request.resource.data.dropTime is string)
+        && (!request.resource.data.keys().hasAny(['bookingType']) || request.resource.data.bookingType in ['School', 'College', 'Office']);
 
-      allow read: if signedIn()
+      allow read: if activeAccount()
         && (isAdmin()
           || resource.data.driverUid == request.auth.uid
           || resource.data.parentUid == request.auth.uid);
@@ -275,7 +341,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp
         )
         || (
-          signedIn()
+          activeAccount()
           && resource.data.driverUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'step', 'update', 'updatedAt', 'isTrackingLive'])
@@ -298,7 +364,7 @@ service cloud.firestore {
           )
         )
         || (
-          signedIn()
+          activeAccount()
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrackingLive', 'locationUpdatedAt'])
@@ -306,7 +372,7 @@ service cloud.firestore {
           && request.resource.data.locationUpdatedAt is timestamp
         )
         || (
-          signedIn()
+          activeAccount()
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
