@@ -23,6 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".StudentReminderReceiver" android:enabled="true" android:exported="false" />
         <service android:name=".location.LocationTrackingService" android:enabled="true" android:exported="false" android:foregroundServiceType="location" />
     </application>
 </manifest>
