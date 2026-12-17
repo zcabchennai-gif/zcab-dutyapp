@@ -940,105 +940,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showDriverDutySchedules() {
-        val uid = auth.currentUser?.uid ?: return
-        db.collection("dutySchedules").whereEqualTo("driverUid", uid).get()
-            .addOnSuccessListener { snapshot ->
-                val schedules = snapshot.documents.sortedWith(
-                    compareBy({ it.getString("scheduleKey") ?: "" }, { it.getString("pickupTime") ?: "" })
-                )
-                renderDriverDutySchedules(schedules)
-            }
-            .addOnFailureListener { e -> toast("Unable to load schedules: ${e.localizedMessage}") }
-    }
-
-    private fun renderDriverDutySchedules(schedules: List<com.google.firebase.firestore.DocumentSnapshot>) {
-        currentWorkspace = "Driver Duty Schedules"
-        renderShell("MY DUTY SCHEDULES", "PICKUP & DROP • Your assigned school and college duties.", true)
-
-        body.addView(label("SCHOOL & COLLEGE STUDENTS", 18f, Color.rgb(28, 43, 34), true))
-        body.addView(label("Pickup and drop timings are highlighted. Map links stay hidden; use the navigation buttons.", 12f, Color.rgb(91, 105, 96)))
-        body.addView(space(12))
-
-        if (schedules.isEmpty()) {
-            body.addView(label("No individual duty schedules assigned. Assigned student groups are shown below.", 12f, Color.rgb(91, 105, 96)))
-            body.addView(space(8))
-        } else {
-            schedules.forEach { doc ->
-                val title = doc.getString("title") ?: "School / College Duty"
-                val month = doc.getString("monthLabel") ?: "Month not specified"
-                val student = doc.getString("studentName") ?: "Student"
-                val url = doc.getString("locationUrl").orEmpty()
-                val pickup = doc.getString("pickupTime") ?: "Not set"
-                val drop = doc.getString("dropTime") ?: "Not set"
-
-                val scheduleCard = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(14), dp(13), dp(14), dp(13))
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(panel)
-                        setStroke(dp(1), Color.rgb(139, 91, 28))
-                        cornerRadius = dp(14).toFloat()
-                    }
-                    elevation = dp(2).toFloat()
-                }
-                val heading = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                heading.addView(label("◆  $title", 15f, Color.rgb(28, 43, 34), true),
-                    LinearLayout.LayoutParams(0, -2, 1f))
-                heading.addView(label("SCHOOL DUTY", 9f, gold, true))
-                scheduleCard.addView(heading)
-                scheduleCard.addView(space(4))
-                scheduleCard.addView(label("$student  •  $month", 11f, Color.rgb(91, 105, 96)))
-                scheduleCard.addView(space(12))
-
-                val times = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                fun timeColumn(caption: String, value: String): LinearLayout {
-                    return LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER
-                        setPadding(dp(4), dp(7), dp(4), dp(7))
-                        addView(label(caption, 11f, gold, true).apply { gravity = Gravity.CENTER })
-                        addView(space(4))
-                        addView(label(value, 17f, Color.rgb(28, 43, 34), true).apply { gravity = Gravity.CENTER })
-                    }
-                }
-                times.addView(timeColumn("PICKUP TIME", pickup), LinearLayout.LayoutParams(0, -2, 1f))
-                val divider = View(this).apply {
-                    setBackgroundColor(Color.rgb(139, 91, 28))
-                }
-                times.addView(divider, LinearLayout.LayoutParams(dp(1), dp(44)))
-                times.addView(timeColumn("DROP TIME", drop), LinearLayout.LayoutParams(0, -2, 1f))
-                scheduleCard.addView(times)
-                scheduleCard.addView(space(10))
-
-                val actions = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER
-                }
-                actions.addView(dutyOutlineButton("NAVIGATE TO PICKUP") {
-                    openScheduleLocation(url, "pickup")
-                }, LinearLayout.LayoutParams(0, dp(44), 1f))
-                actions.addView(space(8))
-                actions.addView(dutyOutlineButton("NAVIGATE TO DROP") {
-                    openScheduleLocation(url, "drop")
-                }, LinearLayout.LayoutParams(0, dp(44), 1f))
-                scheduleCard.addView(actions)
-                body.addView(scheduleCard, LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = dp(12)
-                })
-            }
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            toast("Please sign in again.")
+            return
         }
-
-        body.addView(space(14))
+        // Driver workspace shows only duty groups explicitly assigned by Admin.
+        // Do not mix in separately-created dutySchedules or unrelated duties.
+        currentWorkspace = "Assigned Driver Groups"
+        renderShell("MY ASSIGNED DUTIES", "Only duty groups assigned to your driver account by Admin.", true)
+        body.addView(label("ADMIN-ASSIGNED DUTY GROUPS", 18f, Color.rgb(28, 43, 34), true))
+        body.addView(label("Only your assigned school and college groups appear here. Other duties are hidden.", 12f, Color.rgb(91, 105, 96)))
+        body.addView(space(12))
         renderAssignedDutyGroups(body)
-
-        body.addView(space(4))
-        body.addView(dutyOutlineButton("←  BACK TO DUTY DASHBOARD") { renderHome() },
+        body.addView(space(8))
+        body.addView(dutyOutlineButton("← BACK TO DRIVER WORKSPACE") { renderHome() },
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
