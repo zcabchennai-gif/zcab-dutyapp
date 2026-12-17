@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
             heading.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
             heading.addView(space(6))
         }
-        if (showBack) heading.addView(dutyOutlineButton("HOME") { renderHome() })
+        if (showBack) heading.addView(dutyOutlineButton("← BACK") { renderHome() })
         else if (auth.currentUser != null && title != "Approval pending") heading.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } })
         root.addView(heading); root.addView(space(20))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(16)) }
