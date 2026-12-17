@@ -1,8 +1,13 @@
 package com.zcab.app
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,19 +16,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabBlack = Color(0xFFF7FAF8)
-private val ZCabCardBg = Color(0xFFFFFFFF)
-private val ZCabInnerCardBg = Color(0xFFEAF5EE)
-private val ZCabGold = Color(0xFF16834B)
-private val ZCabGoldText = Color(0xFFFFFFFF)
-private val ZCabBorder = Color(0xFFB8D8C4)
-private val ZCabGreen = Color(0xFF209656)
+private val ZCabPageBg = Color(0xFFF5F8F6)
+private val ZCabWhite = Color(0xFFFFFFFF)
+private val ZCabGreen = Color(0xFF16834B)
+private val ZCabGreenLight = Color(0xFFEAF5EE)
+private val ZCabBlack = Color(0xFF17211B)
 private val ZCabMuted = Color(0xFF5B6960)
+private val ZCabBorder = Color(0xFFB8D8C4)
+private val ZCabRed = Color(0xFFD62828)
 
 data class ZCabUserItem(
     val uid: String,
@@ -70,245 +76,163 @@ fun ZCabDutyDashboardScreen(
     onWhatsAppAdmin: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    var adminExpanded by remember { mutableStateOf(true) }
+    var page by remember { mutableStateOf(if (isAdmin) "hub" else if (userRole.equals("parent", true) || userRole.equals("student", true)) "parent" else "driver") }
     var tripsExpanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    val drivers = users.count { it.role.equals("driver", true) }
-    val parents = users.count { it.role.equals("parent", true) }
     val pending = users.count { it.role.equals("pending", true) }
 
     Column(
-        Modifier.fillMaxSize()
-            .background(ZCabBlack)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(scroll)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().background(ZCabPageBg).statusBarsPadding().navigationBarsPadding()
+            .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(
-            color = ZCabCardBg,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, ZCabBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Z-CAB", color = ZCabGold, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                    Text(if (isAdmin) "ONE DASHBOARD • DRIVER + ADMIN" else "DRIVER DUTY DASHBOARD",
-                        color = Color(0xFF1C2B22), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("Welcome, $userName • ${userRole.uppercase()}",
-                        color = ZCabMuted, fontSize = 13.sp)
+                    Text("Z-CAB", color = ZCabGreen, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("SCHOOL • COLLEGE • TRANSPORT", color = ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = ZCabMuted, fontSize = 12.sp)
                 }
-                if (isAdmin) {
-                    OutlinedButton(
-                        onClick = { adminExpanded = !adminExpanded },
-                        border = BorderStroke(1.dp, ZCabGold),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (adminExpanded) ZCabInnerCardBg else ZCabGold,
-                            contentColor = if (adminExpanded) ZCabGold else ZCabGoldText
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(if (adminExpanded) "HIDE ADMIN" else "SHOW ADMIN",
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                Text(planLabel, color = ZCabGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        if (isAdmin) {
-            AnimatedVisibility(visible = adminExpanded) {
-                Surface(
-                    color = ZCabCardBg,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("ADMIN WORKSPACE", color = ZCabGold, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Review new Parent and Driver registrations separately from transport booking requests.", color = ZCabMuted, fontSize = 12.sp)
-                        val pendingAccounts = users.count { it.role.equals("pending", true) }
-                        CompactGoldActionButton(
-                            "USER APPROVALS • PENDING (${pendingAccounts})",
-                            onOpenUserApprovals,
-                            Modifier.fillMaxWidth()
-                        )
-                        CompactGoldActionButton("BOOKING APPROVALS • SCHOOL / COLLEGE / OFFICE", onOpenBookingApprovals, Modifier.fillMaxWidth())
-                        CompactGoldActionButton("DUTY GROUP MANAGEMENT • SCHEDULES & STUDENTS", onManageDutyGroups, Modifier.fillMaxWidth())
-                        CompactGoldActionButton(
-                            if (tripsExpanded) "HIDE ALL TRIPS ▲" else "SHOW ALL TRIPS ▼",
-                            { tripsExpanded = !tripsExpanded },
-                            Modifier.fillMaxWidth()
-                        )
-                        if (tripsExpanded) {
-                            Text("ALL CLOUD TRIPS • ${trips.size}", color = ZCabGold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                            if (trips.isEmpty()) {
-                                Text("No cloud trips found yet.", color = ZCabMuted, fontSize = 13.sp)
-                            } else {
-                                trips.forEach { trip ->
-                                    Surface(
-                                        color = ZCabInnerCardBg,
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = BorderStroke(1.dp, ZCabBorder),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(trip.child, color = Color(0xFF111827), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                            Text(trip.route, color = ZCabMuted, fontSize = 12.sp)
-                                            Text("Pickup: ${trip.pickup}", color = ZCabMuted, fontSize = 12.sp)
-                                            Text("Driver: ${trip.driver.ifBlank { "Not assigned" }}", color = ZCabMuted, fontSize = 12.sp)
-                                            Text("Status: ${trip.status}", color = ZCabGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                            if (trip.update.isNotBlank()) Text(trip.update, color = ZCabMuted, fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        when (page) {
+            "hub" -> {
+                Text("WORKSPACE CENTRE", color = ZCabBlack, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Choose a separate workspace. Admin and Driver controls stay independent.", color = ZCabMuted, fontSize = 12.sp)
+                WorkspaceSquare("ADMIN", "Duty assignment and fleet controls", "▦", onClick = { page = "admin" })
+                WorkspaceSquare("DRIVER", "Assigned groups and student journeys", "🚐", onClick = { page = "driver" })
+                WorkspaceSquare("APPROVAL CENTRE", "Parent, student, driver and booking approvals  •  $pending pending", "✓", onClick = { page = "approvals" })
+                ActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
             }
-        }
-
-        Surface(
-            color = ZCabInnerCardBg,
-            shape = RoundedCornerShape(6.dp),
-            border = BorderStroke(1.dp, ZCabGold.copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Z-CAB FLEET STATUS", color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(planLabel, color = ZCabGold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            "admin" -> {
+                PageHeader("ADMIN WORKSPACE", "Duty assignment, group controls and fleet overview", onBack = { page = "hub" })
+                WorkspaceAction("DUTY GROUP MANAGEMENT", "Assign drivers and manage separate duty schedules", onManageDutyGroups)
+                WorkspaceAction("DUTY HISTORY & BACKUP", "Review saved history and backup centre", onAllTrips)
+                WorkspaceAction("ALL CLOUD TRIPS", "Monitor assigned journeys and trip status", onAllTrips)
+                WorkspaceAction("CALL Z-CAB SUPPORT", "Contact support by phone", onCallAdmin)
+                WorkspaceAction("WHATSAPP Z-CAB SUPPORT", "Message support", onWhatsAppAdmin)
+                Text("Fleet trips • ${trips.size}", color = ZCabGreen, fontWeight = FontWeight.Bold)
+                if (tripsExpanded) trips.forEach { TripSummary(it) }
+                ActionButton(if (tripsExpanded) "HIDE TRIP SUMMARY" else "SHOW TRIP SUMMARY", { tripsExpanded = !tripsExpanded }, Modifier.fillMaxWidth())
             }
-        }
-
-        Surface(
-            color = ZCabCardBg,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, ZCabBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            "approvals" -> {
+                PageHeader("APPROVAL CENTRE", "All approval tasks are kept on this dedicated page", onBack = { page = "hub" })
+                WorkspaceAction("ACCOUNT APPROVALS • $pending PENDING", "Approve Parent, College Student and Driver registrations", onOpenUserApprovals)
+                WorkspaceAction("BOOKING APPROVALS", "Review School, College and Office transport requests", onOpenBookingApprovals)
+            }
+            "driver" -> {
+                PageHeader("DRIVER WORKSPACE", "Assigned duties in Admin-defined order", onBack = { if (isAdmin) page = "hub" else onSignOut() })
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (userRole.equals("parent", true)) "PARENT WORKSPACE" else "DRIVER WORKSPACE", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(userName, color = Color(0xFF111827), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        if (!userRole.equals("parent", true)) {
-                            Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 12.sp)
-                            Text(if (isDutyOn) "DUTY ON" else "DUTY OFF",
-                                color = if (isDutyOn) ZCabGreen else ZCabMuted,
-                                fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                        } else {
-                            Text("BOOKING & JOURNEY MANAGEMENT", color = ZCabMuted, fontSize = 12.sp)
-                        }
+                        Text(userName, color = ZCabBlack, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 11.sp)
                     }
-                    if (!userRole.equals("parent", true)) {
-                        Button(
-                            onClick = { onToggleDuty(!isDutyOn) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isDutyOn) ZCabGold else ZCabInnerCardBg,
-                                contentColor = if (isDutyOn) ZCabGoldText else Color(0xFF111827)
-                            ),
-                            border = BorderStroke(1.dp, ZCabGold),
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                            modifier = Modifier.height(40.dp)
-                        ) {
-                            Text(if (isDutyOn) "ON •" else "OFF ◦", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(if (isDutyOn) "DUTY ON" else "DUTY OFF", color = if (isDutyOn) ZCabGreen else ZCabRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = isDutyOn, onCheckedChange = onToggleDuty,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ZCabRed, checkedTrackColor = ZCabRed.copy(alpha = 0.35f),
+                                uncheckedThumbColor = ZCabRed, uncheckedTrackColor = ZCabRed.copy(alpha = 0.20f),
+                                checkedBorderColor = ZCabRed, uncheckedBorderColor = ZCabRed
+                            ))
                     }
                 }
-
-                if (userRole.equals("parent", true)) {
-                    GoldActionButton("BOOK SCHOOL • COLLEGE • OFFICE TRANSPORT", onOpenBooking, Modifier.fillMaxWidth())
-                    GoldActionButton("MY CHILD'S JOURNEYS", onOpenMyTrips, Modifier.fillMaxWidth())
-                    GoldActionButton("LIVE VEHICLE MAP • MY CHILDREN", onOpenMap, Modifier.fillMaxWidth())
-                    GoldActionButton("HELP • CALL ADMIN 9940071351", onCallAdmin, Modifier.fillMaxWidth())
+                WorkspaceAction("MY ASSIGNED DUTIES", "Open student roster, pickup and drop sequence", onOpenAssignedDutyGroups)
+                WorkspaceAction("MY DUTY SCHEDULES", "View scheduled duty details", onOpenDutySchedules)
+                WorkspaceAction("LIVE VEHICLE MAP", "Open live map when an assigned duty and permission allow", onOpenMap)
+                WorkspaceAction("MY TRIPS", "Review your trip records", onOpenMyTrips)
+                WorkspaceAction("WHATSAPP SUPPORT", "Message Z-CAB support", onWhatsAppAdmin)
+                Text("ASSIGNED DUTY GROUPS", color = ZCabGreen, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                if (assignedDutyGroups.isEmpty()) {
+                    InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
                 } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GoldActionButton("LIVE VEHICLE MAP", onOpenMap, Modifier.weight(1f))
-                        GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
-                    }
-                    GoldActionButton("MY ASSIGNED DUTY GROUPS • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
-                    GoldActionButton("HELP • MESSAGE Z-CAB ON WHATSAPP", onWhatsAppAdmin, Modifier.fillMaxWidth())
-                    Surface(
-                        color = ZCabInnerCardBg,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, ZCabBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("MY ASSIGNED DUTY GROUPS", color = ZCabGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("All groups assigned to your account. Each group's ON/OFF status is shown separately.", color = ZCabMuted, fontSize = 11.sp)
-                            if (assignedDutyGroups.isEmpty()) {
-                                Text("No active duty groups assigned yet. Ask Admin to assign you to a group and switch it ON.", color = ZCabMuted, fontSize = 12.sp)
-                            } else {
-                                assignedDutyGroups.forEach { group ->
-                                    Surface(
-                                        color = if (group.enabled) Color(0xFFFFFFFF) else Color(0xFFFFEEEE),
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = BorderStroke(1.dp, if (group.enabled) ZCabBorder else Color(0xFFE05252)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(group.title, color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                            Text(group.subtitle, color = ZCabMuted, fontSize = 11.sp)
-                                            Text(if (group.enabled) "● ASSIGNED • DUTY ON" else "● ASSIGNED • DUTY OFF",
-                                                color = if (group.enabled) ZCabGreen else Color(0xFFC62828),
-                                                fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                                            OutlinedButton(onClick = onOpenAssignedDutyGroups,
-                                                border = BorderStroke(1.dp, ZCabGold),
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZCabGold),
-                                                modifier = Modifier.fillMaxWidth().height(36.dp),
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                                                Text("VIEW STUDENTS & PICKUP", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                                            }
-                                        }
-                                    }
-                                }
+                    assignedDutyGroups.forEach { group ->
+                        Surface(color = ZCabWhite, shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(group.subtitle, color = ZCabMuted, fontSize = 11.sp)
+                                Text(if (group.enabled) "ASSIGNED • ON" else "ASSIGNED • OFF",
+                                    color = if (group.enabled) ZCabGreen else ZCabRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
-                    Text("Location sharing starts with an assigned trip and required permission.", color = ZCabMuted, fontSize = 11.sp)
                 }
             }
+            "parent" -> {
+                PageHeader("PARENT WORKSPACE", "Booking and child journey information", onBack = null)
+                WorkspaceAction("BOOK SCHOOL / COLLEGE / OFFICE TRANSPORT", "Create a transport request", onOpenBooking)
+                WorkspaceAction("MY CHILD'S JOURNEYS", "View bookings and journey updates", onOpenMyTrips)
+                WorkspaceAction("LIVE VEHICLE MAP", "View a linked child's live vehicle when shared", onOpenMap)
+                WorkspaceAction("CALL Z-CAB SUPPORT", "Contact support", onCallAdmin)
+            }
         }
-
-        GoldActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
-        Text("SECURE ACCOUNT • Role: ${userRole.lowercase()}", color = ZCabMuted, fontSize = 11.sp)
-    }
-}
-
-
-@Composable
-private fun CompactGoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
-        shape = RoundedCornerShape(6.dp),
-        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
-        modifier = modifier.height(36.dp)
-    ) {
-        Text(text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp)
+        if (page != "hub" && page != "parent") {
+            Text("SECURE ACCOUNT • ${userRole.lowercase()}", color = ZCabMuted, fontSize = 10.sp)
+        }
     }
 }
 
 @Composable
-private fun GoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
-        shape = RoundedCornerShape(6.dp),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-        modifier = modifier.height(42.dp)
-    ) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.2.sp)
+private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, onClick: () -> Unit) {
+    Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().aspectRatio(1.75f).clickable(onClick = onClick)) {
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(symbol, color = ZCabGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Column {
+                Text(title, color = ZCabBlack, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text(subtitle, color = ZCabMuted, fontSize = 11.sp)
+            }
+            Text("OPEN  →", color = ZCabGreen, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
+@Composable
+private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (onBack != null) Text("← WORKSPACE CENTRE", color = ZCabGreen, fontSize = 11.sp,
+            fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() }.padding(vertical = 5.dp))
+        Text(title, color = ZCabGreen, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Text(subtitle, color = ZCabMuted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit) {
+    Surface(color = ZCabWhite, shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = ZCabGreen, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = ZCabMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, message: String) {
+    Surface(color = ZCabWhite, shape = RoundedCornerShape(11.dp), border = BorderStroke(1.dp, ZCabBorder),
+        modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, color = ZCabBlack, fontWeight = FontWeight.Bold)
+            Text(message, color = ZCabMuted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun TripSummary(trip: ZCabTripItem) {
+    InfoCard(trip.child, "${trip.route} • Pickup: ${trip.pickup} • Driver: ${trip.driver.ifBlank { "Not assigned" }} • ${trip.status}")
+}
+
+@Composable
+private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 44.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = ZCabWhite),
+        shape = RoundedCornerShape(10.dp)) {
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
