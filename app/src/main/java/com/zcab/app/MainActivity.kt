@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private var pendingGpsGroupTitle: String = ""
     private var pendingPhoneCall: String? = null
     private var parentNoticeListener: ListenerRegistration? = null
+    private var dutyHistoryListener: ListenerRegistration? = null
     private val seenGroupNotices = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1219,7 +1220,10 @@ class MainActivity : ComponentActivity() {
                                                 "sortOrder" to index,
                                                 "updatedAt" to Timestamp.now()
                                             ), com.google.firebase.firestore.SetOptions.merge())
-                                                .addOnSuccessListener { toast("Duty completed: " + (group.getString("dutyTitle") ?: key)); showDriverDutySchedules() }
+                                                .addOnSuccessListener {
+                                                    logDutyHistory(key, "DUTY_COMPLETED", status = "All students dropped off; duty completed")
+                                                    toast("Duty completed: " + (group.getString("dutyTitle") ?: key)); showDriverDutySchedules()
+                                                }
                                                 .addOnFailureListener { e -> toast("Could not complete duty: " + e.localizedMessage) }
                                         }
                                     }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(44)))
@@ -1344,6 +1348,8 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Admin"
         usersListener?.remove()
         approvalsListener?.remove()
+        dutyHistoryListener?.remove()
+        dutyHistoryListener = null
         renderShell("Admin workspace", "Approve accounts, review bookings and manage live vehicle journeys.", true)
 
         body.addView(label("ADMIN HELP & SUPPORT", 13f, gold, true))
@@ -2050,6 +2056,7 @@ class MainActivity : ComponentActivity() {
                                 "updatedAt" to nowTime
                             ))
                             batch.commit().addOnSuccessListener {
+                                logDutyHistory(groupKey, "BOOKING_APPROVED_STUDENT_ASSIGNED", studentRef, "Booking approved and added to group")
                                 toast("Booking approved and added to $groupTitle.")
                                 renderDutyGroup(groupKey, groupTitle)
                             }.addOnFailureListener { error ->
@@ -2402,7 +2409,11 @@ class MainActivity : ComponentActivity() {
                 "actorUid" to actorUid,
                 "actorRole" to currentRole,
                 "eventAt" to Timestamp.now(),
-                "locationType" to locationType
+                "locationType" to locationType,
+                "eventLatitude" to (group.getDouble("driverLat") ?: 0.0),
+                "eventLongitude" to (group.getDouble("driverLng") ?: 0.0),
+                "driverSpeedKmh" to (group.getDouble("driverSpeedKmh") ?: 0.0),
+                "gpsUpdatedAt" to (group.getTimestamp("groupLocationUpdatedAt") ?: group.getTimestamp("locationUpdatedAt") ?: Timestamp.now())
             )
             if (studentRef == null) {
                 db.collection("dutyHistory").add(base)
@@ -2434,6 +2445,8 @@ class MainActivity : ComponentActivity() {
     private fun renderDutyHistory() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty History"
+        dutyHistoryListener?.remove()
+        dutyHistoryListener = null
         renderShell("DUTY HISTORY & BACKUP", "Student pickup, drop-off, attendance, driver assignment and cloud backup.", true)
         body.addView(label("LIVE CLOUD SYNC", 13f, Color.rgb(22, 132, 76), true))
         body.addView(label("Admin, Driver and Parent data uses the same Firestore records. History entries sync to this page when the device is online.", 11f, Color.rgb(91, 105, 96)))
@@ -2447,11 +2460,15 @@ class MainActivity : ComponentActivity() {
         body.addView(label("STUDENT & DUTY EVENT HISTORY", 14f, Color.rgb(22, 132, 76), true))
         val historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(historyList)
-        db.collection("dutyHistory").orderBy("eventAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(250)
-            .get()
-            .addOnSuccessListener { snapshot ->
+        dutyHistoryListener = db.collection("dutyHistory")
+            .orderBy("eventAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(250)
+            .addSnapshotListener { snapshot, error ->
                 historyList.removeAllViews()
-                if (snapshot.isEmpty) {
+                if (error != null) {
+                    historyList.addView(empty("History sync unavailable: " + error.localizedMessage))
+                    return@addSnapshotListener
+                }
+                if (snapshot == null || snapshot.isEmpty) {
                     historyList.addView(empty("No recorded events yet. New pickup, drop, attendance and assignment updates will appear here."))
                 } else snapshot.documents.forEach { event ->
                     val item = card().apply { setPadding(dp(10), dp(8), dp(10), dp(8)) }
@@ -2467,7 +2484,7 @@ class MainActivity : ComponentActivity() {
                     historyList.addView(item)
                     historyList.addView(space(5))
                 }
-            }.addOnFailureListener { e -> historyList.addView(empty("History unavailable: " + e.localizedMessage)) }
+            }
         body.addView(space(12))
         body.addView(button("BACK TO ADMIN DASHBOARD").apply { setOnClickListener { renderAdmin() } },
             LinearLayout.LayoutParams(-1, dp(44)))
