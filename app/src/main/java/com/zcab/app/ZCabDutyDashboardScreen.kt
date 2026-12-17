@@ -251,14 +251,18 @@ fun ZCabDutyDashboardScreen(
                                 Text("No active duty groups assigned yet. Ask Admin to assign you to a group and switch it ON.", color = ZCabMuted, fontSize = 12.sp)
                             } else {
                                 assignedDutyGroups.forEach { group ->
-                                    Surface(color = ZCabCardBg, shape = RoundedCornerShape(6.dp),
-                                        border = BorderStroke(1.dp, ZCabGold.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
+                                    Surface(
+                                        color = if (group.enabled) Color(0xFFFFFFFF) else Color(0xFFFFEEEE),
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(1.dp, if (group.enabled) ZCabBorder else Color(0xFFE05252)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(group.title, color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             Text(group.subtitle, color = ZCabMuted, fontSize = 11.sp)
-                                            Text(if (group.enabled) "ASSIGNED • DUTY ON" else "ASSIGNED • DUTY OFF",
-                                                color = if (group.enabled) ZCabGreen else ZCabMuted,
-                                                fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text(if (group.enabled) "● ASSIGNED • DUTY ON" else "● ASSIGNED • DUTY OFF",
+                                                color = if (group.enabled) ZCabGreen else Color(0xFFC62828),
+                                                fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                                             OutlinedButton(onClick = onOpenAssignedDutyGroups,
                                                 border = BorderStroke(1.dp, ZCabGold),
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ZCabGold),
