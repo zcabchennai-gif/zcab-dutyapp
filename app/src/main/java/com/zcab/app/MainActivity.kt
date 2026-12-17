@@ -163,11 +163,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopGroupGpsSharing(groupKey: String) {
+        val uid = auth.currentUser?.uid ?: return
         db.collection("dutyGroupControls").document(groupKey).update(mapOf("groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now()))
             .addOnSuccessListener {
-                val intent = Intent(this, LocationTrackingService::class.java).apply { action = LocationTrackingService.ACTION_STOP }
-                try { startService(intent) } catch (_: Exception) { }
-                toast("Group vehicle sharing stopped")
+                db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get().addOnSuccessListener { groups ->
+                    val anotherActive = groups.documents.any { it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true }
+                    if (!anotherActive) {
+                        val intent = Intent(this, LocationTrackingService::class.java).apply { action = LocationTrackingService.ACTION_STOP }
+                        try { startService(intent) } catch (_: Exception) { }
+                    }
+                    toast("Group vehicle sharing stopped for this duty")
+                }
             }.addOnFailureListener { e -> toast("Could not stop group sharing: " + e.localizedMessage) }
     }
     private fun showLiveVehicleMap(title: String, reference: com.google.firebase.firestore.DocumentReference) {
