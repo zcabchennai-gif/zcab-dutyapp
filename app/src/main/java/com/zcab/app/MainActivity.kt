@@ -170,6 +170,42 @@ class MainActivity : ComponentActivity() {
                 toast("Group vehicle sharing stopped")
             }.addOnFailureListener { e -> toast("Could not stop group sharing: " + e.localizedMessage) }
     }
+    private fun showLiveVehicleMap(title: String, reference: com.google.firebase.firestore.DocumentReference) {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val status = label("Waiting for live vehicle GPS…", 12f, Color.rgb(91, 105, 96))
+        panel.addView(status)
+        val map = WebView(this).apply { settings.javaScriptEnabled = true; settings.domStorageEnabled = true; setBackgroundColor(Color.WHITE) }
+        panel.addView(map, LinearLayout.LayoutParams(-1, dp(430)))
+        val html = "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\"><script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script><style>html,body,#map{height:100%;margin:0;font-family:sans-serif}</style></head><body><div id=\"map\"></div><script>var map=L.map(\"map\").setView([13.06,80.25],12);L.tileLayer(\"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png\",{maxZoom:19,attribution:\"© OpenStreetMap\"}).addTo(map);var marker=null;function updateVehicle(lat,lng){var p=[lat,lng];if(!marker){marker=L.marker(p).addTo(map).bindPopup(\"Z-CAB vehicle\");}else{marker.setLatLng(p);}map.setView(p,16);}</script></body></html>"
+        map.loadDataWithBaseURL("https://unpkg.com", html, "text/html", "UTF-8", null)
+        val dialog = AlertDialog.Builder(this).setTitle("LIVE VEHICLE • " + title).setView(panel).setPositiveButton("CLOSE", null).create()
+        val listener = reference.addSnapshotListener { doc, error ->
+            if (error != null || doc == null || !doc.exists()) { status.text = "Live location unavailable."; return@addSnapshotListener }
+            val lat = doc.getDouble("driverLat")
+            val lng = doc.getDouble("driverLng")
+            val stamp = doc.getTimestamp("groupLocationUpdatedAt") ?: doc.getTimestamp("locationUpdatedAt")
+            if (lat != null && lng != null) {
+                status.text = "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating")
+                map.evaluateJavascript("updateVehicle(" + lat + "," + lng + ")", null)
+            } else status.text = "Waiting for driver to start live GPS sharing."
+        }
+        dialog.setOnDismissListener { listener.remove(); map.destroy() }
+        dialog.show()
+    }
+
+    private fun openDriverLiveMapPicker() {
+        val uid = auth.currentUser?.uid ?: return
+        db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get().addOnSuccessListener { snap ->
+            val docs = snap.documents.filter { it.getBoolean("enabled") == true }
+            if (docs.isEmpty()) { toast("No enabled duty groups assigned by Admin."); return@addOnSuccessListener }
+            AlertDialog.Builder(this).setTitle("Select live duty vehicle")
+                .setItems(docs.map { it.getString("dutyTitle") ?: it.id }.toTypedArray()) { _, index ->
+                    val doc = docs[index]
+                    showLiveVehicleMap(doc.getString("dutyTitle") ?: doc.id, doc.reference)
+                    if (doc.getBoolean("groupTripActive") != true) requestGroupGpsForDuty(doc.id, doc.getString("dutyTitle") ?: doc.id)
+                }.show()
+        }.addOnFailureListener { e -> toast("Could not load live duties: " + e.localizedMessage) }
+    }
     private fun stopGpsService(tripId: String) {
         val intent = Intent(this, LocationTrackingService::class.java).apply {
             action = LocationTrackingService.ACTION_STOP
