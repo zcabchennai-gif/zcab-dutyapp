@@ -138,16 +138,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestGroupGpsForDuty(groupKey: String, groupTitle: String) {
-        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (fine || coarse) { startGroupGpsService(groupKey, groupTitle); return }
-        pendingGpsGroupKey = groupKey
-        pendingGpsGroupTitle = groupTitle
-        val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 33) requested.add(Manifest.permission.POST_NOTIFICATIONS)
-        requestPermissions(requested.toTypedArray(), GPS_PERMISSION_REQUEST)
+        val uid = auth.currentUser?.uid ?: return
+        db.collection("users").document(uid).get().addOnSuccessListener { profile ->
+            if (profile.getString("dutyStatus") != "on") { toast("Switch DUTY ON before sharing the group vehicle location."); return@addOnSuccessListener }
+            val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (fine || coarse) { startGroupGpsService(groupKey, groupTitle); return@addOnSuccessListener }
+            pendingGpsGroupKey = groupKey
+            pendingGpsGroupTitle = groupTitle
+            val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) requested.add(Manifest.permission.POST_NOTIFICATIONS)
+            requestPermissions(requested.toTypedArray(), GPS_PERMISSION_REQUEST)
+        }.addOnFailureListener { e -> toast("Could not check driver duty status: " + e.localizedMessage) }
     }
-
     private fun startGroupGpsService(groupKey: String, groupTitle: String) {
         val ref = db.collection("dutyGroupControls").document(groupKey)
         ref.update(mapOf("groupTripActive" to true, "groupTripStartedAt" to Timestamp.now(), "groupTripUpdatedAt" to Timestamp.now()))
@@ -191,7 +194,9 @@ class MainActivity : ComponentActivity() {
             val lng = doc.getDouble("driverLng")
             val stamp = doc.getTimestamp("groupLocationUpdatedAt") ?: doc.getTimestamp("locationUpdatedAt")
             if (lat != null && lng != null) {
-                status.text = "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating")
+                val sharing = doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true
+                val fresh = stamp?.toDate()?.let { System.currentTimeMillis() - it.time <= 60_000L } == true
+                status.text = if (sharing && fresh) "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating") else "LAST KNOWN LOCATION • LIVE SHARING OFF / SIGNAL STALE"
                 map.evaluateJavascript("updateVehicle(" + lat + "," + lng + ")", null)
             } else status.text = "Waiting for driver to start live GPS sharing."
         }
