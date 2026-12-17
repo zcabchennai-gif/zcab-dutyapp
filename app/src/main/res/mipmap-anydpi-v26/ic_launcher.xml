@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Uses the approved glossy blue Z-CAB crown artwork. -->
-    <background android:drawable="@android:color/white" />
+    <!-- Transparent launcher canvas; the white crown/Z mark is the only artwork. -->
+    <background android:drawable="@android:color/transparent" />
     <foreground android:drawable="@drawable/zcab_launcher_fixed" />
 </adaptive-icon>
