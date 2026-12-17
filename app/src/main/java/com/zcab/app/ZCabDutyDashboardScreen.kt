@@ -72,6 +72,7 @@ fun ZCabDutyDashboardScreen(
     onOpenUserApprovals: () -> Unit,
     onManageDutyGroups: () -> Unit,
     onAllTrips: () -> Unit,
+    onOpenDutyHistory: () -> Unit,
     onCallAdmin: () -> Unit,
     onWhatsAppAdmin: () -> Unit,
     onSignOut: () -> Unit
@@ -110,7 +111,7 @@ fun ZCabDutyDashboardScreen(
             "admin" -> {
                 PageHeader("ADMIN WORKSPACE", "Duty assignment, group controls and fleet overview", onBack = { page = "hub" })
                 WorkspaceAction("DUTY GROUP MANAGEMENT", "Assign drivers and manage separate duty schedules", onManageDutyGroups)
-                WorkspaceAction("DUTY HISTORY & BACKUP", "Review saved history and backup centre", onAllTrips)
+                WorkspaceAction("DUTY HISTORY & BACKUP", "Review saved student pickup/drop history and backups", onOpenDutyHistory)
                 WorkspaceAction("ALL CLOUD TRIPS", "Monitor assigned journeys and trip status", onAllTrips)
                 WorkspaceAction("CALL Z-CAB SUPPORT", "Contact support by phone", onCallAdmin)
                 WorkspaceAction("WHATSAPP Z-CAB SUPPORT", "Message support", onWhatsAppAdmin)
@@ -124,7 +125,7 @@ fun ZCabDutyDashboardScreen(
                 WorkspaceAction("BOOKING APPROVALS", "Review School, College and Office transport requests", onOpenBookingApprovals)
             }
             "driver" -> {
-                PageHeader("DRIVER WORKSPACE", "Assigned duties in Admin-defined order", onBack = { if (isAdmin) page = "hub" else onSignOut() })
+                PageHeader("DRIVER WORKSPACE", "Assigned duties in Admin-defined order", onBack = if (isAdmin) ({ page = "hub" }) else null)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text(userName, color = ZCabBlack, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -179,7 +180,7 @@ fun ZCabDutyDashboardScreen(
 @Composable
 private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, onClick: () -> Unit) {
     Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().aspectRatio(1.75f).clickable(onClick = onClick)) {
+        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable(onClick = onClick)) {
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(symbol, color = ZCabGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Column {
