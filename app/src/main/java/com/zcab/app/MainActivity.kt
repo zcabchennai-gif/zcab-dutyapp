@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private var usersListener: ListenerRegistration? = null
     private var approvalsListener: ListenerRegistration? = null
     private var groupStudentsListener: ListenerRegistration? = null
+    private val studentRosterListeners = mutableListOf<ListenerRegistration>()
     private var pendingGpsTripId: String? = null
     private var pendingGpsStudentName: String = ""
     private var pendingGpsGroupKey: String? = null
@@ -1023,6 +1024,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun renderAssignedDutyGroups(container: LinearLayout) {
+        studentRosterListeners.forEach { it.remove() }
+        studentRosterListeners.clear()
         val uid = auth.currentUser?.uid ?: return
         container.addView(label("MY ASSIGNED DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
         container.addView(label("Only Admin-assigned duties appear here. Hold and drag to reorder.", 11f, Color.rgb(91, 105, 96)))
@@ -1100,8 +1103,13 @@ class MainActivity : ComponentActivity() {
                         list.addView(groupCard, cardParams)
 
                         if (!groupEnabled || completed) return@forEachIndexed
-                        group.reference.collection("students").get()
-                            .addOnSuccessListener { students ->
+                        val studentListener = group.reference.collection("students").addSnapshotListener { students, studentError ->
+                            if (studentError != null) {
+                                roster.removeAllViews()
+                                roster.addView(empty("Unable to sync students: " + studentError.localizedMessage))
+                                return@addSnapshotListener
+                            }
+                            if (students == null) return@addSnapshotListener
                                 val activeStudents = students.documents.filter { it.getBoolean("active") != false }
                                     .distinctBy { student ->
                                         listOf(
@@ -1275,9 +1283,8 @@ class MainActivity : ComponentActivity() {
                                     }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(38)))
                                 }
                             }
-                            .addOnFailureListener { e ->
-                                roster.addView(empty("Unable to load students: " + e.localizedMessage))
-                            }
+                        }
+                        studentRosterListeners.add(studentListener)
                     }
 
                     list.setOnDragListener { _, event ->
