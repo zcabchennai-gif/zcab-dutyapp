@@ -190,7 +190,8 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.enabled == true
           && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'pickupStatus', 'pickupUpdatedAt', 'dropStatus', 'dropUpdatedAt', 'updatedAt'
+            'pickupStatus', 'pickupUpdatedAt', 'dropStatus', 'dropUpdatedAt',
+            'attendanceStatus', 'attendanceUpdatedAt', 'attendanceUpdatedBy', 'updatedAt'
           ])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pickupStatus'])
             || request.resource.data.pickupStatus in ['Pickup arrived', 'Child onboard'])
@@ -200,8 +201,40 @@ service cloud.firestore {
             || request.resource.data.pickupUpdatedAt is timestamp)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dropUpdatedAt'])
             || request.resource.data.dropUpdatedAt is timestamp)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attendanceStatus'])
+            || request.resource.data.attendanceStatus in ['Present', 'Absent', 'Leave'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attendanceUpdatedAt'])
+            || request.resource.data.attendanceUpdatedAt is timestamp)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attendanceUpdatedBy'])
+            || request.resource.data.attendanceUpdatedBy == request.auth.uid)
           && request.resource.data.updatedAt is timestamp);
     }
+    // Immutable duty audit trail shared between Admin and assigned Drivers.
+    match /dutyHistory/{eventId} {
+      allow read: if isAdmin()
+        || (activeAccount() && resource.data.parentUid == request.auth.uid);
+      allow create: if activeAccount()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.groupKey is string
+        && request.resource.data.eventType is string
+        && request.resource.data.eventAt is timestamp
+        && (isAdmin() || request.resource.data.driverUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Admin-only cloud backup snapshots and their group/student/history collections.
+    match /dutyBackups/{backupId} {
+      allow read, create: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['historyCount', 'status', 'completedAt']);
+      allow delete: if isAdmin();
+      match /{snapshotCollection}/{snapshotId} {
+        allow read, create, update, delete: if isAdmin()
+          && snapshotCollection in ['groups', 'students', 'history'];
+      }
+    }
+
     match /dutyFeatureSettings/{dutyKey} {
       allow read: if activeAccount();
       allow create, update: if isAdmin()
