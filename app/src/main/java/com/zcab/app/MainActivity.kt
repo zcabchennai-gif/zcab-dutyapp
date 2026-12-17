@@ -648,6 +648,7 @@ class MainActivity : ComponentActivity() {
                         ), com.google.firebase.firestore.SetOptions.merge())
                             .addOnSuccessListener {
                                 driverStatus.text = "Assigned driver: Not set"
+                                logDutyHistory(key, "DRIVER_UNASSIGNED", status = "Driver unassigned")
                                 toast("Driver unassigned from $subtitle")
                             }
                             .addOnFailureListener { e -> toast("Could not unassign driver: " + e.localizedMessage) }
@@ -735,7 +736,7 @@ class MainActivity : ComponentActivity() {
                 val d = driverOptions[index]
                 groupRef.get().addOnSuccessListener { saved ->
                     val savedTitle = saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
-                    groupRef.set(mapOf("dutyKey" to groupKey, "dutyTitle" to savedTitle, "driverUid" to d.uid, "driverName" to d.display(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { chosenDriver = d; assigned.text = "Assigned driver: " + d.display(); toast("Driver assigned") }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
+                    groupRef.set(mapOf("dutyKey" to groupKey, "dutyTitle" to savedTitle, "driverUid" to d.uid, "driverName" to d.display(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { chosenDriver = d; assigned.text = "Assigned driver: " + d.display(); logDutyHistory(groupKey, "DRIVER_ASSIGNED", status = "Assigned to " + d.display()); toast("Driver assigned") }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
                 }.addOnFailureListener { e -> toast("Could not load group name: " + e.localizedMessage) }
             }.show()
         }
@@ -774,7 +775,8 @@ class MainActivity : ComponentActivity() {
                     val parentUid = matches.documents.sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }
                         .firstOrNull()?.getString("parentUid")
                     if (!parentUid.isNullOrBlank()) row["parentUid"] = parentUid
-                    students.add(row).addOnSuccessListener {
+                    students.add(row).addOnSuccessListener { newStudent ->
+                        logDutyHistory(groupKey, "STUDENT_ADDED", newStudent, "Student added")
                         toast(if (parentUid.isNullOrBlank()) "Student added. No matching parent account found; verify the phone number." else "Student added and linked to parent.")
                         renderDutyGroup(groupKey, groupTitle)
                     }.addOnFailureListener { e -> save.isEnabled = true; toast("Save failed: " + e.localizedMessage) }
@@ -967,6 +969,7 @@ class MainActivity : ComponentActivity() {
             }
             ref.set(payload, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener {
+                logDutyHistory(groupKey, if (enabled) "DUTY_ENABLED" else "DUTY_DISABLED", status = if (enabled) "Duty ON" else "Duty OFF")
                 control.text = if (enabled) "DUTY GROUP ON" else "DUTY GROUP OFF"
                 control.setTextColor(if (enabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                 if (driver != null) assigned.text = "Assigned driver: ${driver.display()}"
@@ -1151,6 +1154,7 @@ class MainActivity : ComponentActivity() {
                                             "attendanceUpdatedBy" to uid,
                                             "updatedAt" to Timestamp.now()
                                         )).addOnSuccessListener {
+                                            logDutyHistory(key, "ATTENDANCE_" + status.uppercase(Locale.ROOT), student.reference, status)
                                             presentSwitch.isEnabled = true
                                             presentSwitch.setTextColor(if (isPresent) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                                             toast("$studentName marked $status")
@@ -1170,7 +1174,10 @@ class MainActivity : ComponentActivity() {
                                             "attendanceUpdatedAt" to Timestamp.now(),
                                             "attendanceUpdatedBy" to uid,
                                             "updatedAt" to Timestamp.now()
-                                        )).addOnSuccessListener { toast("$studentName marked Leave"); showDriverDutySchedules() }
+                                        )).addOnSuccessListener {
+                                            logDutyHistory(key, "ATTENDANCE_LEAVE", student.reference, "Leave")
+                                            toast("$studentName marked Leave"); showDriverDutySchedules()
+                                        }
                                             .addOnFailureListener { e -> toast("Attendance update failed: " + e.localizedMessage) }
                                     }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(30), 1f))
                                     row.addView(attendance)
@@ -1178,13 +1185,19 @@ class MainActivity : ComponentActivity() {
                                     row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
                                         val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
                                         student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                            .addOnSuccessListener { toast(studentName + ": " + next); showDriverDutySchedules() }
+                                            .addOnSuccessListener {
+                                                logDutyHistory(key, "PICKUP_STATUS", student.reference, next, "pickup")
+                                                toast(studentName + ": " + next); showDriverDutySchedules()
+                                            }
                                             .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
                                     }, LinearLayout.LayoutParams(-1, dp(32)))
                                     row.addView(space(3))
                                     row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
                                         student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                            .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
+                                            .addOnSuccessListener {
+                                                logDutyHistory(key, "DROP_STATUS", student.reference, "Dropped off", "drop")
+                                                toast(studentName + " dropped off"); showDriverDutySchedules()
+                                            }
                                             .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
                                     }, LinearLayout.LayoutParams(-1, dp(32)))
                                     roster.addView(row)
@@ -1388,6 +1401,10 @@ class MainActivity : ComponentActivity() {
         body.addView(label("Review School, College and Office transport requests.", 12f, Color.rgb(91, 105, 96)))
         body.addView(button("OPEN BOOKING APPROVALS").apply {
             setOnClickListener { renderBookingApprovals() }
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(8))
+        body.addView(button("DUTY HISTORY • STUDENT PICKUP / DROP • BACKUP").apply {
+            setOnClickListener { renderDutyHistory() }
         }, LinearLayout.LayoutParams(-1, dp(46)))
 
         body.addView(space(18))
@@ -2362,6 +2379,176 @@ class MainActivity : ComponentActivity() {
             .build()
         try { manager.notify((childName + status).hashCode(), notification) }
         catch (_: SecurityException) { toast("Allow notifications in Android Settings to receive trip alerts.") }
+    }
+
+    private fun logDutyHistory(
+        groupKey: String,
+        eventType: String,
+        studentRef: com.google.firebase.firestore.DocumentReference? = null,
+        status: String = "",
+        locationType: String = ""
+    ) {
+        val actorUid = auth.currentUser?.uid ?: return
+        val groupRef = db.collection("dutyGroupControls").document(groupKey)
+        groupRef.get().addOnSuccessListener { group ->
+            val groupTitle = group.getString("dutyTitle") ?: groupKey
+            val base = hashMapOf<String, Any>(
+                "groupKey" to groupKey,
+                "groupTitle" to groupTitle,
+                "eventType" to eventType,
+                "status" to status,
+                "driverUid" to group.getString("driverUid").orEmpty(),
+                "driverName" to group.getString("driverName").orEmpty(),
+                "actorUid" to actorUid,
+                "actorRole" to currentRole,
+                "eventAt" to Timestamp.now(),
+                "locationType" to locationType
+            )
+            if (studentRef == null) {
+                db.collection("dutyHistory").add(base)
+                    .addOnFailureListener { e -> toast("History sync failed: " + e.localizedMessage) }
+            } else {
+                studentRef.get().addOnSuccessListener { student ->
+                    base["studentId"] = student.id
+                    base["studentName"] = student.getString("studentName").orEmpty()
+                    base["parentName"] = student.getString("parentName").orEmpty()
+                    base["parentPhone"] = student.getString("parentPhone").orEmpty()
+                    base["attendanceStatus"] = student.getString("attendanceStatus").orEmpty()
+                    base["pickupStatus"] = student.getString("pickupStatus").orEmpty()
+                    base["dropStatus"] = student.getString("dropStatus").orEmpty()
+                    base["pickupAddress"] = student.getString("pickupAddress").orEmpty()
+                    base["dropAddress"] = student.getString("dropAddress").orEmpty()
+                    base["pickupMapUrl"] = student.getString("pickupMapUrl").orEmpty()
+                    base["dropMapUrl"] = student.getString("dropMapUrl").orEmpty()
+                    base["pickupTime"] = student.getString("pickupTime").orEmpty()
+                    base["dropTime"] = student.getString("dropTime").orEmpty()
+                    base["pickupUpdatedAt"] = student.getTimestamp("pickupUpdatedAt") ?: Timestamp.now()
+                    base["dropUpdatedAt"] = student.getTimestamp("dropUpdatedAt") ?: Timestamp.now()
+                    db.collection("dutyHistory").add(base)
+                        .addOnFailureListener { e -> toast("History sync failed: " + e.localizedMessage) }
+                }.addOnFailureListener { e -> toast("Student history lookup failed: " + e.localizedMessage) }
+            }
+        }.addOnFailureListener { e -> toast("Duty history group lookup failed: " + e.localizedMessage) }
+    }
+
+    private fun renderDutyHistory() {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        currentWorkspace = "Duty History"
+        renderShell("DUTY HISTORY & BACKUP", "Student pickup, drop-off, attendance, driver assignment and cloud backup.", true)
+        body.addView(label("LIVE CLOUD SYNC", 13f, Color.rgb(22, 132, 76), true))
+        body.addView(label("Admin, Driver and Parent data uses the same Firestore records. History entries sync to this page when the device is online.", 11f, Color.rgb(91, 105, 96)))
+        body.addView(button("↻ REFRESH DUTY HISTORY").apply { setOnClickListener { renderDutyHistory() } },
+            LinearLayout.LayoutParams(-1, dp(40)))
+        body.addView(space(8))
+        body.addView(button("CREATE CLOUD BACKUP NOW").apply {
+            setOnClickListener { createDutyCloudBackup(this) }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(10))
+        body.addView(label("STUDENT & DUTY EVENT HISTORY", 14f, Color.rgb(22, 132, 76), true))
+        val historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(historyList)
+        db.collection("dutyHistory").orderBy("eventAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(250)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                historyList.removeAllViews()
+                if (snapshot.isEmpty) {
+                    historyList.addView(empty("No recorded events yet. New pickup, drop, attendance and assignment updates will appear here."))
+                } else snapshot.documents.forEach { event ->
+                    val item = card().apply { setPadding(dp(10), dp(8), dp(10), dp(8)) }
+                    item.addView(label(event.getString("studentName")?.takeIf { it.isNotBlank() } ?: event.getString("groupTitle") ?: "Duty event", 13f, Color.rgb(22, 132, 76), true))
+                    item.addView(label((event.getString("eventType") ?: "UPDATE").replace('_', ' ') + " • " + event.getString("status").orEmpty(), 11f, Color.rgb(28, 43, 34), true))
+                    item.addView(label("Group: " + event.getString("groupTitle").orEmpty() + " • Driver: " + event.getString("driverName").orEmpty(), 10f, Color.rgb(91, 105, 96)))
+                    if (event.getString("pickupAddress").orEmpty().isNotBlank())
+                        item.addView(label("Pickup: " + event.getString("pickupTime").orEmpty() + " • " + event.getString("pickupAddress").orEmpty(), 10f, Color.rgb(91, 105, 96)))
+                    if (event.getString("dropAddress").orEmpty().isNotBlank())
+                        item.addView(label("Drop: " + event.getString("dropTime").orEmpty() + " • " + event.getString("dropAddress").orEmpty(), 10f, Color.rgb(91, 105, 96)))
+                    val whenAt = event.getTimestamp("eventAt")?.toDate()?.let { java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(it) } ?: "Time unavailable"
+                    item.addView(label("Updated: $whenAt", 10f, Color.rgb(91, 105, 96)))
+                    historyList.addView(item)
+                    historyList.addView(space(5))
+                }
+            }.addOnFailureListener { e -> historyList.addView(empty("History unavailable: " + e.localizedMessage)) }
+        body.addView(space(12))
+        body.addView(button("BACK TO ADMIN DASHBOARD").apply { setOnClickListener { renderAdmin() } },
+            LinearLayout.LayoutParams(-1, dp(44)))
+    }
+
+    private fun createDutyCloudBackup(button: android.widget.Button) {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        button.isEnabled = false
+        button.text = "BACKING UP DUTY DATA…"
+        val backupRef = db.collection("dutyBackups").document()
+        val groupKeys = listOf(
+            "anjuman_school_morning", "anjuman_school_afternoon",
+            "siet_college_morning", "siet_college_afternoon",
+            "ahi_academy_morning", "ahi_academy_afternoon"
+        )
+        val groupRows = mutableListOf<Map<String, Any>>()
+        val studentRows = mutableListOf<Map<String, Any>>()
+        fun loadGroup(index: Int) {
+            if (index >= groupKeys.size) {
+                val metadata = mapOf(
+                    "createdAt" to Timestamp.now(),
+                    "createdBy" to (auth.currentUser?.uid ?: ""),
+                    "groupCount" to groupRows.size,
+                    "studentCount" to studentRows.size,
+                    "backupType" to "Z-CAB duty groups, students and event history",
+                    "status" to "collecting_history"
+                )
+                backupRef.set(metadata).addOnSuccessListener {
+                    val groupBatch = db.batch()
+                    groupRows.forEachIndexed { i, row -> groupBatch.set(backupRef.collection("groups").document("group_$i"), row) }
+                    val studentBatch = db.batch()
+                    studentRows.forEachIndexed { i, row -> studentBatch.set(backupRef.collection("students").document("student_$i"), row) }
+                    groupBatch.commit().addOnSuccessListener {
+                        studentBatch.commit().addOnSuccessListener {
+                            db.collection("dutyHistory").get().addOnSuccessListener { history ->
+                                val docs = history.documents
+                                fun writeHistoryChunk(start: Int) {
+                                    if (start >= docs.size) {
+                                        backupRef.update(mapOf("historyCount" to docs.size, "status" to "complete", "completedAt" to Timestamp.now()))
+                                            .addOnSuccessListener {
+                                                button.isEnabled = true
+                                                button.text = "CREATE CLOUD BACKUP NOW"
+                                                toast("Backup complete: ${groupRows.size} groups, ${studentRows.size} students, ${docs.size} history events.")
+                                            }.addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+                                        return
+                                    }
+                                    val batch = db.batch()
+                                    docs.drop(start).take(400).forEach { event ->
+                                        batch.set(backupRef.collection("history").document(event.id),
+                                            mapOf("sourceId" to event.id, "data" to (event.data ?: emptyMap<String, Any>())))
+                                    }
+                                    batch.commit().addOnSuccessListener { writeHistoryChunk(start + 400) }
+                                        .addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+                                }
+                                writeHistoryChunk(0)
+                            }.addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+                        }.addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+                    }.addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+                }.addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+                return
+            }
+            val key = groupKeys[index]
+            db.collection("dutyGroupControls").document(key).get().addOnSuccessListener { group ->
+                if (group.exists()) {
+                    groupRows.add((group.data ?: emptyMap<String, Any>()) + mapOf("sourceId" to key))
+                    group.reference.collection("students").get().addOnSuccessListener { students ->
+                        students.documents.forEach { student ->
+                            studentRows.add((student.data ?: emptyMap<String, Any>()) + mapOf("sourceId" to student.id, "groupKey" to key))
+                        }
+                        loadGroup(index + 1)
+                    }.addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+                } else loadGroup(index + 1)
+            }.addOnFailureListener { e -> backupFailed(button, e.localizedMessage) }
+        }
+        loadGroup(0)
+    }
+
+    private fun backupFailed(button: android.widget.Button, message: String?) {
+        button.isEnabled = true
+        button.text = "CREATE CLOUD BACKUP NOW"
+        toast("Backup failed: " + (message ?: "Unknown error"))
     }
 
     private fun renderParent() {
