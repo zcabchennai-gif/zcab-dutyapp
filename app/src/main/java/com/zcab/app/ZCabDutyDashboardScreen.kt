@@ -139,7 +139,11 @@ fun ZCabDutyDashboardScreen(
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(if (isDutyOn) "DUTY ON" else "DUTY OFF", color = if (isDutyOn) ZCabGreen else ZCabRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = isDutyOn, onCheckedChange = onToggleDuty,
+                        val touchHaptic = LocalHapticFeedback.current
+                        Switch(checked = isDutyOn, onCheckedChange = {
+                            touchHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleDuty(it)
+                        },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = ZCabWhite, checkedTrackColor = ZCabGreen.copy(alpha = 0.65f),
                                 uncheckedThumbColor = ZCabWhite, uncheckedTrackColor = ZCabGreen.copy(alpha = 0.25f),
@@ -241,7 +245,11 @@ private fun TripSummary(trip: ZCabTripItem) {
 
 @Composable
 private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(onClick = onClick, modifier = modifier.heightIn(min = 44.dp),
+    val touchHaptic = LocalHapticFeedback.current
+    Button(onClick = {
+        touchHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onClick()
+    }, modifier = modifier.heightIn(min = 44.dp),
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = ZCabWhite),
         shape = RoundedCornerShape(10.dp)) {
         Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
