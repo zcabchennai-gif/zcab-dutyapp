@@ -844,7 +844,44 @@ class MainActivity : ComponentActivity() {
                 val d = driverOptions[index]
                 groupRef.get().addOnSuccessListener { saved ->
                     val savedTitle = saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
-                    groupRef.set(mapOf("dutyKey" to groupKey, "dutyTitle" to savedTitle, "driverUid" to d.uid, "driverName" to d.display(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()), com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener { chosenDriver = d; assigned.text = "Assigned driver: " + d.display(); logDutyHistory(groupKey, "DRIVER_ASSIGNED", status = "Assigned to " + d.display()); toast("Driver assigned") }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
+                    val shiftTime = when (groupKey) {
+                        "anjuman_school_morning" -> "07:30"
+                        "anjuman_school_afternoon" -> "15:15"
+                        else -> saved.getString("scheduleTime").orEmpty()
+                    }
+                    val shiftName = if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
+                    val assignment = hashMapOf<String, Any>(
+                        "dutyKey" to groupKey, "dutyTitle" to savedTitle,
+                        "driverUid" to d.uid, "driverName" to d.display(),
+                        "enabled" to true, "shiftName" to shiftName,
+                        "scheduleDays" to "EVERY_DAY",
+                        "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
+                    )
+                    if (shiftTime.isNotBlank()) assignment["scheduleTime"] = shiftTime
+                    groupRef.set(assignment, com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener {
+                        chosenDriver = d
+                        assigned.text = "Assigned driver: " + d.display()
+                        groupRef.collection("students").get().addOnSuccessListener { rosterSnapshot ->
+                            val batch = db.batch()
+                            rosterSnapshot.documents.forEach { student ->
+                                val updates = hashMapOf<String, Any>(
+                                    "shiftName" to shiftName, "scheduleDays" to "EVERY_DAY",
+                                    "reminderEnabled" to true, "updatedAt" to Timestamp.now()
+                                )
+                                if (shiftTime.isNotBlank() && student.getString("reminderTime").isNullOrBlank()) updates["reminderTime"] = shiftTime
+                                if (shiftTime.isNotBlank() && student.getString("pickupTime").isNullOrBlank()) updates["pickupTime"] = if (shiftTime == "07:30") "07:30 AM" else "03:15 PM"
+                                batch.update(student.reference, updates)
+                            }
+                            val finish: () -> Unit = {
+                                logDutyHistory(groupKey, "DRIVER_ASSIGNED", status = "Assigned to " + d.display())
+                                toast("Driver assigned • $shiftName • " + (if (shiftTime.isBlank()) "existing schedule" else "Every day at $shiftTime"))
+                            }
+                            if (rosterSnapshot.isEmpty()) finish()
+                            else batch.commit().addOnSuccessListener { finish() }.addOnFailureListener { e ->
+                                toast("Driver assigned, but student schedule update failed: " + e.localizedMessage)
+                            }
+                        }.addOnFailureListener { e -> toast("Driver assigned, but roster update failed: " + e.localizedMessage) }
+                    }.addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
                 }.addOnFailureListener { e -> toast("Could not load group name: " + e.localizedMessage) }
             }.show()
         }
