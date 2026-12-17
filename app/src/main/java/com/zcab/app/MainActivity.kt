@@ -1700,7 +1700,7 @@ class MainActivity : ComponentActivity() {
                     if (status == "Pending") {
                         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                         actions.addView(button("APPROVE").apply {
-                            setOnClickListener { updateBookingStatus(doc.id, "Approved") }
+                            setOnClickListener { approveBookingAndAssignToDutyGroup(doc.id) }
                         }, LinearLayout.LayoutParams(0, dp(44), 1f))
                         actions.addView(space(8))
                         actions.addView(button("REJECT").apply {
@@ -1836,6 +1836,113 @@ class MainActivity : ComponentActivity() {
                 }
         }.addOnFailureListener { error ->
             toast("Unable to verify booking approval: ${error.localizedMessage}")
+        }
+    }
+
+
+    private fun approveBookingAndAssignToDutyGroup(bookingId: String) {
+        if (currentRole != "admin") {
+            toast("Only Admin can approve and assign bookings.")
+            return
+        }
+        val bookingRef = db.collection("bookings").document(bookingId)
+        bookingRef.get().addOnSuccessListener { booking ->
+            if (!booking.exists() || booking.getString("status") != "Pending") {
+                toast("This booking is no longer pending.")
+                renderBookingApprovals()
+                return@addOnSuccessListener
+            }
+            val institution = booking.getString("institutionName").orEmpty().lowercase(Locale.ROOT)
+            val institutionGroups = when {
+                institution.contains("anjuman") -> listOf(
+                    "anjuman_school_morning" to "ANJUMAN SCHOOL GROUP • MORNING",
+                    "anjuman_school_afternoon" to "ANJUMAN SCHOOL GROUP • AFTERNOON"
+                )
+                institution.contains("siet") -> listOf(
+                    "siet_college_morning" to "SIET-COLLEGE GROUP • MORNING",
+                    "siet_college_afternoon" to "SIET-COLLEGE GROUP • AFTERNOON"
+                )
+                institution.contains("ahi") || institution.contains("al hira") || institution.contains("al-hira") -> listOf(
+                    "ahi_academy_morning" to "AHI ACADEMY GROUP • MORNING",
+                    "ahi_academy_afternoon" to "AHI ACADEMY GROUP • AFTERNOON"
+                )
+                else -> emptyList()
+            }
+            if (institutionGroups.isEmpty()) {
+                updateBookingStatus(bookingId, "Approved")
+                return@addOnSuccessListener
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Choose duty group")
+                .setItems(institutionGroups.map { it.second }.toTypedArray()) { _, which ->
+                    val (groupKey, groupTitle) = institutionGroups[which]
+                    val groupRef = db.collection("dutyGroupControls").document(groupKey)
+                    val studentRef = groupRef.collection("students").document(bookingId)
+                    groupRef.collection("students").get().addOnSuccessListener { currentStudents ->
+                        studentRef.get().addOnSuccessListener { existingStudent ->
+                            if (!existingStudent.exists() && currentStudents.size() >= 10) {
+                                toast("This duty group already has 10 students. Choose the other shift or free a place.")
+                                return@addOnSuccessListener
+                            }
+                            val parentUid = booking.getString("parentUid").orEmpty()
+                            if (parentUid.isBlank()) {
+                                toast("Booking has no linked Parent account. Please check the booking details.")
+                                return@addOnSuccessListener
+                            }
+                            val nowTime = Timestamp.now()
+                            val student = hashMapOf<String, Any>(
+                                "studentName" to booking.getString("passengerName").orEmpty().ifBlank { "Passenger" },
+                                "parentName" to booking.getString("parentName").orEmpty().ifBlank { "Parent" },
+                                "parentPhone" to booking.getString("contactNumber").orEmpty(),
+                                "pickupAddress" to booking.getString("pickupAddress").orEmpty(),
+                                "pickupMapUrl" to "",
+                                "dropAddress" to booking.getString("dropAddress").orEmpty(),
+                                "dropMapUrl" to "",
+                                "pickupTime" to booking.getString("pickupTime").orEmpty(),
+                                "dropTime" to booking.getString("dropTime").orEmpty(),
+                                "parentUid" to parentUid,
+                                "source" to "booking",
+                                "bookingId" to bookingId,
+                                "active" to true,
+                                "createdBy" to (auth.currentUser?.uid ?: ""),
+                                "createdAt" to nowTime,
+                                "updatedAt" to nowTime
+                            )
+                            val batch = db.batch()
+                            batch.set(studentRef, student, com.google.firebase.firestore.SetOptions.merge())
+                            batch.set(groupRef, mapOf(
+                                "dutyKey" to groupKey,
+                                "dutyTitle" to groupTitle,
+                                "updatedBy" to (auth.currentUser?.uid ?: ""),
+                                "updatedAt" to nowTime
+                            ), com.google.firebase.firestore.SetOptions.merge())
+                            batch.update(bookingRef, mapOf(
+                                "status" to "Approved",
+                                "reviewedBy" to (auth.currentUser?.uid ?: ""),
+                                "reviewedAt" to nowTime,
+                                "groupKey" to groupKey,
+                                "groupTitle" to groupTitle,
+                                "groupStudentId" to bookingId,
+                                "assignedToGroupAt" to nowTime,
+                                "updatedAt" to nowTime
+                            ))
+                            batch.commit().addOnSuccessListener {
+                                toast("Booking approved and added to $groupTitle.")
+                                renderDutyGroup(groupKey, groupTitle)
+                            }.addOnFailureListener { error ->
+                                toast("Booking/group assignment failed: ${error.localizedMessage}")
+                            }
+                        }.addOnFailureListener { error ->
+                            toast("Could not check existing student: ${error.localizedMessage}")
+                        }
+                    }.addOnFailureListener { error ->
+                        toast("Could not check group capacity: ${error.localizedMessage}")
+                    }
+                }
+                .setNegativeButton("CANCEL", null)
+                .show()
+        }.addOnFailureListener { error ->
+            toast("Unable to load booking: ${error.localizedMessage}")
         }
     }
 
