@@ -68,7 +68,7 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountStatusUpdatedAt']) || request.resource.data.accountStatusUpdatedAt is timestamp)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountStatusUpdatedBy']) || request.resource.data.accountStatusUpdatedBy == request.auth.uid)
         )
-        || (signedIn()
+        || (activeAccount()
           && request.auth.uid == userId
           && request.resource.data.role == resource.data.role
           && request.resource.data.uid == resource.data.uid
