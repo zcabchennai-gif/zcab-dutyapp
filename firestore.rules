@@ -143,6 +143,25 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['driverUid']) || request.resource.data.driverUid is string)
         && (!request.resource.data.keys().hasAny(['driverName']) || request.resource.data.driverName is string);
       allow delete: if isAdmin();
+      allow update: if activeAccount()
+        && request.auth.uid == resource.data.driverUid
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt'])
+            && request.resource.data.groupTripActive is bool
+            && request.resource.data.groupTripUpdatedAt is timestamp
+            && (!request.resource.data.groupTripActive || resource.data.enabled == true)
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['groupTripStartedAt']) || request.resource.data.groupTripStartedAt is timestamp))
+          ||
+          (resource.data.groupTripActive == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverLat', 'driverLng', 'driverSpeedKmh', 'groupLocationUpdatedAt'])
+            && request.resource.data.driverLat is number
+            && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90
+            && request.resource.data.driverLng is number
+            && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180
+            && request.resource.data.driverSpeedKmh is number
+            && request.resource.data.driverSpeedKmh >= 0
+            && request.resource.data.groupLocationUpdatedAt is timestamp)
+        );
     }
 
     // Driver-owned progress for completion and preferred duty ordering.
