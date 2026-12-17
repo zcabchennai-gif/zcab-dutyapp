@@ -1084,6 +1084,13 @@ class MainActivity : ComponentActivity() {
                             if (completed) Color.rgb(91, 105, 96) else if (groupEnabled) Color.GREEN else Color.rgb(91, 105, 96),
                             true
                         ))
+                        if (!completed && groupEnabled) {
+                            groupCard.addView(dutyOutlineButton("START LIVE VEHICLE SHARING") { requestGroupGpsForDuty(key, group.getString("dutyTitle") ?: key) }, LinearLayout.LayoutParams(-1, dp(42)))
+                            groupCard.addView(space(5))
+                            groupCard.addView(dutyOutlineButton("VIEW LIVE VEHICLE MAP") { showLiveVehicleMap(group.getString("dutyTitle") ?: key, group.reference) }, LinearLayout.LayoutParams(-1, dp(42)))
+                            groupCard.addView(space(5))
+                            groupCard.addView(dutyOutlineButton("STOP LIVE VEHICLE SHARING") { stopGroupGpsSharing(key) }, LinearLayout.LayoutParams(-1, dp(42)))
+                        }
                         if (completed) {
                             groupCard.addView(label("Completed duties are faded and moved below active duties.", 11f, Color.rgb(91, 105, 96)))
                         } else if (!groupEnabled) {
