@@ -22,14 +22,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFF050706)
+private val ZCabPageBg = Color(0xF2FFFFFF)
 private val ZCabWhite = Color(0xFFFFFFFF)
 private val ZCabGreen = Color(0xFF00C853)
-private val ZCabGreenLight = Color(0xFF06351C)
-private val ZCabBlack = Color(0xFFFFFFFF)
-private val ZCabMuted = Color(0xFFCBD5CE)
+private val ZCabGreenLight = Color(0xFFE8F7EE)
+private val ZCabBlack = Color(0xFF111827)
+private val ZCabMuted = Color(0xFF374151)
 private val ZCabBorder = Color(0xFF00C853)
-private val ZCabRed = Color(0xFF00C853)
+private val ZCabRed = Color(0xFF16834C)
 
 data class ZCabUserItem(
     val uid: String,
@@ -87,7 +87,7 @@ fun ZCabDutyDashboardScreen(
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = Color(0xFF101512), shape = RoundedCornerShape(14.dp),
+        Surface(color = Color(0xE6FFFFFF), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -151,7 +151,7 @@ fun ZCabDutyDashboardScreen(
                     InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
                 } else {
                     assignedDutyGroups.forEach { group ->
-                        Surface(color = Color(0xFF101512), shape = RoundedCornerShape(12.dp),
+                        Surface(color = Color(0xE6FFFFFF), shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
