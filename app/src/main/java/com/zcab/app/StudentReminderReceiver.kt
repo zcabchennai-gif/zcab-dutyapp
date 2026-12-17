@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Calendar
 
 object StudentReminderScheduler {
@@ -84,6 +85,20 @@ class StudentReminderReceiver : BroadcastReceiver() {
             NotificationManagerCompat.from(context).notify((groupKey + "|" + studentName).hashCode(), notification)
         } catch (_: SecurityException) {
             // Android 13+ notification permission may be denied by the user.
+        }
+        val groupKey = intent.getStringExtra("groupKey")
+        val studentId = intent.getStringExtra("studentId")
+        if (!groupKey.isNullOrBlank() && !studentId.isNullOrBlank()) {
+            FirebaseFirestore.getInstance().collection("dutyGroupControls").document(groupKey)
+                .collection("students").document(studentId).get()
+                .addOnSuccessListener { student ->
+                    val enabled = student.getBoolean("reminderEnabled") == true
+                    val time = student.getString("reminderTime").orEmpty()
+                    val name = student.getString("studentName") ?: studentName
+                    if (enabled && time.isNotBlank()) {
+                        StudentReminderScheduler.schedule(context, groupKey, studentId, name, time)
+                    }
+                }
         }
     }
 }
