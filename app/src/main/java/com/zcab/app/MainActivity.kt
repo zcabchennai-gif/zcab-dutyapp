@@ -1159,24 +1159,45 @@ class MainActivity : ComponentActivity() {
                                 val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                 val dropUrl = student.getString("dropMapUrl").orEmpty()
                                 val contactRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                                contactRow.addView(dutyOutlineButton("CALL PARENT") {
-                                    if (parentPhone.isBlank()) toast("Parent phone number is not saved.")
-                                    else try { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$parentPhone"))) }
-                                    catch (_: Exception) { toast("Phone dialler is unavailable.") }
-                                }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                contactRow.addView(dutyOutlineButton("☎ CALL") {
+                                    val phoneDigits = parentPhone.filter { it.isDigit() }
+                                    if (phoneDigits.isBlank()) toast("Parent phone number is missing. Update this student's details.")
+                                    else try {
+                                        val dial = Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phoneDigits"))
+                                        if (dial.resolveActivity(packageManager) != null) startActivity(dial)
+                                        else toast("No phone dialler app is installed.")
+                                    } catch (error: Exception) { toast("Call could not open: ${error.localizedMessage}") }
+                                }, LinearLayout.LayoutParams(0, dp(40), 1f))
                                 contactRow.addView(space(4))
                                 contactRow.addView(dutyOutlineButton("WHATSAPP") {
-                                    if (parentPhone.isBlank()) toast("Parent phone number is not saved.")
-                                    else {
-                                        val digits = parentPhone.filter { it.isDigit() }
-                                        val wa = android.net.Uri.parse("https://wa.me/$digits")
-                                        try { startActivity(Intent(Intent.ACTION_VIEW, wa)) }
-                                        catch (_: Exception) { toast("WhatsApp is unavailable.") }
+                                    val digits = parentPhone.filter { it.isDigit() }
+                                    val international = when {
+                                        digits.length == 10 -> "91$digits"
+                                        digits.startsWith("0") && digits.length == 11 -> "91" + digits.drop(1)
+                                        else -> digits
                                     }
-                                }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    if (international.length < 11) toast("Save a valid parent mobile number with country code.")
+                                    else {
+                                        val waUri = android.net.Uri.parse("https://wa.me/$international")
+                                        val waIntent = Intent(Intent.ACTION_VIEW, waUri)
+                                        try {
+                                            waIntent.setPackage("com.whatsapp")
+                                            if (waIntent.resolveActivity(packageManager) != null) startActivity(waIntent)
+                                            else {
+                                                waIntent.setPackage(null)
+                                                if (waIntent.resolveActivity(packageManager) != null) startActivity(waIntent)
+                                                else toast("Install WhatsApp to message this parent.")
+                                            }
+                                        } catch (error: Exception) { toast("WhatsApp could not open: ${error.localizedMessage}") }
+                                    }
+                                }, LinearLayout.LayoutParams(0, dp(40), 1f))
                                 row.addView(contactRow)
                                 row.addView(space(4))
-                                row.addView(dutyOutlineButton("HOME PICKUP NAVIGATION") { openScheduleLocation(pickupUrl, "home pickup") }.apply { isEnabled = groupEnabled && pickupUrl.isNotBlank() }, LinearLayout.LayoutParams(-1, dp(38)))
+                                row.addView(dutyOutlineButton("🏠 HOME NAVIGATION") { openScheduleLocation(pickupUrl, "home pickup") }.apply { isEnabled = groupEnabled && pickupUrl.isNotBlank() }, LinearLayout.LayoutParams(-1, dp(40)))
+                                row.addView(space(4))
+                                row.addView(dutyOutlineButton("🔔 SET NEXT PICKUP ALERT") {
+                                    showStudentReminderDialog(student.reference, studentName, pickupTime)
+                                }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
                                     val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
@@ -1187,7 +1208,7 @@ class MainActivity : ComponentActivity() {
                                 row.addView(space(4))
                                 row.addView(label("SCHOOL / COLLEGE DROP • $dropTime", 12f, Color.rgb(17, 24, 39), true))
                                 row.addView(label(student.getString("dropAddress").orEmpty(), 11f, Color.rgb(75, 85, 99)))
-                                row.addView(dutyOutlineButton("SCHOOL / COLLEGE NAVIGATION") { openScheduleLocation(dropUrl, "school / college drop") }.apply { isEnabled = groupEnabled && dropUrl.isNotBlank() }, LinearLayout.LayoutParams(-1, dp(38)))
+                                row.addView(dutyOutlineButton("🏫 SCHOOL NAVIGATION") { openScheduleLocation(dropUrl, "school / college drop") }.apply { isEnabled = groupEnabled && dropUrl.isNotBlank() }, LinearLayout.LayoutParams(-1, dp(38)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
                                     student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
@@ -1210,6 +1231,47 @@ class MainActivity : ComponentActivity() {
                 list.addView(empty("Unable to load assigned groups: " + e.localizedMessage))
             }
     }
+    private fun showStudentReminderDialog(studentRef: com.google.firebase.firestore.DocumentReference, studentName: String, existingTime: String) {
+        val calendar = java.util.Calendar.getInstance()
+        val timeParts = existingTime.trim().replace(".", "").split(" ")
+        val clock = timeParts.firstOrNull()?.split(":")
+        if (clock != null && clock.size >= 2) {
+            val hour = clock[0].toIntOrNull()
+            val minute = clock[1].toIntOrNull()
+            if (hour != null && minute != null) {
+                calendar.set(java.util.Calendar.HOUR_OF_DAY, if (timeParts.getOrNull(1)?.equals("PM", true) == true && hour < 12) hour + 12 else if (timeParts.getOrNull(1)?.equals("AM", true) == true && hour == 12) 0 else hour)
+                calendar.set(java.util.Calendar.MINUTE, minute)
+            }
+        }
+        android.app.TimePickerDialog(this, { _, hourOfDay, minute ->
+            val next = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, hourOfDay)
+                set(java.util.Calendar.MINUTE, minute)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1)
+            }
+            val reminderText = String.format(Locale.getDefault(), "%02d:%02d", hourOfDay, minute)
+            studentRef.update(mapOf("nextPickupReminderTime" to reminderText, "nextPickupReminderAt" to Timestamp(Date(next.timeInMillis)), "nextPickupReminderEnabled" to true, "updatedAt" to Timestamp.now()))
+                .addOnSuccessListener {
+                    scheduleStudentPickupReminder(studentRef.id, studentName, next.timeInMillis)
+                    toast("Next pickup alert set for $reminderText")
+                }
+                .addOnFailureListener { error -> toast("Reminder save failed: ${error.localizedMessage}") }
+        }, calendar.get(java.util.Calendar.HOUR_OF_DAY), calendar.get(java.util.Calendar.MINUTE), false).show()
+    }
+
+    private fun scheduleStudentPickupReminder(studentId: String, studentName: String, triggerAt: Long) {
+        val alarmManager = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
+        val intent = Intent(this, com.zcab.app.DutyReminderReceiver::class.java).apply {
+            putExtra("studentId", studentId)
+            putExtra("studentName", studentName)
+        }
+        val pending = android.app.PendingIntent.getBroadcast(this, studentId.hashCode(), intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        alarmManager.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pending)
+    }
+
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
         return Button(this).apply {
             text = textValue
