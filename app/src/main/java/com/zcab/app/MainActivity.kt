@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private var pendingGpsGroupTitle: String = ""
     private var pendingPhoneCall: String? = null
     private var parentNoticeListener: ListenerRegistration? = null
+    private var parentGroupDutiesListener: ListenerRegistration? = null
     private var dutyHistoryListener: ListenerRegistration? = null
     private val seenGroupNotices = mutableSetOf<String>()
 
@@ -240,6 +241,7 @@ class MainActivity : ComponentActivity() {
         studentRosterListeners.clear()
         assignedDutyGroupsListener?.remove()
         parentNoticeListener?.remove()
+        parentGroupDutiesListener?.remove()
         super.onDestroy()
     }
 
@@ -2411,46 +2413,51 @@ class MainActivity : ComponentActivity() {
     }
     private fun renderParentGroupDuties(container: LinearLayout) {
         val uid = auth.currentUser?.uid ?: return
+        parentGroupDutiesListener?.remove()
         container.addView(label("MY CHILDREN'S GROUP DUTIES", 15f, gold, true))
-        container.addView(label("Pickup/drop schedule and group progress shared by Admin and Driver.", 12f, Color.rgb(91, 105, 96)))
+        container.addView(label("Live pickup/drop updates, assigned driver and child tracking.", 12f, Color.rgb(91, 105, 96)))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
-        db.collection("dutyGroupControls").get().addOnSuccessListener { groups ->
-            list.removeAllViews()
-            if (groups.documents.isEmpty()) { list.addView(empty("No group duties are available yet.")); return@addOnSuccessListener }
-            var pending = groups.documents.size
-            var found = 0
-            groups.documents.forEach { group ->
-                group.reference.collection("students").whereEqualTo("parentUid", uid).get()
-                    .addOnSuccessListener { students ->
-                        students.documents.filter { it.getBoolean("active") != false }.forEach { student ->
-                            found++
-                            val item = card()
-                            item.addView(label(student.getString("studentName") ?: "Student", 16f, gold, true))
-                            item.addView(label(group.getString("dutyTitle") ?: group.id, 12f, Color.rgb(28, 43, 34), true))
-                            item.addView(label("Assigned driver: " + (group.getString("driverName") ?: "Not assigned"), 12f, Color.rgb(91, 105, 96)))
-                            item.addView(dutyOutlineButton("FOLLOW LIVE VEHICLE ON MAP") { showLiveVehicleMap(group.getString("dutyTitle") ?: group.id, group.reference) }, LinearLayout.LayoutParams(-1, dp(42)))
-                            item.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 12f, Color.rgb(91, 105, 96)))
-                            item.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 12f, Color.rgb(91, 105, 96)))
-                            item.addView(label("Pickup status: " + (student.getString("pickupStatus") ?: "Waiting for pickup"), 12f, gold, true))
-                            item.addView(label("Drop status: " + (student.getString("dropStatus") ?: "Waiting for drop-off"), 12f, gold, true))
-                            group.getString("driverPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
-                                item.addView(dutyOutlineButton("CALL DRIVER") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(40)))
-                            }
-                            list.addView(item); list.addView(space(8))
+        parentGroupDutiesListener = db.collectionGroup("students")
+            .whereEqualTo("parentUid", uid)
+            .addSnapshotListener { snapshot, error ->
+                list.removeAllViews()
+                if (error != null) {
+                    list.addView(empty("Unable to sync your child's group duties: " + error.localizedMessage))
+                    return@addSnapshotListener
+                }
+                val students = snapshot?.documents.orEmpty().filter { it.getBoolean("active") != false }
+                if (students.isEmpty()) {
+                    list.addView(empty("No group students are linked to this Parent account yet. Ask Admin to approve your booking and add it to Anjuman Morning or Afternoon."))
+                    return@addSnapshotListener
+                }
+                students.sortedBy { it.getString("pickupTime").orEmpty() }.forEachIndexed { index, student ->
+                    val groupRef = student.reference.parent.parent ?: return@forEachIndexed
+                    groupRef.get().addOnSuccessListener { group ->
+                        if (!group.exists() || !student.exists()) return@addOnSuccessListener
+                        val groupTitle = group.getString("dutyTitle") ?: group.id
+                        val item = card()
+                        item.addView(label("${index + 1}. " + (student.getString("studentName") ?: "Student"), 16f, gold, true))
+                        item.addView(label(groupTitle + " • " + (student.getString("shiftName") ?: ""), 12f, Color.rgb(28, 43, 34), true))
+                        item.addView(label("Assigned driver: " + (group.getString("driverName") ?: "Not assigned"), 12f, Color.rgb(91, 105, 96)))
+                        val scheduleTime = student.getString("pickupTime").orEmpty().ifBlank { group.getString("scheduleTime").orEmpty() }
+                        item.addView(label("Every day • Pickup: " + scheduleTime + " • " + student.getString("pickupAddress").orEmpty(), 12f, Color.rgb(91, 105, 96)))
+                        item.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 12f, Color.rgb(91, 105, 96)))
+                        item.addView(label("Pickup status: " + (student.getString("pickupStatus") ?: "Waiting for pickup"), 12f, gold, true))
+                        item.addView(label("Drop status: " + (student.getString("dropStatus") ?: "Waiting for drop-off"), 12f, gold, true))
+                        item.addView(dutyOutlineButton("FOLLOW LIVE VEHICLE ON MAP") {
+                            showLiveVehicleMap(groupTitle, groupRef)
+                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                        group.getString("driverPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
+                            item.addView(dutyOutlineButton("CALL DRIVER") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(40)))
                         }
-                        pending--
-                        if (pending == 0 && found == 0) list.addView(empty("No group students are linked to this parent account yet. Ask Admin to verify the parent phone against the booking account."))
+                        list.addView(item)
+                        list.addView(space(8))
+                    }.addOnFailureListener { e ->
+                        toast("Could not load assigned group details: " + e.localizedMessage)
                     }
-                    .addOnFailureListener { error ->
-                        pending--
-                        if (pending == 0 && found == 0) list.addView(empty("Unable to load group duties: " + error.localizedMessage))
-                    }
+                }
             }
-        }.addOnFailureListener { error ->
-            list.removeAllViews()
-            list.addView(empty("Unable to load group duties: " + error.localizedMessage))
-        }
     }
 
     private fun listenForParentGroupNotices() {
