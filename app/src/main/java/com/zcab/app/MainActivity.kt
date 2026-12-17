@@ -253,6 +253,7 @@ class MainActivity : ComponentActivity() {
                     auth.signOut()
                     renderAuth("Account profile is missing. Contact the Z-CAB administrator.")
                 } else {
+                    if (doc.getBoolean("accountEnabled") == false) { currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty(); renderAccountDisabled(); return@addOnSuccessListener }
                     currentRole = doc.getString("role") ?: "pending"
                     currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
                     currentDriverId = doc.getString("driverId")?.trim()?.takeIf { it.isNotBlank() }
@@ -267,6 +268,15 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    private fun renderAccountDisabled() {
+        currentWorkspace = "Account Disabled"
+        renderShell("ACCOUNT DISABLED", "This Z-CAB account is currently disabled by Admin.", false)
+        body.addView(label("Access to bookings, trips and live vehicle tracking is paused.", 14f, Color.rgb(91, 105, 96)))
+        body.addView(space(16))
+        body.addView(button("CALL ADMIN • 9940071351").apply { setOnClickListener { dialPhone("9940071351") } }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(10))
+        body.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } }, LinearLayout.LayoutParams(-1, dp(48)))
+    }
     private fun renderPending() {
         renderShell("Approval pending", "Your account has been created.", false)
         body.addView(label("Hello, $currentName", 18f, Color.rgb(28, 43, 34), true))
@@ -461,6 +471,7 @@ class MainActivity : ComponentActivity() {
                         body.addView(list)
                         listenTrips(list, "admin")
                     },
+                    onCallAdmin = { dialPhone("9940071351") },
                     onSignOut = { signOut() }
                 )
             }
@@ -1843,7 +1854,9 @@ class MainActivity : ComponentActivity() {
         }
         val changes = hashMapOf<String, Any>(
             "role" to role,
-            "approvedAt" to approvedAt
+            "approvedAt" to approvedAt,
+            "accountEnabled" to (role != "pending"),
+            "accountStatusUpdatedAt" to Timestamp.now()
         )
         db.collection("users").document(uid).update(changes)
             .addOnSuccessListener {
