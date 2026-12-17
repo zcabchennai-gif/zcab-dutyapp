@@ -1172,6 +1172,9 @@ class MainActivity : ComponentActivity() {
                                     val reminderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                                     val reminderTime = student.getString("reminderTime").orEmpty()
                                     val reminderLabel = label(if (reminderTime.isBlank()) "TIME: Not set" else "TIME: $reminderTime", 10f, Color.rgb(35, 48, 40), true)
+                                    if (student.getBoolean("reminderEnabled") == true && reminderTime.isNotBlank()) {
+                                        StudentReminderScheduler.schedule(this, key, student.id, studentName, reminderTime)
+                                    }
                                     reminderRow.addView(reminderLabel, LinearLayout.LayoutParams(0, dp(36), 1f))
                                     val reminderButton = dutyOutlineButton("🔔 REMINDER") {
                                         val current = java.util.Calendar.getInstance()
@@ -1184,7 +1187,8 @@ class MainActivity : ComponentActivity() {
                                                 "updatedAt" to Timestamp.now()
                                             )).addOnSuccessListener {
                                                 reminderLabel.text = "TIME: $chosen"
-                                                toast("Reminder time saved for $studentName")
+                                                StudentReminderScheduler.schedule(this@MainActivity, key, student.id, studentName, chosen)
+                                                toast("Reminder scheduled for $studentName at $chosen")
                                             }.addOnFailureListener { e -> toast("Reminder save failed: " + e.localizedMessage) }
                                         }, current.get(java.util.Calendar.HOUR_OF_DAY), current.get(java.util.Calendar.MINUTE), false).show()
                                     }
