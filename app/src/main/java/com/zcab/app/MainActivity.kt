@@ -464,6 +464,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun renderHome() {
+        dutyHistoryListener?.remove()
+        dutyHistoryListener = null
         currentWorkspace = "Dashboard"
         listenAssignedDutyGroups()
         tripListener?.remove()
@@ -2424,6 +2426,7 @@ class MainActivity : ComponentActivity() {
                     base["studentName"] = student.getString("studentName").orEmpty()
                     base["parentName"] = student.getString("parentName").orEmpty()
                     base["parentPhone"] = student.getString("parentPhone").orEmpty()
+                    base["parentUid"] = student.getString("parentUid").orEmpty()
                     base["attendanceStatus"] = student.getString("attendanceStatus").orEmpty()
                     base["pickupStatus"] = student.getString("pickupStatus").orEmpty()
                     base["dropStatus"] = student.getString("dropStatus").orEmpty()
@@ -2456,6 +2459,21 @@ class MainActivity : ComponentActivity() {
         body.addView(button("CREATE CLOUD BACKUP NOW").apply {
             setOnClickListener { createDutyCloudBackup(this) }
         }, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(6))
+        body.addView(label("RECENT CLOUD BACKUPS", 13f, Color.rgb(22, 132, 76), true))
+        val backupList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(backupList)
+        db.collection("dutyBackups").orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(10)
+            .get().addOnSuccessListener { backups ->
+                backupList.removeAllViews()
+                if (backups.isEmpty) backupList.addView(empty("No cloud backups created yet."))
+                backups.documents.forEach { backup ->
+                    val created = backup.getTimestamp("createdAt")?.toDate()?.let {
+                        java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(it)
+                    } ?: "Date unavailable"
+                    backupList.addView(label("Backup • $created • ${backup.getString("status") ?: "saved"}", 10f, Color.rgb(91, 105, 96), true))
+                }
+            }.addOnFailureListener { e -> backupList.addView(empty("Backup list unavailable: " + e.localizedMessage)) }
         body.addView(space(10))
         body.addView(label("STUDENT & DUTY EVENT HISTORY", 14f, Color.rgb(22, 132, 76), true))
         val historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -2481,6 +2499,11 @@ class MainActivity : ComponentActivity() {
                         item.addView(label("Drop: " + event.getString("dropTime").orEmpty() + " • " + event.getString("dropAddress").orEmpty(), 10f, Color.rgb(91, 105, 96)))
                     val whenAt = event.getTimestamp("eventAt")?.toDate()?.let { java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(it) } ?: "Time unavailable"
                     item.addView(label("Updated: $whenAt", 10f, Color.rgb(91, 105, 96)))
+                    val eventLat = event.getDouble("eventLatitude") ?: 0.0
+                    val eventLng = event.getDouble("eventLongitude") ?: 0.0
+                    if (eventLat != 0.0 || eventLng != 0.0) {
+                        item.addView(label("Last GPS at event: %.5f, %.5f".format(Locale.US, eventLat, eventLng), 10f, Color.rgb(91, 105, 96)))
+                    }
                     historyList.addView(item)
                     historyList.addView(space(5))
                 }
