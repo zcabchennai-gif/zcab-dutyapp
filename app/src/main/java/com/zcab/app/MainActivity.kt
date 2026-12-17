@@ -610,7 +610,7 @@ class MainActivity : ComponentActivity() {
             val driverStatus = label("Assigned driver: Loading…", 11f, Color.rgb(91, 105, 96))
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val enabled = Switch(this).apply { text = "DUTY GROUP ON / OFF"; setTextColor(Color.rgb(28, 43, 34)) }
+            val enabled = Switch(this).apply { text = "DUTY GROUP OFF"; setTextColor(Color.rgb(190, 35, 45)) }
             controls.addView(enabled, LinearLayout.LayoutParams(0, dp(48), 1f))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
@@ -658,8 +658,12 @@ class MainActivity : ComponentActivity() {
             groupRef.get().addOnSuccessListener { doc ->
                 enabled.setOnCheckedChangeListener(null)
                 enabled.isChecked = doc.getBoolean("enabled") == true
+                enabled.text = if (enabled.isChecked) "DUTY GROUP ON" else "DUTY GROUP OFF"
+                enabled.setTextColor(if (enabled.isChecked) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                 driverStatus.text = "Assigned driver: " + (doc.getString("driverName") ?: "Not set")
                 enabled.setOnCheckedChangeListener { _, next ->
+                    enabled.text = if (next) "DUTY GROUP ON" else "DUTY GROUP OFF"
+                    enabled.setTextColor(if (next) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                     saveDutyGroupControl(groupRef, key, title, next, null, enabled, driverStatus)
                 }
             }.addOnFailureListener { e -> toast("Group settings failed: " + e.localizedMessage) }
@@ -909,6 +913,7 @@ class MainActivity : ComponentActivity() {
             ref.set(payload, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener {
                 control.text = if (enabled) "DUTY GROUP ON" else "DUTY GROUP OFF"
+                control.setTextColor(if (enabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                 if (driver != null) assigned.text = "Assigned driver: ${driver.display()}"
                 toast("$groupTitle: ${if (enabled) "ON" else "OFF"}")
             }
@@ -916,6 +921,7 @@ class MainActivity : ComponentActivity() {
                 control.setOnCheckedChangeListener(null)
                 control.isChecked = !enabled
                 control.text = if (!enabled) "DUTY GROUP ON" else "DUTY GROUP OFF"
+                control.setTextColor(if (!enabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                 control.setOnCheckedChangeListener { _, next ->
                     saveDutyGroupControl(ref, groupKey, groupTitle, next, driver, control, assigned)
                 }
