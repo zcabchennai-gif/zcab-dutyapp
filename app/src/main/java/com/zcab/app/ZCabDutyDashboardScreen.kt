@@ -22,14 +22,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFFF5F8F6)
+private val ZCabPageBg = Color(0xFF050706)
 private val ZCabWhite = Color(0xFFFFFFFF)
-private val ZCabGreen = Color(0xFF16834B)
-private val ZCabGreenLight = Color(0xFFEAF5EE)
-private val ZCabBlack = Color(0xFF17211B)
-private val ZCabMuted = Color(0xFF5B6960)
-private val ZCabBorder = Color(0xFFB8D8C4)
-private val ZCabRed = Color(0xFFD62828)
+private val ZCabGreen = Color(0xFF00C853)
+private val ZCabGreenLight = Color(0xFF06351C)
+private val ZCabBlack = Color(0xFFFFFFFF)
+private val ZCabMuted = Color(0xFFCBD5CE)
+private val ZCabBorder = Color(0xFF00C853)
+private val ZCabRed = Color(0xFF00C853)
 
 data class ZCabUserItem(
     val uid: String,
@@ -87,7 +87,7 @@ fun ZCabDutyDashboardScreen(
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp),
+        Surface(color = Color(0xFF101512), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -135,9 +135,9 @@ fun ZCabDutyDashboardScreen(
                         Text(if (isDutyOn) "DUTY ON" else "DUTY OFF", color = if (isDutyOn) ZCabGreen else ZCabRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = isDutyOn, onCheckedChange = onToggleDuty,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = ZCabRed, checkedTrackColor = ZCabRed.copy(alpha = 0.35f),
-                                uncheckedThumbColor = ZCabRed, uncheckedTrackColor = ZCabRed.copy(alpha = 0.20f),
-                                checkedBorderColor = ZCabRed, uncheckedBorderColor = ZCabRed
+                                checkedThumbColor = ZCabWhite, checkedTrackColor = ZCabGreen.copy(alpha = 0.65f),
+                                uncheckedThumbColor = ZCabWhite, uncheckedTrackColor = ZCabGreen.copy(alpha = 0.25f),
+                                checkedBorderColor = ZCabGreen, uncheckedBorderColor = ZCabGreen
                             ))
                     }
                 }
@@ -151,7 +151,7 @@ fun ZCabDutyDashboardScreen(
                     InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
                 } else {
                     assignedDutyGroups.forEach { group ->
-                        Surface(color = ZCabWhite, shape = RoundedCornerShape(12.dp),
+                        Surface(color = Color(0xFF101512), shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -179,7 +179,7 @@ fun ZCabDutyDashboardScreen(
 
 @Composable
 private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, onClick: () -> Unit) {
-    Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp),
+    Surface(color = Color(0xFF101512), shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().aspectRatio(1f).clickable(onClick = onClick)) {
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(symbol, color = ZCabGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -204,7 +204,7 @@ private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
 
 @Composable
 private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(color = ZCabWhite, shape = RoundedCornerShape(11.dp),
+    Surface(color = Color(0xFF101512), shape = RoundedCornerShape(11.dp),
         border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = ZCabGreen, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
