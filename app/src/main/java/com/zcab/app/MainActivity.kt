@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -41,8 +42,23 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
+    private var pendingBackupJson: String = ""
+    private val backupExportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) {
+            toast("Backup export cancelled.")
+        } else {
+            try {
+                contentResolver.openOutputStream(uri)?.use { it.write(pendingBackupJson.toByteArray(Charsets.UTF_8)) }
+                toast("Z-CAB backup exported successfully.")
+            } catch (error: Exception) {
+                toast("Backup export failed: ${error.localizedMessage}")
+            }
+        }
+    }
     private val gold = Color.rgb(22, 163, 74)
     private val background = Color.rgb(255, 255, 255)
     private val panel = Color.rgb(240, 249, 242)
@@ -427,6 +443,7 @@ class MainActivity : ComponentActivity() {
                     onOpenBookingApprovals = { renderBookingApprovals() },
                     onOpenUserApprovals = { renderUserApprovals() },
                     onManageDutyGroups = { renderDutyManagement() },
+                    onOpenHistoryBackup = { renderHistoryBackup() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
                         renderShell("All cloud trips", "Admin trip monitoring and management.", true)
@@ -438,6 +455,139 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+
+    private fun renderHistoryBackup() {
+        currentWorkspace = "History & Backup"
+        renderShell("DUTY HISTORY • BACKUP • N2N", "Cloud records for Admin, Driver and Parent accounts.", true)
+        body.addView(label("ALL DUTY HISTORY", 15f, gold, true))
+        body.addView(label("Completed and active cloud trips are shown from the existing trips collection. Group student cards below are current roster records, not past attendance events.", 12f, Color.rgb(75, 85, 99)))
+        val history = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(history)
+        val uid = auth.currentUser?.uid ?: return
+        var tripsQuery: Query = db.collection("trips").orderBy("createdAt", Query.Direction.DESCENDING)
+        if (currentRole == "driver") tripsQuery = db.collection("trips").whereEqualTo("driverUid", uid).orderBy("createdAt", Query.Direction.DESCENDING)
+        if (currentRole == "parent" || currentRole == "student") tripsQuery = db.collection("trips").whereEqualTo("parentUid", uid).orderBy("createdAt", Query.Direction.DESCENDING)
+        tripsQuery.get().addOnSuccessListener { snap ->
+            history.removeAllViews()
+            val docs = snap.documents
+            history.addView(label("${docs.size} TRIP RECORDS", 12f, gold, true))
+            if (docs.isEmpty()) history.addView(empty("No trip history is available for this account yet."))
+            docs.forEach { doc ->
+                val item = card()
+                item.addView(label(doc.getString("child") ?: "Passenger", 14f, Color.rgb(17, 24, 39), true))
+                item.addView(label(doc.getString("route") ?: "Route not recorded", 12f, Color.rgb(75, 85, 99)))
+                item.addView(label("Driver: ${doc.getString("driverName") ?: "Not assigned"}", 12f, Color.rgb(75, 85, 99)))
+                item.addView(label("Pickup: ${doc.getString("pickup") ?: "Not set"}", 12f, Color.rgb(75, 85, 99)))
+                item.addView(label("Status: ${doc.getString("status") ?: "Assigned"} • Step ${doc.getLong("step") ?: 0L}/4", 12f, gold, true))
+                val created = doc.getTimestamp("createdAt")?.toDate()
+                if (created != null) item.addView(label("Created: ${formatIst(created)}", 11f, Color.rgb(75, 85, 99)))
+                val updated = doc.getTimestamp("updatedAt")?.toDate()
+                if (updated != null) item.addView(label("Last update: ${formatIst(updated)}", 11f, Color.rgb(75, 85, 99)))
+                history.addView(item); history.addView(space(8))
+            }
+        }.addOnFailureListener { error ->
+            history.removeAllViews()
+            history.addView(empty("Could not load history: ${error.localizedMessage}"))
+        }
+
+        body.addView(space(14))
+        body.addView(label("BACKUP CENTRE", 15f, gold, true))
+        body.addView(label(if (currentRole == "admin") "Admin can export a JSON snapshot of trips, bookings, duty schedules, group controls and each group's current student roster." else "Backup export is restricted to Admin. Contact Admin for an account-wide backup." , 12f, Color.rgb(75, 85, 99)))
+        if (currentRole == "admin") {
+            body.addView(button("EXPORT ALL CLOUD DATA BACKUP (JSON)").apply {
+                setOnClickListener { exportZCabBackup() }
+            }, LinearLayout.LayoutParams(-1, dp(46)))
+        }
+
+        body.addView(space(14))
+        body.addView(label("N2N CLOUD SYNC", 15f, gold, true))
+        body.addView(label("Firestore queues offline writes and syncs them when a connection returns. This check waits for locally pending writes to reach the cloud; it does not create historical events that were never recorded.", 12f, Color.rgb(75, 85, 99)))
+        val syncStatus = label("SYNC STATUS: READY TO CHECK", 12f, gold, true)
+        body.addView(syncStatus)
+        body.addView(button("CHECK / SYNC PENDING CHANGES").apply {
+            setOnClickListener {
+                isEnabled = false
+                syncStatus.text = "SYNC STATUS: WAITING FOR CLOUD…"
+                db.waitForPendingWrites()
+                    .addOnSuccessListener {
+                        isEnabled = true
+                        syncStatus.text = "SYNC STATUS: ALL PENDING WRITES SYNCED"
+                        toast("Cloud sync check completed.")
+                    }
+                    .addOnFailureListener { error ->
+                        isEnabled = true
+                        syncStatus.text = "SYNC STATUS: NOT CONFIRMED"
+                        toast("Sync check failed: ${error.localizedMessage}")
+                    }
+            }
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+    }
+
+    private fun exportZCabBackup() {
+        if (currentRole != "admin") { toast("Admin access required for account-wide backup."); return }
+        val collections = listOf("trips", "bookings", "dutySchedules", "dutyGroupControls", "dutyFeatureSettings")
+        val root = JSONObject()
+        root.put("backupFormat", "zcab-firestore-export-v1")
+        root.put("createdAt", now())
+        root.put("createdBy", auth.currentUser?.uid ?: "")
+        val data = JSONObject()
+        fun readCollection(index: Int) {
+            if (index >= collections.size) {
+                root.put("collections", data)
+                val groups = data.optJSONArray("dutyGroupControls") ?: JSONArray()
+                readGroupStudents(groups, 0, data)
+                return
+            }
+            val name = collections[index]
+            db.collection(name).get().addOnSuccessListener { snapshot ->
+                val rows = JSONArray()
+                snapshot.documents.forEach { doc ->
+                    val row = JSONObject()
+                    row.put("documentId", doc.id)
+                    doc.data.orEmpty().forEach { (key, value) -> row.put(key, backupSafeValue(value)) }
+                    rows.put(row)
+                }
+                data.put(name, rows)
+                readCollection(index + 1)
+            }.addOnFailureListener { error -> toast("Backup stopped at $name: ${error.localizedMessage}") }
+        }
+        readCollection(0)
+    }
+
+    private fun readGroupStudents(groups: JSONArray, index: Int, data: JSONObject) {
+        if (index >= groups.length()) {
+            val backup = JSONObject().put("backupFormat", "zcab-firestore-export-v1")
+                .put("createdAt", now()).put("createdBy", auth.currentUser?.uid ?: "")
+                .put("collections", data)
+            pendingBackupJson = backup.toString(2)
+            backupExportLauncher.launch("zcab-backup-${System.currentTimeMillis()}.json")
+            return
+        }
+        val group = groups.optJSONObject(index) ?: run { readGroupStudents(groups, index + 1, data); return }
+        val groupId = group.optString("documentId")
+        if (groupId.isBlank()) { readGroupStudents(groups, index + 1, data); return }
+        db.collection("dutyGroupControls").document(groupId).collection("students").get()
+            .addOnSuccessListener { snapshot ->
+                val rows = JSONArray()
+                snapshot.documents.forEach { doc ->
+                    val row = JSONObject().put("documentId", doc.id)
+                    doc.data.orEmpty().forEach { (key, value) -> row.put(key, backupSafeValue(value)) }
+                    rows.put(row)
+                }
+                group.put("students", rows)
+                readGroupStudents(groups, index + 1, data)
+            }.addOnFailureListener { error -> toast("Student backup failed for $groupId: ${error.localizedMessage}") }
+    }
+
+    private fun backupSafeValue(value: Any?): Any? = when (value) {
+        null -> JSONObject.NULL
+        is com.google.firebase.Timestamp -> value.toDate().time
+        is Date -> value.time
+        is Map<*, *> -> JSONObject().also { obj -> value.forEach { (k, v) -> if (k is String) obj.put(k, backupSafeValue(v)) } }
+        is Iterable<*> -> JSONArray().also { arr -> value.forEach { arr.put(backupSafeValue(it)) } }
+        else -> value
     }
 
     private fun renderDutyManagement() {
