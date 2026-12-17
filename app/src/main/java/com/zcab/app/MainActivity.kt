@@ -2362,6 +2362,11 @@ class MainActivity : ComponentActivity() {
 
     private fun stopAllDriverGps() {
         val uid = auth.currentUser?.uid ?: return
+        db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get().addOnSuccessListener { groups ->
+            groups.documents.filter { it.getBoolean("groupTripActive") == true }.forEach { group ->
+                group.reference.update(mapOf("groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now()))
+            }
+        }
         db.collection("trips").whereEqualTo("driverUid", uid).get()
             .addOnSuccessListener { snapshot ->
                 snapshot.documents.filter { it.getLong("step") in listOf(1L, 2L) }.forEach { trip ->
