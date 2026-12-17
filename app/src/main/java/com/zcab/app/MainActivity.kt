@@ -1105,7 +1105,7 @@ class MainActivity : ComponentActivity() {
                         list.addView(groupCard, cardParams)
 
                         if (!groupEnabled || completed) return@forEachIndexed
-                        val studentListener = group.reference.collection("students").addSnapshotListener { students, studentError ->
+                        studentRosterListeners.add(group.reference.collection("students").addSnapshotListener { students, studentError ->
                             if (studentError != null) {
                                 roster.removeAllViews()
                                 roster.addView(empty("Unable to sync students: " + studentError.localizedMessage))
@@ -1290,8 +1290,7 @@ class MainActivity : ComponentActivity() {
                                     }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(38)))
                                 }
                             }
-                        }
-                        studentRosterListeners.add(studentListener)
+                        })
                     }
 
                     list.setOnDragListener { _, event ->
@@ -1314,7 +1313,7 @@ class MainActivity : ComponentActivity() {
                                     for (i in 0 until list.childCount) {
                                         val dutyKey = list.getChildAt(i).tag as? String ?: continue
                                         batch.set(progressCollection.document(dutyKey), mapOf(
-                                            "completed" to (progress[dutyKey]?.getBoolean("completed") == true),
+                                            "completed" to (progressSnapshot.documents.firstOrNull { it.id == dutyKey }?.getBoolean("completed") == true),
                                             "sortOrder" to i,
                                             "updatedAt" to Timestamp.now()
                                         ), com.google.firebase.firestore.SetOptions.merge())
