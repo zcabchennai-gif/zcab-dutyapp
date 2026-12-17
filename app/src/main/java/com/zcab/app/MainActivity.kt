@@ -1289,7 +1289,6 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(38)))
                                 }
-                            }
                         })
                     }
 
@@ -1313,7 +1312,7 @@ class MainActivity : ComponentActivity() {
                                     for (i in 0 until list.childCount) {
                                         val dutyKey = list.getChildAt(i).tag as? String ?: continue
                                         batch.set(progressCollection.document(dutyKey), mapOf(
-                                            "completed" to (progressSnapshot.documents.firstOrNull { it.id == dutyKey }?.getBoolean("completed") == true),
+                                            "completed" to (progress[dutyKey]?.getBoolean("completed") == true),
                                             "sortOrder" to i,
                                             "updatedAt" to Timestamp.now()
                                         ), com.google.firebase.firestore.SetOptions.merge())
