@@ -71,7 +71,8 @@ fun ZCabDutyDashboardScreen(
     onOpenHistoryBackup: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    var adminExpanded by remember { mutableStateOf(true) }
+    var adminExpanded by remember { mutableStateOf(false) }
+    var driverExpanded by remember { mutableStateOf(true) }
     var tripsExpanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val drivers = users.count { it.role.equals("driver", true) }
@@ -106,17 +107,31 @@ fun ZCabDutyDashboardScreen(
                         color = ZCabMuted, fontSize = 12.sp)
                 }
                 if (isAdmin) {
-                    OutlinedButton(
-                        onClick = { adminExpanded = !adminExpanded },
-                        border = BorderStroke(1.dp, ZCabGold),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (adminExpanded) ZCabInnerCardBg else ZCabGold,
-                            contentColor = if (adminExpanded) ZCabGold else ZCabGoldText
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(if (adminExpanded) "HIDE ADMIN" else "SHOW ADMIN",
-                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = { adminExpanded = !adminExpanded },
+                            border = BorderStroke(1.dp, ZCabGold),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (adminExpanded) ZCabInnerCardBg else ZCabGold,
+                                contentColor = if (adminExpanded) ZCabGold else ZCabGoldText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(if (adminExpanded) "HIDE ADMIN" else "SHOW ADMIN",
+                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { driverExpanded = !driverExpanded },
+                            border = BorderStroke(1.dp, ZCabGold),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (driverExpanded) ZCabInnerCardBg else ZCabGold,
+                                contentColor = if (driverExpanded) ZCabGold else ZCabGoldText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(if (driverExpanded) "HIDE DRIVER" else "SHOW DRIVER",
+                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -191,13 +206,15 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        Surface(
-            color = ZCabCardBg,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, ZCabBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AnimatedVisibility(visible = !isAdmin || driverExpanded) {
+            Surface(
+                color = ZCabCardBg,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ZCabBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (userRole.equals("parent", true)) "PARENT WORKSPACE" else "DRIVER WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
@@ -274,6 +291,7 @@ fun ZCabDutyDashboardScreen(
                     Text("Location sharing starts with an assigned trip and required permission.", color = ZCabMuted, fontSize = 10.sp)
                 }
             }
+        }
         }
 
         GoldActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
