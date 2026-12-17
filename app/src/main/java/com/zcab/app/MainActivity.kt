@@ -542,7 +542,13 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onOpenMap = { openDriverMap() },
+                    onOpenMap = {
+                        when (currentRole) {
+                            "parent", "student" -> renderParentLiveGroupPicker()
+                            "driver" -> openDriverLiveMapPicker()
+                            else -> openDriverMap()
+                        }
+                    },
                     onOpenMyTrips = { if (currentRole in listOf("parent", "student")) renderParent() else showDriverTrips() },
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenAssignedDutyGroups = { showDriverDutySchedules() },
@@ -558,6 +564,7 @@ class MainActivity : ComponentActivity() {
                         listenTrips(list, "admin")
                     },
                     onCallAdmin = { dialPhone("9940071351") },
+                    onWhatsAppAdmin = { openAdminWhatsApp() },
                     onSignOut = { signOut() }
                 )
             }
@@ -1966,6 +1973,15 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+
+    private fun openAdminWhatsApp() {
+        val uri = android.net.Uri.parse("https://wa.me/919940071351")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: Exception) {
+            toast("WhatsApp is not available. You can call 9940071351.")
+        }
+    }
 
     private fun dialPhone(phone: String) {
         val value = phone.trim()
