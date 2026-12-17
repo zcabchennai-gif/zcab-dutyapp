@@ -750,7 +750,7 @@ class MainActivity : ComponentActivity() {
             }
         }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
         body.addView(space(12))
-        body.addView(label("ADD STUDENT MANUALLY", 15f, gold, true))
+        body.addView(label("ADD ONE STUDENT • MAXIMUM 10", 15f, gold, true))
         val name = input("Student full name")
         val guardian = input("Parent / guardian name")
         val phone = input("Parent phone number")
@@ -993,7 +993,7 @@ class MainActivity : ComponentActivity() {
                     ordered.forEachIndexed { index, (key, group) ->
                         val groupCard = card()
                         groupCard.tag = key
-                        groupCard.alpha = if (progress[key]?.getBoolean("completed") == true) 0.48f else 1f
+                        groupCard.alpha = if (progress[key]?.getBoolean("completed") == true || group.getBoolean("enabled") != true) 0.46f else 1f
                         groupCard.setOnLongClickListener {
                             if (progress[key]?.getBoolean("completed") == true) {
                                 toast("Completed duties cannot be reordered.")
@@ -1033,9 +1033,11 @@ class MainActivity : ComponentActivity() {
 
                         val roster = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                         groupCard.addView(roster)
+                        if (!groupEnabled && !completed) roster.addView(label("This duty is OFF. Student actions are hidden until Admin turns it ON.", 10f, Color.rgb(190, 35, 45), true))
                         val cardParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
                         list.addView(groupCard, cardParams)
 
+                        if (!groupEnabled || completed) return@forEachIndexed
                         group.reference.collection("students").get()
                             .addOnSuccessListener { students ->
                                 val activeStudents = students.documents.filter { it.getBoolean("active") != false }
@@ -1062,34 +1064,55 @@ class MainActivity : ComponentActivity() {
                                     row.addView(label("Pickup status: " + pickupStatus, 11f, gold, true))
                                     row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.rgb(91, 105, 96)))
                                     row.addView(label("Drop status: " + dropStatus, 11f, gold, true))
-                                    student.getString("parentPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
-                                        row.addView(dutyOutlineButton("CALL PARENT") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(40)))
-                                    }
                                     val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                     val dropUrl = student.getString("dropMapUrl").orEmpty()
-                                    row.addView(dutyOutlineButton("NAVIGATE TO PICKUP") { openScheduleLocation(pickupUrl, "pickup") }.apply { isEnabled = groupEnabled && !completed }, LinearLayout.LayoutParams(-1, dp(40)))
+                                    val phoneNumber = student.getString("parentPhone").orEmpty()
+                                    val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                                    if (phoneNumber.isNotBlank()) {
+                                        actions.addView(dutyOutlineButton("CALL") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(0, dp(34), 1f))
+                                        actions.addView(space(3))
+                                        actions.addView(dutyOutlineButton("PARENT MSG") { openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) }, LinearLayout.LayoutParams(0, dp(34), 1f))
+                                        actions.addView(space(3))
+                                    }
+                                    actions.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(34), 1f))
+                                    actions.addView(space(3))
+                                    actions.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(34), 1f))
+                                    row.addView(actions)
+                                    row.addView(space(5))
+                                    row.addView(label("ATTENDANCE • TODAY", 10f, Color.rgb(32, 150, 86), true))
+                                    val attendance = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                                    val currentAttendance = student.getString("attendanceStatus") ?: "Present"
+                                    listOf("Present", "Absent", "Leave").forEach { choice ->
+                                        attendance.addView(dutyOutlineButton(choice.uppercase(Locale.ROOT)) {
+                                            student.reference.update(mapOf(
+                                                "attendanceStatus" to choice,
+                                                "attendanceUpdatedAt" to Timestamp.now(),
+                                                "attendanceUpdatedBy" to uid,
+                                                "updatedAt" to Timestamp.now()
+                                            )).addOnSuccessListener {
+                                                toast("$studentName marked $choice")
+                                                showDriverDutySchedules()
+                                            }.addOnFailureListener { e -> toast("Attendance update failed: " + e.localizedMessage) }
+                                        }.apply {
+                                            textSize = 9f
+                                            alpha = if (currentAttendance.equals(choice, true)) 1f else 0.72f
+                                        }, LinearLayout.LayoutParams(0, dp(34), 1f))
+                                        if (choice != "Leave") attendance.addView(space(3))
+                                    }
+                                    row.addView(attendance)
                                     row.addView(space(4))
                                     row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
-                                        val next = when (pickupStatus) {
-                                            "Waiting for pickup" -> "Pickup arrived"
-                                            "Pickup arrived" -> "Child onboard"
-                                            else -> "Child onboard"
-                                        }
+                                        val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
                                         student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
                                             .addOnSuccessListener { toast(studentName + ": " + next); showDriverDutySchedules() }
                                             .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
-                                    }.apply { isEnabled = groupEnabled && !completed }, LinearLayout.LayoutParams(-1, dp(40)))
-                                    row.addView(space(4))
-                                    row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled && !completed }, LinearLayout.LayoutParams(-1, dp(40)))
-                                    row.addView(space(4))
+                                    }, LinearLayout.LayoutParams(-1, dp(34)))
+                                    row.addView(space(3))
                                     row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
-                                        student.reference.update(mapOf(
-                                            "dropStatus" to "Dropped off",
-                                            "dropUpdatedAt" to Timestamp.now(),
-                                            "updatedAt" to Timestamp.now()
-                                        )).addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
+                                        student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
+                                            .addOnSuccessListener { toast(studentName + " dropped off"); showDriverDutySchedules() }
                                             .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
-                                    }.apply { isEnabled = groupEnabled && !completed }, LinearLayout.LayoutParams(-1, dp(40)))
+                                    }, LinearLayout.LayoutParams(-1, dp(34)))
                                     roster.addView(row)
                                     roster.addView(space(8))
                                 }
@@ -2018,6 +2041,26 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+
+    private fun openParentWhatsApp(phone: String, childName: String, pickupStatus: String, dropStatus: String) {
+        val digits = phone.filter { it.isDigit() }
+        val international = when {
+            digits.length == 10 -> "91$digits"
+            digits.startsWith("0") && digits.length == 11 -> "91" + digits.drop(1)
+            else -> digits
+        }
+        if (international.length < 10) {
+            toast("Parent WhatsApp number is invalid.")
+            return
+        }
+        val message = "Z-CAB update for $childName: pickup status - $pickupStatus; drop status - $dropStatus."
+        val uri = android.net.Uri.parse("https://wa.me/$international?text=" + android.net.Uri.encode(message))
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: Exception) {
+            toast("Unable to open WhatsApp: ${e.localizedMessage}")
+        }
+    }
 
     private fun openAdminWhatsApp() {
         val uri = android.net.Uri.parse("https://wa.me/919940071351")
