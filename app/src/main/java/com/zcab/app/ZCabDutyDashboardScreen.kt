@@ -16,12 +16,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabBlack = Color(0xFFFFFFFF)
-private val ZCabCardBg = Color(0xFFF1F8F3)
-private val ZCabInnerCardBg = Color(0xFFE7F2EA)
-private val ZCabGold = Color(0xFF209656)
+private val ZCabBlack = Color(0xFFF7FAF8)
+private val ZCabCardBg = Color(0xFFFFFFFF)
+private val ZCabInnerCardBg = Color(0xFFEAF5EE)
+private val ZCabGold = Color(0xFF16834B)
 private val ZCabGoldText = Color(0xFFFFFFFF)
-private val ZCabBorder = Color(0xFFC8DCCF)
+private val ZCabBorder = Color(0xFFB8D8C4)
 private val ZCabGreen = Color(0xFF209656)
 private val ZCabMuted = Color(0xFF5B6960)
 
@@ -160,7 +160,7 @@ fun ZCabDutyDashboardScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(trip.child, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text(trip.child, color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             Text(trip.route, color = ZCabMuted, fontSize = 11.sp)
                                             Text("Pickup: ${trip.pickup}", color = ZCabMuted, fontSize = 11.sp)
                                             Text("Driver: ${trip.driver.ifBlank { "Not assigned" }}", color = ZCabMuted, fontSize = 11.sp)
@@ -202,7 +202,7 @@ fun ZCabDutyDashboardScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (userRole.equals("parent", true)) "PARENT WORKSPACE" else "DRIVER WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(userName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(userName, color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         if (!userRole.equals("parent", true)) {
                             Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 11.sp)
                             Text(if (isDutyOn) "DUTY ON" else "DUTY OFF",
@@ -232,12 +232,14 @@ fun ZCabDutyDashboardScreen(
                     GoldActionButton("BOOK SCHOOL • COLLEGE • OFFICE TRANSPORT", onOpenBooking, Modifier.fillMaxWidth())
                     GoldActionButton("MY CHILD'S JOURNEYS", onOpenMyTrips, Modifier.fillMaxWidth())
                     GoldActionButton("LIVE VEHICLE MAP • MY CHILDREN", onOpenMap, Modifier.fillMaxWidth())
+                    GoldActionButton("HELP • CALL ADMIN 9940071351", onCallAdmin, Modifier.fillMaxWidth())
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GoldActionButton("LIVE VEHICLE MAP", onOpenMap, Modifier.weight(1f))
                         GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
                     }
                     GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
+                    GoldActionButton("HELP • MESSAGE Z-CAB ON WHATSAPP", onWhatsAppAdmin, Modifier.fillMaxWidth())
                     Surface(
                         color = ZCabInnerCardBg,
                         shape = RoundedCornerShape(8.dp),
@@ -254,7 +256,7 @@ fun ZCabDutyDashboardScreen(
                                     Surface(color = ZCabCardBg, shape = RoundedCornerShape(6.dp),
                                         border = BorderStroke(1.dp, ZCabGold.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(group.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(group.title, color = Color(0xFF111827), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Text(group.subtitle, color = ZCabMuted, fontSize = 10.sp)
                                             Text(if (group.enabled) "ASSIGNED • DUTY ON" else "ASSIGNED • DUTY OFF",
                                                 color = if (group.enabled) ZCabGreen else ZCabMuted,
