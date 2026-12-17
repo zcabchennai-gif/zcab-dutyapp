@@ -1125,17 +1125,35 @@ class MainActivity : ComponentActivity() {
                                     val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                     val dropUrl = student.getString("dropMapUrl").orEmpty()
                                     val phoneNumber = student.getString("parentPhone").orEmpty()
+                                    val homeUrl = student.getString("homeMapUrl").orEmpty()
+                                    val schoolUrl = student.getString("schoolMapUrl").orEmpty()
+                                    val homeAddress = student.getString("homeAddress").orEmpty()
+                                    val schoolAddress = student.getString("schoolAddress").orEmpty()
                                     val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+
                                     if (phoneNumber.isNotBlank()) {
-                                        actions.addView(dutyOutlineButton("CALL") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(0, dp(30), 1f))
-                                        actions.addView(space(3))
-                                        actions.addView(dutyOutlineButton("PARENT MSG") { openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) }, LinearLayout.LayoutParams(0, dp(30), 1f))
-                                        actions.addView(space(3))
+                                        actions.addView(dutyOutlineButton("CALL") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                        actions.addView(space(4))
+                                        actions.addView(dutyOutlineButton("WHATSAPP") { openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                        actions.addView(space(4))
                                     }
-                                    actions.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(30), 1f))
-                                    actions.addView(space(3))
-                                    actions.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(30), 1f))
+                                    actions.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    actions.addView(space(4))
+                                    actions.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(38), 1f))
                                     row.addView(actions)
+
+                                    val savedLocations = LinearLayout(this).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        gravity = Gravity.CENTER_VERTICAL
+                                    }
+                                    savedLocations.addView(dutyOutlineButton("⌂ HOME") {
+                                        openScheduleLocation(homeUrl.ifBlank { homeAddress }, "home")
+                                    }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    savedLocations.addView(space(4))
+                                    savedLocations.addView(dutyOutlineButton("▣ SCHOOL") {
+                                        openScheduleLocation(schoolUrl.ifBlank { schoolAddress }, "school")
+                                    }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    row.addView(savedLocations)
                                     row.addView(space(5))
                                     row.addView(label("ATTENDANCE • TODAY", 10f, Color.rgb(32, 150, 86), true))
                                     val attendance = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
