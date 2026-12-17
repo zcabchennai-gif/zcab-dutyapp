@@ -10,20 +10,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabBlack = Color(0xFF0D0D0F)
-private val ZCabCardBg = Color(0xFF1A1A1D)
-private val ZCabInnerCardBg = Color(0xFF131316)
-private val ZCabGold = Color(0xFFD4AF37)
-private val ZCabGoldText = Color(0xFF111111)
-private val ZCabBorder = Color(0xFF2C2C30)
-private val ZCabGreen = Color(0xFF34C759)
-private val ZCabMuted = Color(0xFFB0B0B5)
+private val ZCabBlack = Color(0xFFFFFFFF)
+private val ZCabCardBg = Color(0xFFFFFFFF)
+private val ZCabInnerCardBg = Color(0xFFF3F8F4)
+private val ZCabGold = Color(0xFF16A34A)
+private val ZCabGoldText = Color(0xFFFFFFFF)
+private val ZCabBorder = Color(0xFFDCE7DE)
+private val ZCabGreen = Color(0xFF15803D)
+private val ZCabMuted = Color(0xFF4B5563)
 
 data class ZCabUserItem(
     val uid: String,
@@ -66,9 +68,12 @@ fun ZCabDutyDashboardScreen(
     onOpenUserApprovals: () -> Unit,
     onManageDutyGroups: () -> Unit,
     onAllTrips: () -> Unit,
+    onOpenHistoryBackup: () -> Unit,
+    onOpenAppPermissions: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    var adminExpanded by remember { mutableStateOf(true) }
+    var adminExpanded by remember { mutableStateOf(false) }
+    var driverExpanded by remember { mutableStateOf(true) }
     var tripsExpanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val drivers = users.count { it.role.equals("driver", true) }
@@ -98,22 +103,36 @@ fun ZCabDutyDashboardScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Z-CAB", color = ZCabGold, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     Text(if (isAdmin) "ONE DASHBOARD • DRIVER + ADMIN" else "DRIVER DUTY DASHBOARD",
-                        color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        color = Color(0xFF111827), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("Welcome, $userName • ${userRole.uppercase()}",
                         color = ZCabMuted, fontSize = 12.sp)
                 }
                 if (isAdmin) {
-                    OutlinedButton(
-                        onClick = { adminExpanded = !adminExpanded },
-                        border = BorderStroke(1.dp, ZCabGold),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (adminExpanded) ZCabInnerCardBg else ZCabGold,
-                            contentColor = if (adminExpanded) ZCabGold else ZCabGoldText
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(if (adminExpanded) "HIDE ADMIN" else "SHOW ADMIN",
-                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = { adminExpanded = !adminExpanded },
+                            border = BorderStroke(1.dp, ZCabGold),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (adminExpanded) ZCabInnerCardBg else ZCabGold,
+                                contentColor = if (adminExpanded) ZCabGold else ZCabGoldText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(if (adminExpanded) "HIDE ADMIN" else "SHOW ADMIN",
+                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { driverExpanded = !driverExpanded },
+                            border = BorderStroke(1.dp, ZCabGold),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (driverExpanded) ZCabInnerCardBg else ZCabGold,
+                                contentColor = if (driverExpanded) ZCabGold else ZCabGoldText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(if (driverExpanded) "HIDE DRIVER" else "SHOW DRIVER",
+                                fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -188,13 +207,17 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        Surface(
-            color = ZCabCardBg,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, ZCabBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CompactGoldActionButton("APP PERMISSIONS • LOCATION • NOTIFICATIONS", onOpenAppPermissions, Modifier.fillMaxWidth())
+
+        AnimatedVisibility(visible = !isAdmin || driverExpanded) {
+            Surface(
+                color = ZCabCardBg,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ZCabBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (userRole.equals("parent", true)) "PARENT WORKSPACE" else "DRIVER WORKSPACE", color = ZCabGold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
@@ -213,7 +236,7 @@ fun ZCabDutyDashboardScreen(
                             onClick = { onToggleDuty(!isDutyOn) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isDutyOn) ZCabGold else ZCabInnerCardBg,
-                                contentColor = if (isDutyOn) ZCabGoldText else Color.White
+                                contentColor = if (isDutyOn) ZCabGoldText else Color(0xFF111827)
                             ),
                             border = BorderStroke(1.dp, ZCabGold),
                             contentPadding = PaddingValues(horizontal = 14.dp),
@@ -233,6 +256,7 @@ fun ZCabDutyDashboardScreen(
                         GoldActionButton("MY TRIPS", onOpenMyTrips, Modifier.weight(1f))
                     }
                     GoldActionButton("MY DUTY SCHEDULES • PICKUP & DROP", onOpenDutySchedules, Modifier.fillMaxWidth())
+                    GoldActionButton("ALL DUTY HISTORY • BACKUP • N2N SYNC", onOpenHistoryBackup, Modifier.fillMaxWidth())
                     Surface(
                         color = ZCabInnerCardBg,
                         shape = RoundedCornerShape(8.dp),
@@ -271,6 +295,7 @@ fun ZCabDutyDashboardScreen(
                 }
             }
         }
+        }
 
         GoldActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
         Text("SECURE ACCOUNT • Role: ${userRole.lowercase()}", color = ZCabMuted, fontSize = 10.sp)
@@ -280,8 +305,12 @@ fun ZCabDutyDashboardScreen(
 
 @Composable
 private fun CompactGoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
     Button(
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onClick()
+        },
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
         shape = RoundedCornerShape(6.dp),
         contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
@@ -293,8 +322,12 @@ private fun CompactGoldActionButton(text: String, onClick: () -> Unit, modifier:
 
 @Composable
 private fun GoldActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
     Button(
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onClick()
+        },
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGold, contentColor = ZCabGoldText),
         shape = RoundedCornerShape(6.dp),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
