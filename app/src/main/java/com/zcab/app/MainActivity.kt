@@ -1879,21 +1879,35 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText; setHintTextColor(Color.GRAY); setTextColor(Color.rgb(17, 24, 39))
-        textSize = 14f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
+        hint = hintText; setHintTextColor(Color.rgb(107, 114, 128)); setTextColor(Color.rgb(17, 24, 39))
+        textSize = 14f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(panel); setStroke(dp(1), Color.rgb(187, 220, 194)); cornerRadius = dp(12).toFloat()
+        }
     }
 
     private fun button(textValue: String) = Button(this).apply {
-        text = textValue; textSize = 12f; setTextColor(Color.BLACK); setBackgroundColor(gold); isAllCaps = false
+        text = textValue; textSize = 12f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        setTextColor(Color.WHITE); isAllCaps = false
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(gold); cornerRadius = dp(12).toFloat()
+        }
+        stateListAnimator = null
     }
 
     private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); setBackgroundColor(panel); elevation = dp(2).toFloat()
+        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(panel); setStroke(dp(1), Color.rgb(220, 237, 224)); cornerRadius = dp(16).toFloat()
+        }
+        elevation = dp(2).toFloat()
     }
 
     private fun empty(message: String) = label(message, 13f, Color.rgb(75, 85, 99))
     private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        text = value; textSize = size; setTextColor(Color.rgb(17, 24, 39))
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
     }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
     // Display all journey event times in India Standard Time regardless of device timezone.
