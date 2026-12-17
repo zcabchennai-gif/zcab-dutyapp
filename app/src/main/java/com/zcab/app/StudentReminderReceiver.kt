@@ -86,17 +86,17 @@ class StudentReminderReceiver : BroadcastReceiver() {
         } catch (_: SecurityException) {
             // Android 13+ notification permission may be denied by the user.
         }
-        val groupKey = intent.getStringExtra("groupKey")
+        val groupKeyForLookup = intent.getStringExtra("groupKey")
         val studentId = intent.getStringExtra("studentId")
-        if (!groupKey.isNullOrBlank() && !studentId.isNullOrBlank()) {
-            FirebaseFirestore.getInstance().collection("dutyGroupControls").document(groupKey)
+        if (!groupKeyForLookup.isNullOrBlank() && !studentId.isNullOrBlank()) {
+            FirebaseFirestore.getInstance().collection("dutyGroupControls").document(groupKeyForLookup)
                 .collection("students").document(studentId).get()
                 .addOnSuccessListener { student ->
                     val enabled = student.getBoolean("reminderEnabled") == true
                     val time = student.getString("reminderTime").orEmpty()
                     val name = student.getString("studentName") ?: studentName
                     if (enabled && time.isNotBlank()) {
-                        StudentReminderScheduler.schedule(context, groupKey, studentId, name, time)
+                        StudentReminderScheduler.schedule(context, groupKeyForLookup, studentId, name, time)
                     }
                 }
         }
