@@ -1135,16 +1135,19 @@ class MainActivity : ComponentActivity() {
                                     val schoolAddress = student.getString("schoolAddress").orEmpty()
                                     val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
 
-                                    if (phoneNumber.isNotBlank()) {
-                                        actions.addView(dutyOutlineButton("CALL") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(0, dp(28), 1f))
-                                        actions.addView(space(4))
-                                        actions.addView(dutyOutlineButton("WHATSAPP") { openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) }, LinearLayout.LayoutParams(0, dp(28), 1f))
-                                        actions.addView(space(4))
-                                    }
-                                    actions.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(28), 1f))
+                                    val callButton = dutyOutlineButton("☎ CALL") { if (phoneNumber.isNotBlank()) dialPhone(phoneNumber) else toast("Parent phone number is not available.") }
+                                    callButton.isEnabled = phoneNumber.isNotBlank()
+                                    actions.addView(callButton, LinearLayout.LayoutParams(0, dp(34), 1f))
                                     actions.addView(space(4))
-                                    actions.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(28), 1f))
+                                    val whatsAppButton = dutyOutlineButton("WHATSAPP") { if (phoneNumber.isNotBlank()) openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) else toast("Parent phone number is not available.") }
+                                    whatsAppButton.isEnabled = phoneNumber.isNotBlank()
+                                    actions.addView(whatsAppButton, LinearLayout.LayoutParams(0, dp(34), 1f))
                                     row.addView(actions)
+                                    val routeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                                    routeActions.addView(dutyOutlineButton("↗ PICKUP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(32), 1f))
+                                    routeActions.addView(space(4))
+                                    routeActions.addView(dutyOutlineButton("↘ DROP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(32), 1f))
+                                    row.addView(routeActions)
 
                                     val savedLocations = LinearLayout(this).apply {
                                         orientation = LinearLayout.HORIZONTAL
@@ -1152,12 +1155,33 @@ class MainActivity : ComponentActivity() {
                                     }
                                     savedLocations.addView(dutyOutlineButton("⌂ HOME") {
                                         openScheduleLocation(homeUrl.ifBlank { homeAddress }, "home")
-                                    }, LinearLayout.LayoutParams(0, dp(28), 1f))
+                                    }, LinearLayout.LayoutParams(0, dp(34), 1f))
                                     savedLocations.addView(space(4))
-                                    savedLocations.addView(dutyOutlineButton("▣ SCHOOL") {
+                                    savedLocations.addView(dutyOutlineButton("⌖ SCHOOL") {
                                         openScheduleLocation(schoolUrl.ifBlank { schoolAddress }, "school")
-                                    }, LinearLayout.LayoutParams(0, dp(28), 1f))
+                                    }, LinearLayout.LayoutParams(0, dp(34), 1f))
                                     row.addView(savedLocations)
+                                    val reminderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                                    val reminderTime = student.getString("reminderTime").orEmpty()
+                                    val reminderLabel = label(if (reminderTime.isBlank()) "TIME: Not set" else "TIME: $reminderTime", 10f, Color.rgb(35, 48, 40), true)
+                                    reminderRow.addView(reminderLabel, LinearLayout.LayoutParams(0, dp(36), 1f))
+                                    val reminderButton = dutyOutlineButton("🔔 REMINDER") {
+                                        val current = java.util.Calendar.getInstance()
+                                        android.app.TimePickerDialog(this, { _, hour, minute ->
+                                            val chosen = String.format(Locale.ENGLISH, "%02d:%02d", hour, minute)
+                                            student.reference.update(mapOf(
+                                                "reminderEnabled" to true,
+                                                "reminderTime" to chosen,
+                                                "reminderUpdatedAt" to Timestamp.now(),
+                                                "updatedAt" to Timestamp.now()
+                                            )).addOnSuccessListener {
+                                                reminderLabel.text = "TIME: $chosen"
+                                                toast("Reminder time saved for $studentName")
+                                            }.addOnFailureListener { e -> toast("Reminder save failed: " + e.localizedMessage) }
+                                        }, current.get(java.util.Calendar.HOUR_OF_DAY), current.get(java.util.Calendar.MINUTE), false).show()
+                                    }
+                                    reminderRow.addView(reminderButton, LinearLayout.LayoutParams(dp(132), dp(36)))
+                                    row.addView(reminderRow)
                                     row.addView(space(5))
                                     row.addView(label("ATTENDANCE • TODAY", 9f, Color.rgb(22, 132, 76), true))
                                     val attendance = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
