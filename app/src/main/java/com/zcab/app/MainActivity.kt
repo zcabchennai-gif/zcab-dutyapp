@@ -1056,7 +1056,7 @@ class MainActivity : ComponentActivity() {
                     )
                     list.removeAllViews()
                     ordered.forEachIndexed { index, (key, group) ->
-                        val groupCard = card()
+                        val groupCard = card().apply { setBackgroundColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)) }
                         groupCard.tag = key
                         groupCard.alpha = if (progress[key]?.getBoolean("completed") == true) 0.68f else 1f
                         groupCard.setOnLongClickListener {
@@ -1113,15 +1113,15 @@ class MainActivity : ComponentActivity() {
                                     roster.addView(label("No students added to this group yet. Admin can add students or import existing schedules.", 11f, Color.rgb(91, 105, 96)))
                                 }
                                 activeStudents.forEach { student ->
-                                    val row = card().apply { setPadding(dp(9), dp(8), dp(9), dp(8)) }
+                                    val row = card().apply { setBackgroundColor(Color.WHITE); setPadding(dp(6), dp(5), dp(6), dp(5)); elevation = dp(1).toFloat() }
                                     val studentName = student.getString("studentName") ?: "Student"
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                     val dropStatus = student.getString("dropStatus") ?: "Waiting for drop-off"
-                                    row.addView(label(studentName, 14f, Color.rgb(28, 43, 34), true))
-                                    row.addView(label("PICKUP  " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 10f, Color.rgb(91, 105, 96)))
-                                    row.addView(label("Pickup: " + pickupStatus, 10f, gold, true))
-                                    row.addView(label("DROP  " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 10f, Color.rgb(91, 105, 96)))
-                                    row.addView(label("Drop: " + dropStatus, 10f, gold, true))
+                                    row.addView(label(studentName, 12f, Color.rgb(18, 28, 22), true))
+                                    row.addView(label("PICKUP  " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 9f, Color.rgb(35, 48, 40), true))
+                                    row.addView(label("Pickup: " + pickupStatus, 9f, Color.rgb(22, 132, 76), true))
+                                    row.addView(label("DROP  " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 9f, Color.rgb(35, 48, 40), true))
+                                    row.addView(label("Drop: " + dropStatus, 9f, Color.rgb(22, 132, 76), true))
                                     val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                     val dropUrl = student.getString("dropMapUrl").orEmpty()
                                     val phoneNumber = student.getString("parentPhone").orEmpty()
@@ -1132,14 +1132,14 @@ class MainActivity : ComponentActivity() {
                                     val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
 
                                     if (phoneNumber.isNotBlank()) {
-                                        actions.addView(dutyOutlineButton("CALL") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                        actions.addView(dutyOutlineButton("CALL") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                         actions.addView(space(4))
-                                        actions.addView(dutyOutlineButton("WHATSAPP") { openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                        actions.addView(dutyOutlineButton("WHATSAPP") { openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                         actions.addView(space(4))
                                     }
-                                    actions.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    actions.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     actions.addView(space(4))
-                                    actions.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    actions.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     row.addView(actions)
 
                                     val savedLocations = LinearLayout(this).apply {
@@ -1148,14 +1148,14 @@ class MainActivity : ComponentActivity() {
                                     }
                                     savedLocations.addView(dutyOutlineButton("⌂ HOME") {
                                         openScheduleLocation(homeUrl.ifBlank { homeAddress }, "home")
-                                    }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     savedLocations.addView(space(4))
                                     savedLocations.addView(dutyOutlineButton("▣ SCHOOL") {
                                         openScheduleLocation(schoolUrl.ifBlank { schoolAddress }, "school")
-                                    }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                                    }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     row.addView(savedLocations)
                                     row.addView(space(5))
-                                    row.addView(label("ATTENDANCE • TODAY", 10f, Color.rgb(32, 150, 86), true))
+                                    row.addView(label("ATTENDANCE • TODAY", 9f, Color.rgb(22, 132, 76), true))
                                     val attendance = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                                     val currentAttendance = student.getString("attendanceStatus") ?: "Present"
                                     val presentSwitch = redSwitch().apply {
@@ -1186,7 +1186,7 @@ class MainActivity : ComponentActivity() {
                                             toast("Attendance update failed: " + e.localizedMessage)
                                         }
                                     }
-                                    attendance.addView(presentSwitch, LinearLayout.LayoutParams(0, dp(32), 1f))
+                                    attendance.addView(presentSwitch, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     attendance.addView(dutyOutlineButton("LEAVE") {
                                         student.reference.update(mapOf(
                                             "attendanceStatus" to "Leave",
@@ -1198,7 +1198,7 @@ class MainActivity : ComponentActivity() {
                                             toast("$studentName marked Leave"); showDriverDutySchedules()
                                         }
                                             .addOnFailureListener { e -> toast("Attendance update failed: " + e.localizedMessage) }
-                                    }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(30), 1f))
+                                    }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     row.addView(attendance)
                                     row.addView(space(4))
                                     row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
@@ -1209,7 +1209,7 @@ class MainActivity : ComponentActivity() {
                                                 toast(studentName + ": " + next); showDriverDutySchedules()
                                             }
                                             .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
-                                    }, LinearLayout.LayoutParams(-1, dp(32)))
+                                    }, LinearLayout.LayoutParams(-1, dp(30)))
                                     row.addView(space(3))
                                     row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
                                         student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
@@ -1218,9 +1218,9 @@ class MainActivity : ComponentActivity() {
                                                 toast(studentName + " dropped off"); showDriverDutySchedules()
                                             }
                                             .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
-                                    }, LinearLayout.LayoutParams(-1, dp(32)))
+                                    }, LinearLayout.LayoutParams(-1, dp(30)))
                                     roster.addView(row)
-                                    roster.addView(space(5))
+                                    roster.addView(space(3))
                                 }
 
                                 val allDropped = activeStudents.isNotEmpty() &&
@@ -1244,7 +1244,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 .addOnFailureListener { e -> toast("Could not complete duty: " + e.localizedMessage) }
                                         }
-                                    }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(44)))
+                                    }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(38)))
                                 }
                             }
                             .addOnFailureListener { e ->
