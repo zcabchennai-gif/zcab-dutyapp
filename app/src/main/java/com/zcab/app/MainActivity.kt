@@ -817,6 +817,38 @@ class MainActivity : ComponentActivity() {
                 }
                 item.addView(label("Pickup: " + d.getString("pickupTime").orEmpty() + " • " + d.getString("pickupAddress").orEmpty(), 11f, Color.rgb(28, 43, 34)))
                 item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.rgb(28, 43, 34)))
+                val attendanceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                attendanceRow.addView(label("ATTENDANCE", 10f, Color.rgb(32, 150, 86), true), LinearLayout.LayoutParams(0, dp(34), 1f))
+                val attendanceNow = d.getString("attendanceStatus") ?: "Present"
+                listOf("Present", "Absent", "Leave").forEach { choice ->
+                    attendanceRow.addView(dutyOutlineButton(choice.uppercase(Locale.ROOT)) {
+                        d.reference.update(mapOf(
+                            "attendanceStatus" to choice,
+                            "attendanceUpdatedAt" to Timestamp.now(),
+                            "attendanceUpdatedBy" to (auth.currentUser?.uid ?: ""),
+                            "updatedAt" to Timestamp.now()
+                        )).addOnSuccessListener { toast((d.getString("studentName") ?: "Student") + " marked " + choice) }
+                            .addOnFailureListener { e -> toast("Attendance update failed: " + e.localizedMessage) }
+                    }.apply { textSize = 8.5f; alpha = if (attendanceNow.equals(choice, true)) 1f else 0.7f },
+                        LinearLayout.LayoutParams(0, dp(32), 1f))
+                }
+                item.addView(attendanceRow)
+                val contactRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val parentPhone = d.getString("parentPhone").orEmpty()
+                if (parentPhone.isNotBlank()) {
+                    contactRow.addView(dutyOutlineButton("CALL") { dialPhone(parentPhone) }, LinearLayout.LayoutParams(0, dp(32), 1f))
+                    contactRow.addView(space(3))
+                    contactRow.addView(dutyOutlineButton("PARENT MSG") {
+                        openParentWhatsApp(parentPhone, d.getString("studentName") ?: "Student",
+                            d.getString("pickupStatus") ?: "Waiting for pickup",
+                            d.getString("dropStatus") ?: "Waiting for drop-off")
+                    }, LinearLayout.LayoutParams(0, dp(32), 1f))
+                    contactRow.addView(space(3))
+                }
+                contactRow.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(d.getString("pickupMapUrl").orEmpty(), "pickup") }, LinearLayout.LayoutParams(0, dp(32), 1f))
+                contactRow.addView(space(3))
+                contactRow.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(d.getString("dropMapUrl").orEmpty(), "drop") }, LinearLayout.LayoutParams(0, dp(32), 1f))
+                item.addView(contactRow)
                 item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
                     val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
                     fun editField(hint: String, field: String): EditText {
