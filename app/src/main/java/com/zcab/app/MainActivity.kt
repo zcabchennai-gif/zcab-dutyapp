@@ -42,9 +42,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 class MainActivity : ComponentActivity() {
-    private val gold = Color.rgb(212, 175, 55)
-    private val background = Color.rgb(13, 13, 15)
-    private val panel = Color.rgb(29, 29, 33)
+    private val gold = Color.rgb(22, 163, 74)
+    private val background = Color.rgb(255, 255, 255)
+    private val panel = Color.rgb(240, 249, 242)
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
     private lateinit var body: LinearLayout
@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
         register.setOnClickListener { renderRegistration() }
         body.addView(register, LinearLayout.LayoutParams(-1, dp(48)))
         body.addView(space(18))
-        body.addView(label("New accounts remain PENDING until an administrator assigns a role.", 12f, Color.LTGRAY))
+        body.addView(label("New accounts remain PENDING until an administrator assigns a role.", 12f, Color.rgb(75, 85, 99)))
     }
 
     private fun renderRegistration() {
@@ -237,9 +237,9 @@ class MainActivity : ComponentActivity() {
 
     private fun renderPending() {
         renderShell("Approval pending", "Your account has been created.", false)
-        body.addView(label("Hello, $currentName", 18f, Color.WHITE, true))
+        body.addView(label("Hello, $currentName", 18f, Color.rgb(17, 24, 39), true))
         body.addView(space(10))
-        body.addView(label("An administrator must verify your account and assign a role before you can access a workspace.", 14f, Color.LTGRAY))
+        body.addView(label("An administrator must verify your account and assign a role before you can access a workspace.", 14f, Color.rgb(75, 85, 99)))
         body.addView(space(18))
         body.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } }, LinearLayout.LayoutParams(-1, dp(50)))
     }
@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(label("Z-CAB", 32f, gold, true))
-        brand.addView(label("DUTY MANAGEMENT", 11f, Color.LTGRAY, true))
+        brand.addView(label("DUTY MANAGEMENT", 11f, Color.rgb(75, 85, 99), true))
         heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         if (showBack) heading.addView(dutyOutlineButton("HOME") { renderHome() })
         else if (auth.currentUser != null && title != "Approval pending") heading.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } })
@@ -286,8 +286,8 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.GRAY))
         setContentView(root)
-        body.addView(label(title, 24f, Color.WHITE, true))
-        body.addView(label(subtitle, 14f, Color.LTGRAY))
+        body.addView(label(title, 24f, Color.rgb(17, 24, 39), true))
+        body.addView(label(subtitle, 14f, Color.rgb(75, 85, 99)))
         body.addView(space(18))
     }
 
@@ -494,11 +494,11 @@ class MainActivity : ComponentActivity() {
             val featureRef = db.collection("dutyFeatureSettings").document(key)
             val groupCard = card()
             groupCard.addView(label(title, 17f, gold, true))
-            groupCard.addView(label(subtitle, 11f, Color.LTGRAY))
-            val driverStatus = label("Assigned driver: Loading…", 11f, Color.LTGRAY)
+            groupCard.addView(label(subtitle, 11f, Color.rgb(75, 85, 99)))
+            val driverStatus = label("Assigned driver: Loading…", 11f, Color.rgb(75, 85, 99))
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val enabled = Switch(this).apply { text = "DUTY GROUP ON / OFF"; setTextColor(Color.WHITE) }
+            val enabled = Switch(this).apply { text = "DUTY GROUP ON / OFF"; setTextColor(Color.rgb(17, 24, 39)) }
             controls.addView(enabled, LinearLayout.LayoutParams(0, dp(48), 1f))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
@@ -536,14 +536,14 @@ class MainActivity : ComponentActivity() {
             groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(42)))
             groupCard.addView(space(8))
             groupCard.addView(label("STUDENT SAFETY & GUARDIAN SETTINGS", 12f, gold, true))
-            groupCard.addView(label("Each duty has independent switches. Changes here do not affect other groups.", 10f, Color.LTGRAY))
+            groupCard.addView(label("Each duty has independent switches. Changes here do not affect other groups.", 10f, Color.rgb(75, 85, 99)))
             val featureList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             groupCard.addView(featureList)
             featureRef.get().addOnSuccessListener { saved ->
                 featureList.removeAllViews()
                 features.forEach { (field, caption) ->
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                    row.addView(label(caption, 10f, Color.WHITE), LinearLayout.LayoutParams(0, dp(40), 1f))
+                    row.addView(label(caption, 10f, Color.rgb(17, 24, 39)), LinearLayout.LayoutParams(0, dp(40), 1f))
                     val toggle = Switch(this).apply { isChecked = saved.getBoolean(field) ?: true }
                     toggle.setOnCheckedChangeListener { _, checked ->
                         featureRef.set(mapOf(
@@ -588,7 +588,7 @@ class MainActivity : ComponentActivity() {
                 .addOnSuccessListener { toast("Group name updated"); renderDutyGroup(groupKey, editedName) }
                 .addOnFailureListener { e -> toast("Group name update failed: " + e.localizedMessage) }
         }, LinearLayout.LayoutParams(-1, dp(42)))
-        val assigned = label("Assigned driver: Loading…", 12f, Color.LTGRAY)
+        val assigned = label("Assigned driver: Loading…", 12f, Color.rgb(75, 85, 99))
         body.addView(assigned)
         val driverOptions = mutableListOf<AccountOption>()
         var chosenDriver: AccountOption? = null
@@ -661,13 +661,13 @@ class MainActivity : ComponentActivity() {
             if (error != null) { toast("Student list failed: " + error.localizedMessage); return@addSnapshotListener }
             list.removeAllViews()
             val docs = snap?.documents.orEmpty()
-            list.addView(label(docs.size.toString() + "/10 STUDENTS", 12f, Color.LTGRAY, true))
+            list.addView(label(docs.size.toString() + "/10 STUDENTS", 12f, Color.rgb(75, 85, 99), true))
             docs.forEach { d ->
                 val item = card()
                 item.addView(label(d.getString("studentName") ?: "Student", 14f, gold, true))
-                item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + d.getString("parentPhone").orEmpty(), 11f, Color.LTGRAY))
-                item.addView(label("Pickup: " + d.getString("pickupTime").orEmpty() + " • " + d.getString("pickupAddress").orEmpty(), 11f, Color.WHITE))
-                item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.WHITE))
+                item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + d.getString("parentPhone").orEmpty(), 11f, Color.rgb(75, 85, 99)))
+                item.addView(label("Pickup: " + d.getString("pickupTime").orEmpty() + " • " + d.getString("pickupAddress").orEmpty(), 11f, Color.rgb(17, 24, 39)))
+                item.addView(label("Drop: " + d.getString("dropTime").orEmpty() + " • " + d.getString("dropAddress").orEmpty(), 11f, Color.rgb(17, 24, 39)))
                 item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
                     val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
                     fun editField(hint: String, field: String): EditText {
@@ -790,12 +790,12 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Driver Duty Schedules"
         renderShell("MY DUTY SCHEDULES", "PICKUP & DROP • Your assigned school and college duties.", true)
 
-        body.addView(label("SCHOOL & COLLEGE STUDENTS", 18f, Color.WHITE, true))
-        body.addView(label("Pickup and drop timings are highlighted. Map links stay hidden; use the navigation buttons.", 12f, Color.LTGRAY))
+        body.addView(label("SCHOOL & COLLEGE STUDENTS", 18f, Color.rgb(17, 24, 39), true))
+        body.addView(label("Pickup and drop timings are highlighted. Map links stay hidden; use the navigation buttons.", 12f, Color.rgb(75, 85, 99)))
         body.addView(space(12))
 
         if (schedules.isEmpty()) {
-            body.addView(label("No individual duty schedules assigned. Assigned student groups are shown below.", 12f, Color.LTGRAY))
+            body.addView(label("No individual duty schedules assigned. Assigned student groups are shown below.", 12f, Color.rgb(75, 85, 99)))
             body.addView(space(8))
         } else {
             schedules.forEach { doc ->
@@ -811,7 +811,7 @@ class MainActivity : ComponentActivity() {
                     setPadding(dp(14), dp(13), dp(14), dp(13))
                     background = android.graphics.drawable.GradientDrawable().apply {
                         setColor(panel)
-                        setStroke(dp(1), Color.rgb(139, 91, 28))
+                        setStroke(dp(1), Color.rgb(220, 252, 231))
                         cornerRadius = dp(14).toFloat()
                     }
                     elevation = dp(2).toFloat()
@@ -820,12 +820,12 @@ class MainActivity : ComponentActivity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                heading.addView(label("◆  $title", 15f, Color.WHITE, true),
+                heading.addView(label("◆  $title", 15f, Color.rgb(17, 24, 39), true),
                     LinearLayout.LayoutParams(0, -2, 1f))
                 heading.addView(label("SCHOOL DUTY", 9f, gold, true))
                 scheduleCard.addView(heading)
                 scheduleCard.addView(space(4))
-                scheduleCard.addView(label("$student  •  $month", 11f, Color.LTGRAY))
+                scheduleCard.addView(label("$student  •  $month", 11f, Color.rgb(75, 85, 99)))
                 scheduleCard.addView(space(12))
 
                 val times = LinearLayout(this).apply {
@@ -839,12 +839,12 @@ class MainActivity : ComponentActivity() {
                         setPadding(dp(4), dp(7), dp(4), dp(7))
                         addView(label(caption, 11f, gold, true).apply { gravity = Gravity.CENTER })
                         addView(space(4))
-                        addView(label(value, 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+                        addView(label(value, 17f, Color.rgb(17, 24, 39), true).apply { gravity = Gravity.CENTER })
                     }
                 }
                 times.addView(timeColumn("PICKUP TIME", pickup), LinearLayout.LayoutParams(0, -2, 1f))
                 val divider = View(this).apply {
-                    setBackgroundColor(Color.rgb(139, 91, 28))
+                    setBackgroundColor(Color.rgb(220, 252, 231))
                 }
                 times.addView(divider, LinearLayout.LayoutParams(dp(1), dp(44)))
                 times.addView(timeColumn("DROP TIME", drop), LinearLayout.LayoutParams(0, -2, 1f))
@@ -880,7 +880,7 @@ class MainActivity : ComponentActivity() {
     private fun renderAssignedDutyGroups(container: LinearLayout) {
         val uid = auth.currentUser?.uid ?: return
         container.addView(label("ASSIGNED STUDENT GROUPS", 16f, gold, true))
-        container.addView(label("Pickup and drop checkpoints for your assigned student groups.", 12f, Color.LTGRAY))
+        container.addView(label("Pickup and drop checkpoints for your assigned student groups.", 12f, Color.rgb(75, 85, 99)))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
 
@@ -950,15 +950,15 @@ class MainActivity : ComponentActivity() {
                             groupCard.addView(label(
                                 if (groupEnabled) "DUTY GROUP ON" else "DUTY GROUP OFF • Contact Admin to enable",
                                 11f,
-                                if (groupEnabled) Color.GREEN else Color.LTGRAY,
+                                if (groupEnabled) Color.GREEN else Color.rgb(75, 85, 99),
                                 true
                             ))
                             uniqueStudents.forEach { student ->
                                 val row = card()
                                 val studentName = student.getString("studentName") ?: "Student"
                                 val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
-                                row.addView(label(studentName, 14f, Color.WHITE, true))
-                                row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.LTGRAY))
+                                row.addView(label(studentName, 14f, Color.rgb(17, 24, 39), true))
+                                row.addView(label("Pickup: " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 11f, Color.rgb(75, 85, 99)))
                                 row.addView(label("Status: " + pickupStatus, 12f, gold, true))
                                 val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                 val dropUrl = student.getString("dropMapUrl").orEmpty()
@@ -971,7 +971,7 @@ class MainActivity : ComponentActivity() {
                                         .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
                                 }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
-                                row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.LTGRAY))
+                                row.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 11f, Color.rgb(75, 85, 99)))
                                 row.addView(dutyOutlineButton("NAVIGATE TO DROP") { openScheduleLocation(dropUrl, "drop") }.apply { isEnabled = groupEnabled }, LinearLayout.LayoutParams(-1, dp(40)))
                                 row.addView(space(4))
                                 row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
@@ -1046,7 +1046,7 @@ class MainActivity : ComponentActivity() {
 
     private fun addRole(title: String, subtitle: String) {
         val box = card()
-        box.addView(label(title, 18f, gold, true)); box.addView(label(subtitle, 13f, Color.LTGRAY))
+        box.addView(label(title, 18f, gold, true)); box.addView(label(subtitle, 13f, Color.rgb(75, 85, 99)))
         box.setOnClickListener {
             when (title) {
                 "Admin" -> renderAdmin()
@@ -1068,7 +1068,7 @@ class MainActivity : ComponentActivity() {
         renderShell("Admin workspace", "Approve Driver applications, review bookings and create cloud trip assignments.", true)
 
         body.addView(label("DRIVER APPROVAL", 13f, gold, true))
-        body.addView(label("Review new Driver applications. Only approved Drivers can be assigned to trips and duty schedules.", 12f, Color.LTGRAY))
+        body.addView(label("Review new Driver applications. Only approved Drivers can be assigned to trips and duty schedules.", 12f, Color.rgb(75, 85, 99)))
         val driverApplications = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(driverApplications)
         approvalsListener = db.collection("users")
@@ -1087,8 +1087,8 @@ class MainActivity : ComponentActivity() {
                 } else {
                     applicants.forEach { applicant ->
                         val application = card()
-                        application.addView(label(applicant.getString("displayName") ?: "New Driver", 16f, Color.WHITE, true))
-                        application.addView(label(applicant.getString("email") ?: "", 12f, Color.LTGRAY))
+                        application.addView(label(applicant.getString("displayName") ?: "New Driver", 16f, Color.rgb(17, 24, 39), true))
+                        application.addView(label(applicant.getString("email") ?: "", 12f, Color.rgb(75, 85, 99)))
                         application.addView(space(5))
                         application.addView(label("APPLICATION: DRIVER • PENDING", 12f, gold, true))
                         application.addView(space(6))
@@ -1106,7 +1106,7 @@ class MainActivity : ComponentActivity() {
 
         body.addView(space(12))
         body.addView(label("BOOKING APPROVALS", 13f, gold, true))
-        body.addView(label("Review School, College and Office transport requests.", 12f, Color.LTGRAY))
+        body.addView(label("Review School, College and Office transport requests.", 12f, Color.rgb(75, 85, 99)))
         body.addView(button("OPEN BOOKING APPROVALS").apply {
             setOnClickListener { renderBookingApprovals() }
         }, LinearLayout.LayoutParams(-1, dp(46)))
@@ -1165,7 +1165,7 @@ class MainActivity : ComponentActivity() {
             body.addView(it)
             body.addView(space(8))
         }
-        body.addView(label("Select approved accounts by name. Their Firebase UIDs are saved automatically.", 11f, Color.LTGRAY))
+        body.addView(label("Select approved accounts by name. Their Firebase UIDs are saved automatically.", 11f, Color.rgb(75, 85, 99)))
         body.addView(space(8))
         val save = button("SAVE CLOUD TRIP")
         save.setOnClickListener {
@@ -1346,10 +1346,10 @@ class MainActivity : ComponentActivity() {
                 } else requests.forEach { doc ->
                     val item = card()
                     item.addView(label("${doc.getString("bookingType") ?: "Transport"} • ${doc.getString("monthLabel") ?: ""}", 14f, gold, true))
-                    item.addView(label(doc.getString("passengerName") ?: "Passenger", 15f, Color.WHITE, true))
-                    item.addView(label(doc.getString("institutionName") ?: "", 12f, Color.LTGRAY))
-                    item.addView(label("Pickup: ${doc.getString("pickupAddress") ?: ""} • ${doc.getString("pickupTime") ?: ""}", 11f, Color.LTGRAY))
-                    item.addView(label("Drop: ${doc.getString("dropAddress") ?: ""} • ${doc.getString("dropTime") ?: ""}", 11f, Color.LTGRAY))
+                    item.addView(label(doc.getString("passengerName") ?: "Passenger", 15f, Color.rgb(17, 24, 39), true))
+                    item.addView(label(doc.getString("institutionName") ?: "", 12f, Color.rgb(75, 85, 99)))
+                    item.addView(label("Pickup: ${doc.getString("pickupAddress") ?: ""} • ${doc.getString("pickupTime") ?: ""}", 11f, Color.rgb(75, 85, 99)))
+                    item.addView(label("Drop: ${doc.getString("dropAddress") ?: ""} • ${doc.getString("dropTime") ?: ""}", 11f, Color.rgb(75, 85, 99)))
                     item.addView(label("STATUS: ${(doc.getString("status") ?: "Pending").uppercase(Locale.getDefault())}", 12f, gold, true))
                     container.addView(item)
                     container.addView(space(8))
@@ -1372,7 +1372,7 @@ class MainActivity : ComponentActivity() {
 
         val summary = card()
         summary.addView(label("PENDING ACCOUNT REGISTRATIONS", 14f, gold, true))
-        summary.addView(label("Assign each approved account the correct workspace role. The user's requested account type is shown below.", 12f, Color.LTGRAY))
+        summary.addView(label("Assign each approved account the correct workspace role. The user's requested account type is shown below.", 12f, Color.rgb(75, 85, 99)))
         body.addView(summary)
         body.addView(space(10))
 
@@ -1382,7 +1382,7 @@ class MainActivity : ComponentActivity() {
         body.addView(space(8))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
-        list.addView(label("Loading pending accounts…", 12f, Color.LTGRAY))
+        list.addView(label("Loading pending accounts…", 12f, Color.rgb(75, 85, 99)))
 
         approvalsListener = db.collection("users")
             .whereEqualTo("role", "pending")
@@ -1399,7 +1399,7 @@ class MainActivity : ComponentActivity() {
                 val studentCount = pendingAccounts.count { it.getString("requestedRole") == "student" }
                 val driverCount = pendingAccounts.count { it.getString("requestedRole") == "driver" }
                 list.addView(label("PENDING TOTAL • ${pendingAccounts.size}", 14f, gold, true))
-                list.addView(label("PARENTS $parentCount     COLLEGE STUDENTS $studentCount     DRIVERS $driverCount", 11f, Color.WHITE, true))
+                list.addView(label("PARENTS $parentCount     COLLEGE STUDENTS $studentCount     DRIVERS $driverCount", 11f, Color.rgb(17, 24, 39), true))
                 list.addView(space(8))
                 if (pendingAccounts.isEmpty()) {
                     list.addView(space(8))
@@ -1420,8 +1420,8 @@ class MainActivity : ComponentActivity() {
                         val email = doc.getString("email") ?: "No email"
                         val requested = (doc.getString("requestedRole") ?: "not specified")
                             .uppercase(Locale.getDefault())
-                        applicant.addView(label(name, 16f, Color.WHITE, true))
-                        applicant.addView(label(email, 12f, Color.LTGRAY))
+                        applicant.addView(label(name, 16f, Color.rgb(17, 24, 39), true))
+                        applicant.addView(label(email, 12f, Color.rgb(75, 85, 99)))
                         applicant.addView(space(5))
                         applicant.addView(label("REQUESTED ACCOUNT TYPE • $requested", 11f, gold, true))
                         applicant.addView(space(8))
@@ -1434,7 +1434,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     list.addView(space(10))
-                    list.addView(label("Parent-managed students appear in their Parent's booking details; they do not need a separate login.", 11f, Color.LTGRAY))
+                    list.addView(label("Parent-managed students appear in their Parent's booking details; they do not need a separate login.", 11f, Color.rgb(75, 85, 99)))
                 }
             }
 
@@ -1452,7 +1452,7 @@ class MainActivity : ComponentActivity() {
         approvalsListener?.remove()
         renderShell("BOOKING APPROVALS", "Review School, College and Office transport requests.", true)
         body.addView(label("BOOKING DETAILS • ADMIN REVIEW", 13f, gold, true))
-        body.addView(label("Columns: Type, Month, Passenger, Institution, Contact, Pickup, Drop, Timings and Status.", 11f, Color.LTGRAY))
+        body.addView(label("Columns: Type, Month, Passenger, Institution, Contact, Pickup, Drop, Timings and Status.", 11f, Color.rgb(75, 85, 99)))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
         approvalsListener = db.collection("bookings")
@@ -1469,7 +1469,7 @@ class MainActivity : ComponentActivity() {
                     val item = card()
                     fun detail(column: String, value: String) {
                         item.addView(label(column.uppercase(Locale.getDefault()), 10f, gold, true))
-                        item.addView(label(value.ifBlank { "Not provided" }, 12f, Color.WHITE))
+                        item.addView(label(value.ifBlank { "Not provided" }, 12f, Color.rgb(17, 24, 39)))
                         item.addView(space(4))
                     }
                     detail("Booking ID", doc.id.take(10))
@@ -1587,7 +1587,7 @@ class MainActivity : ComponentActivity() {
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(label("Z-CAB", 29f, gold, true))
-        brand.addView(label("DRIVER DUTY", 11f, Color.LTGRAY, true))
+        brand.addView(label("DRIVER DUTY", 11f, Color.rgb(75, 85, 99), true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
         root.addView(header)
@@ -1628,7 +1628,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(10), dp(12), dp(10), dp(12))
         }
         listOf("◉\nOFF DUTY", "●\nON DUTY", "➜\nGO TO").forEachIndexed { index, item ->
-            progress.addView(label(item, 13f, if (index == 0) gold else Color.LTGRAY, true).apply {
+            progress.addView(label(item, 13f, if (index == 0) gold else Color.rgb(75, 85, 99), true).apply {
                 gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
@@ -1637,14 +1637,14 @@ class MainActivity : ComponentActivity() {
         val mapFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(24, 29, 39))
+            setBackgroundColor(Color.rgb(240, 249, 242))
             setPadding(dp(16), dp(24), dp(16), dp(24))
         }
         mapFrame.addView(label("LIVE DRIVER LOCATION", 13f, gold, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("●  YOUR LOCATION", 19f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("●  YOUR LOCATION", 19f, Color.rgb(17, 24, 39), true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.rgb(75, 85, 99)).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
         mapFrame.addView(button("◎  OPEN LIVE MAP").apply { setOnClickListener { openDriverMap() } },
             LinearLayout.LayoutParams(-1, dp(48)))
@@ -1676,7 +1676,7 @@ class MainActivity : ComponentActivity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(8), dp(4), dp(8))
-            setBackgroundColor(Color.rgb(8, 8, 10))
+            setBackgroundColor(Color.rgb(255, 255, 255))
         }
         listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
             nav.addView(button(item).apply {
@@ -1768,7 +1768,7 @@ class MainActivity : ComponentActivity() {
         if (role == "driver") query = query.whereEqualTo("driverUid", uid)
         if (role == "parent") query = query.whereEqualTo("parentUid", uid)
         query = query.orderBy("createdAt", Query.Direction.DESCENDING)
-        container.addView(label("Loading cloud trips…", 13f, Color.LTGRAY))
+        container.addView(label("Loading cloud trips…", 13f, Color.rgb(75, 85, 99)))
         tripListener = query.addSnapshotListener { snapshot, error ->
             container.removeAllViews()
             if (error != null) {
@@ -1784,11 +1784,11 @@ class MainActivity : ComponentActivity() {
                 val item = card()
                 val childName = doc.getString("child") ?: "Passenger"
                 item.addView(label(childName, 18f, gold, true))
-                item.addView(label(doc.getString("route") ?: "", 14f, Color.WHITE))
-                item.addView(label("Pickup: ${doc.getString("pickup") ?: "Not set"}", 12f, Color.LTGRAY))
-                if (role != "parent") item.addView(label("Driver: ${doc.getString("driverName") ?: ""}", 12f, Color.LTGRAY))
-                item.addView(label("Status: ${doc.getString("status") ?: "Assigned"}", 14f, Color.WHITE, true))
-                item.addView(label(doc.getString("update") ?: "", 12f, Color.LTGRAY))
+                item.addView(label(doc.getString("route") ?: "", 14f, Color.rgb(17, 24, 39)))
+                item.addView(label("Pickup: ${doc.getString("pickup") ?: "Not set"}", 12f, Color.rgb(75, 85, 99)))
+                if (role != "parent") item.addView(label("Driver: ${doc.getString("driverName") ?: ""}", 12f, Color.rgb(75, 85, 99)))
+                item.addView(label("Status: ${doc.getString("status") ?: "Assigned"}", 14f, Color.rgb(17, 24, 39), true))
+                item.addView(label(doc.getString("update") ?: "", 12f, Color.rgb(75, 85, 99)))
                 val journeyStep = (doc.getLong("step") ?: 0L).toInt().coerceIn(0, 4)
                 val checkpoints = listOf("Pickup started", "Child onboard", "Reached destination", "Trip completed")
                 item.addView(space(8))
@@ -1810,12 +1810,12 @@ class MainActivity : ComponentActivity() {
                     when {
                         completed -> item.addView(label("TRIP COMPLETED • GPS SHARING STOPPED", 12f, gold, true))
                         trackingFlag && isFresh -> item.addView(label("GPS LIVE • ${"%.1f".format(Locale.ENGLISH, speed)} km/h", 13f, gold, true))
-                        lat != null && lng != null -> item.addView(label("LAST KNOWN LOCATION • SIGNAL STALE", 12f, Color.LTGRAY, true))
-                        else -> item.addView(label("Waiting for driver GPS signal…", 12f, Color.LTGRAY))
+                        lat != null && lng != null -> item.addView(label("LAST KNOWN LOCATION • SIGNAL STALE", 12f, Color.rgb(75, 85, 99), true))
+                        else -> item.addView(label("Waiting for driver GPS signal…", 12f, Color.rgb(75, 85, 99)))
                     }
-                    if (locationTime != null) item.addView(label("Last GPS update: ${formatIst(locationTime)}", 11f, Color.LTGRAY))
+                    if (locationTime != null) item.addView(label("Last GPS update: ${formatIst(locationTime)}", 11f, Color.rgb(75, 85, 99)))
                     if (lat != null && lng != null) {
-                        item.addView(label("Coordinates: ${"%.5f".format(Locale.ENGLISH, lat)}, ${"%.5f".format(Locale.ENGLISH, lng)}", 12f, Color.LTGRAY))
+                        item.addView(label("Coordinates: ${"%.5f".format(Locale.ENGLISH, lat)}, ${"%.5f".format(Locale.ENGLISH, lng)}", 12f, Color.rgb(75, 85, 99)))
                         item.addView(button("OPEN VEHICLE LOCATION IN MAPS").apply {
                             setOnClickListener {
                                 val uri = android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=$lat,$lng")
@@ -1879,7 +1879,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE)
+        hint = hintText; setHintTextColor(Color.GRAY); setTextColor(Color.rgb(17, 24, 39))
         textSize = 14f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
     }
 
@@ -1891,7 +1891,7 @@ class MainActivity : ComponentActivity() {
         orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); setBackgroundColor(panel); elevation = dp(2).toFloat()
     }
 
-    private fun empty(message: String) = label(message, 13f, Color.LTGRAY)
+    private fun empty(message: String) = label(message, 13f, Color.rgb(75, 85, 99))
     private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value; textSize = size; setTextColor(color); if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
