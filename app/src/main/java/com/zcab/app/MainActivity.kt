@@ -963,7 +963,7 @@ class MainActivity : ComponentActivity() {
                 progressCollection.get().addOnSuccessListener { progressSnapshot ->
                     val progress = progressSnapshot.documents.associateBy { it.id }
                     val ordered = assigned.sortedWith(
-                        compareBy<Pair<String, DocumentSnapshot>>(
+                        compareBy<Pair<String, com.google.firebase.firestore.DocumentSnapshot>>(
                             { progress[it.first]?.getBoolean("completed") == true },
                             { progress[it.first]?.getLong("sortOrder") ?: Long.MAX_VALUE },
                             { it.second.getString("dutyTitle") ?: it.first }
@@ -980,12 +980,7 @@ class MainActivity : ComponentActivity() {
                                 true
                             } else {
                                 val clip = android.content.ClipData.newPlainText("zcab-duty-key", key)
-                                if (android.os.Build.VERSION.SDK_INT >= 24) {
-                                    it.startDragAndDrop(clip, View.DragShadowBuilder(it), it, 0)
-                                } else {
-                                    @Suppress("DEPRECATION")
-                                    it.startDrag(clip, View.DragShadowBuilder(it), it, 0)
-                                }
+                                it.startDragAndDrop(clip, View.DragShadowBuilder(it), it, 0)
                                 true
                             }
                         }
