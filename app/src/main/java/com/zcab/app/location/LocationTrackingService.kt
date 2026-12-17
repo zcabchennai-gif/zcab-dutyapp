@@ -153,30 +153,30 @@ class LocationTrackingService : Service() {
         val locationCallback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val location = result.lastLocation ?: return
-                val ref = db.collection("dutyGroupControls").document(groupKey)
-                ref.get().addOnSuccessListener { group ->
-                    if (!group.exists() || group.getString("driverUid") != uid ||
-                        group.getBoolean("enabled") != true || group.getBoolean("groupTripActive") != true) {
-                        stopUpdates()
-                        stopForegroundCompat()
-                        stopSelf()
-                        return@addOnSuccessListener
+                db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+                    .addOnSuccessListener { groups ->
+                        val activeGroups = groups.documents.filter {
+                            it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true
+                        }
+                        if (activeGroups.isEmpty()) {
+                            stopUpdates(); stopForegroundCompat(); stopSelf(); return@addOnSuccessListener
+                        }
+                        val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
+                        activeGroups.forEach { group ->
+                            group.reference.update(mapOf(
+                                "driverLat" to location.latitude,
+                                "driverLng" to location.longitude,
+                                "driverSpeedKmh" to speed,
+                                "groupLocationUpdatedAt" to FieldValue.serverTimestamp()
+                            ))
+                        }
                     }
-                    val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
-                    ref.update(mapOf(
-                        "driverLat" to location.latitude,
-                        "driverLng" to location.longitude,
-                        "driverSpeedKmh" to speed,
-                        "groupLocationUpdatedAt" to FieldValue.serverTimestamp()
-                    ))
-                }
             }
         }
         callback = locationCallback
         try { fused.requestLocationUpdates(request, locationCallback, Looper.getMainLooper()) }
         catch (_: SecurityException) { stopSelf() }
     }
-
     private fun stopUpdates() {
         callback?.let { fused.removeLocationUpdates(it) }
         callback = null
