@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -67,8 +68,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE),
-            navigationBarStyle = SystemBarStyle.dark(background)
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE)
         )
+        // Keep Android's real clock, cellular and Wi-Fi indicators visible above the app.
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            show(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
+        }
         val user = auth.currentUser
         if (user == null) renderAuth() else loadProfile(user.uid)
     }
@@ -1010,7 +1019,18 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(8), dp(4), dp(8), dp(4))
             minHeight = dp(42)
             stateListAnimator = null
-            setOnClickListener { onAction() }
+            foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Color.argb(34, 22, 163, 74)),
+                null,
+                android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
+            )
+            setOnClickListener {
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                animate().scaleX(0.97f).scaleY(0.97f).setDuration(65).withEndAction {
+                    animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+                }.start()
+                onAction()
+            }
         }
     }
 
@@ -1894,6 +1914,12 @@ class MainActivity : ComponentActivity() {
             setColor(gold); cornerRadius = dp(12).toFloat()
         }
         stateListAnimator = null
+        foreground = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.argb(38, 255, 255, 255)),
+            null,
+            android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
+        )
+        setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
     }
 
     private fun card() = LinearLayout(this).apply {
