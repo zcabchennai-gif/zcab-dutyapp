@@ -33,7 +33,7 @@ private val ZCabGreenLight = Color(0xFFE8F7EE)
 private val ZCabBlack = Color(0xFF111827)
 private val ZCabMuted = Color(0xFF374151)
 private val ZCabBorder = Color(0xFF00C853)
-private val ZCabRed = Color(0xFF16834C)
+private val ZCabRed = Color(0xFFE53935)
 
 data class ZCabUserItem(
     val uid: String,
@@ -109,9 +109,9 @@ fun ZCabDutyDashboardScreen(
             "hub" -> {
                 Text("WORKSPACE CENTRE", color = ZCabBlack, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Choose a separate workspace. Admin and Driver controls stay independent.", color = ZCabMuted, fontSize = 12.sp)
-                WorkspaceSquare("ADMIN", "Duty assignment and fleet controls", "▦", onClick = { page = "admin" })
-                WorkspaceSquare("DRIVER", "Assigned groups and student journeys", "🚐", onClick = { page = "driver" })
-                WorkspaceSquare("APPROVAL CENTRE", "Parent, student, driver and booking approvals  •  $pending pending", "✓", onClick = { page = "approvals" })
+                WorkspaceSquare("ADMIN", "Duty assignment and fleet controls", "▦", "Manage fleet", onClick = { page = "admin" })
+                WorkspaceSquare("DRIVER", "Assigned groups and student journeys", "🚐", "Daily operations", onClick = { page = "driver" })
+                WorkspaceSquare("APPROVAL CENTRE", "Parent, student, driver and booking approvals", "✓", "$pending pending", onClick = { page = "approvals" })
                 ActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
             }
             "admin" -> {
@@ -145,9 +145,9 @@ fun ZCabDutyDashboardScreen(
                             onToggleDuty(it)
                         },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = ZCabWhite, checkedTrackColor = ZCabGreen.copy(alpha = 0.65f),
-                                uncheckedThumbColor = ZCabWhite, uncheckedTrackColor = ZCabGreen.copy(alpha = 0.25f),
-                                checkedBorderColor = ZCabGreen, uncheckedBorderColor = ZCabGreen
+                                checkedThumbColor = ZCabWhite, checkedTrackColor = ZCabGreen,
+                                uncheckedThumbColor = ZCabWhite, uncheckedTrackColor = ZCabRed,
+                                checkedBorderColor = ZCabGreen, uncheckedBorderColor = ZCabRed
                             ))
                     }
                 }
@@ -188,16 +188,22 @@ fun ZCabDutyDashboardScreen(
 }
 
 @Composable
-private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, onClick: () -> Unit) {
-    Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().aspectRatio(1f).zCabHapticClickable(onClick)) {
-        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text(symbol, color = ZCabBlack, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Column {
-                Text(title, color = ZCabBlack, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                Text(subtitle, color = ZCabMuted, fontSize = 11.sp)
+private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, detail: String, onClick: () -> Unit) {
+    Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ZCabBorder),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 104.dp).zCabHapticClickable(onClick)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = ZCabGreen.copy(alpha = 0.10f), shape = RoundedCornerShape(11.dp)) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Text(symbol, color = ZCabGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                }
             }
-            Text("OPEN  →", color = ZCabBlack, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text(subtitle, color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(detail.uppercase(), color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text("›", color = ZCabGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
