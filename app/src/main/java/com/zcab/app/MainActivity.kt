@@ -2591,7 +2591,7 @@ class MainActivity : ComponentActivity() {
         text = value
         textSize = size + 1.5f
         setTextColor(color)
-        setTypeface(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         includeFontPadding = true
     }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
