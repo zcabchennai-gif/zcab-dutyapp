@@ -10,6 +10,7 @@ on:
       - feature/admin-student-groups-directory
       - feature/admin-duty-ui-polish
       - feature/emerald-brand-theme
+      - feature/emerald-dashboard-contrast
   pull_request:
     branches:
       - main
