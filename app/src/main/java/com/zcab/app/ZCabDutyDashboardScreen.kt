@@ -97,7 +97,7 @@ fun ZCabDutyDashboardScreen(
     CompositionLocalProvider(LocalZCabNightMode provides isNightMode) {
     val pending = users.count { it.role.equals("pending", true) }
     val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
-    val roleLabel = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
+    val roleLabel = if (isAdmin) "ADMIN + DRIVER" else if (parentRole) "PARENT" else "DRIVER"
     val haptic = LocalHapticFeedback.current
     var isOnline by rememberSaveable { mutableStateOf(true) }
 
@@ -145,7 +145,7 @@ fun ZCabDutyDashboardScreen(
             shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("DRIVER", "ADMIN", "PARENT").forEach { tab ->
-                    val active = tab == roleLabel
+                    val active = (tab == "ADMIN" && isAdmin) || (tab == "DRIVER" && !isAdmin && !parentRole) || (tab == "PARENT" && parentRole)
                     Surface(color = if (active) ZCabGreen else Color.Transparent, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) {
                         Text(tab.replaceFirstChar { it.titlecase() }, color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
                             fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
