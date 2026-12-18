@@ -29,13 +29,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFF03120D)
-private val ZCabWhite = Color(0xFF0A3A28)
+private val ZCabPageBg = Color(0xFFF5FFF9)
+private val ZCabWhite = Color(0xFFFFFFFF)
 private val ZCabGreen = Color(0xFF00D66B)
-private val ZCabGreenLight = Color(0xFF124D35)
-private val ZCabBlack = Color(0xFFF4FFF7)
-private val ZCabMuted = Color(0xFFB7D5C3)
-private val ZCabBorder = Color(0xFF00E676)
+private val ZCabGreenLight = Color(0xFFE3F8EC)
+private val ZCabBlack = Color(0xFF063B25)
+private val ZCabMuted = Color(0xFF456B57)
+private val ZCabBorder = Color(0xFF16B86A)
 private val ZCabRed = Color(0xFFE53935)
 
 data class ZCabUserItem(
@@ -92,11 +92,11 @@ fun ZCabDutyDashboardScreen(
     BackHandler(enabled = page != "hub" && page != "parent") { page = "hub" }
 
     Column(
-        Modifier.fillMaxSize().background(if (page == "hub") Color(0xFFF5FFF9) else ZCabPageBg).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(ZCabPageBg).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = if (page == "hub") Color(0xE6FFFFFF) else Color(0xF20A3A28), shape = RoundedCornerShape(14.dp),
+        Surface(color = Color(0xE6FFFFFF), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (page == "hub") {
@@ -108,18 +108,18 @@ fun ZCabDutyDashboardScreen(
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Z-CAB", color = if (page == "hub") Color(0xFF063B25) else ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("SCHOOL • COLLEGE • TRANSPORT", color = if (page == "hub") Color(0xFF145C3B) else ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = if (page == "hub") Color(0xFF557765) else ZCabMuted, fontSize = 12.sp)
+                    Text("Z-CAB", color = ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("SCHOOL • COLLEGE • TRANSPORT", color = ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = ZCabMuted, fontSize = 12.sp)
                 }
-                Text(planLabel, color = if (page == "hub") Color(0xFF145C3B) else ZCabBlack, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(planLabel, color = ZCabBlack, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
 
         when (page) {
             "hub" -> {
-                Text("WORKSPACE CENTRE", color = Color(0xFF063B25), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Choose a separate workspace. Admin and Driver controls stay independent.", color = Color(0xFF355B48), fontSize = 12.sp)
+                Text("WORKSPACE CENTRE", color = ZCabBlack, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Choose a separate workspace. Admin and Driver controls stay independent.", color = ZCabMuted, fontSize = 12.sp)
                 WorkspaceSquare("ADMIN", "Duty assignment and fleet controls", "▦", "Manage fleet", onClick = { page = "admin" })
                 WorkspaceSquare("DRIVER", "Assigned groups and student journeys", "🚐", "Daily operations", onClick = { page = "driver" })
                 WorkspaceSquare("APPROVAL CENTRE", "Parent, student, driver and booking approvals", "✓", "$pending pending", onClick = { page = "approvals" })
@@ -172,7 +172,7 @@ fun ZCabDutyDashboardScreen(
                     InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
                 } else {
                     assignedDutyGroups.forEach { group ->
-                        Surface(color = Color(0xF20A3A28), shape = RoundedCornerShape(12.dp),
+                        Surface(color = Color(0xE6F0FFF6), shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -212,7 +212,7 @@ private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, det
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, color = Color(0xFF063B25), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 Text(subtitle, color = Color(0xFF355B48), fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                Text(detail.uppercase(), color = Color(0xFF008C4A), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Text(detail.uppercase(), color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }
             Text("›", color = ZCabGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
@@ -223,8 +223,8 @@ private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, det
 private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (onBack != null) {
-            Surface(color = Color(0xFF06251A), shape = RoundedCornerShape(10.dp), modifier = Modifier.zCabHapticClickable { onBack() }) {
-                Text("←  BACK TO WORKSPACE CENTRE", color = Color.White, fontSize = 11.sp,
+            Surface(color = Color(0xFFDDF5E7), shape = RoundedCornerShape(10.dp), modifier = Modifier.zCabHapticClickable { onBack() }) {
+                Text("←  BACK TO WORKSPACE CENTRE", color = ZCabBlack, fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
@@ -267,7 +267,7 @@ private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier =
         touchHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onClick()
     }, modifier = modifier.heightIn(min = 44.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color(0xFF03120D)),
+        colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color(0xFF063B25)),
         shape = RoundedCornerShape(10.dp)) {
         Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
     }
