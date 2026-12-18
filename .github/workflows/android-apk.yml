@@ -44,6 +44,12 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Run Phase A unit tests (Asia/Kolkata)
+        env:
+          TZ: Asia/Kolkata
+          JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+        run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug --stacktrace
 
