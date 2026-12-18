@@ -210,8 +210,8 @@ private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, det
             }
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = Color(0xFF063B25), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                Text(subtitle, color = Color(0xFF355B48), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text(subtitle, color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Text(detail.uppercase(), color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }
             Text("›", color = ZCabGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
@@ -235,7 +235,7 @@ private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
 
 @Composable
 private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(color = Color(0xF20A3A28), shape = RoundedCornerShape(11.dp),
+    Surface(color = Color(0xE6F0FFF6), shape = RoundedCornerShape(11.dp),
         border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().zCabHapticClickable(onClick)) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = ZCabBlack, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
@@ -246,7 +246,7 @@ private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit
 
 @Composable
 private fun InfoCard(title: String, message: String) {
-    Surface(color = ZCabWhite, shape = RoundedCornerShape(11.dp), border = BorderStroke(1.dp, ZCabBorder),
+    Surface(color = Color(0xE6F0FFF6), shape = RoundedCornerShape(11.dp), border = BorderStroke(1.dp, ZCabBorder),
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Text(title, color = ZCabBlack, fontWeight = FontWeight.Bold)
