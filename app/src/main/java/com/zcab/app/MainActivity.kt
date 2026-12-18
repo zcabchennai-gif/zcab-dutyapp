@@ -356,7 +356,7 @@ class MainActivity : ComponentActivity() {
                     auth.signOut()
                     renderAuth("Account profile is missing. Contact the Z-CAB administrator.")
                 } else {
-                    if (doc.getBoolean("accountEnabled") == false) { currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty(); renderAccountDisabled(); return@addOnSuccessListener }
+                    if (doc.getBoolean("accountDisabled") == true || doc.getBoolean("accountEnabled") == false) { currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty(); renderAccountDisabled(); return@addOnSuccessListener }
                     currentRole = doc.getString("role") ?: "pending"
                     currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
                     currentDriverId = doc.getString("driverId")?.trim()?.takeIf { it.isNotBlank() }
@@ -692,14 +692,14 @@ class MainActivity : ComponentActivity() {
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
-                    // Do not offer disabled accounts for new duty assignments.
-                    val options = snap.documents.filter { it.getBoolean("accountEnabled") != false }.map { doc ->
-                        AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
-                    }.toMutableList()
-                    val selfUid = auth.currentUser?.uid
-                    if (currentRole == "admin" && !selfUid.isNullOrBlank() && options.none { it.uid == selfUid }) {
-                        options.add(0, AccountOption(selfUid, currentName, auth.currentUser?.email.orEmpty(), "admin • driver"))
-                    }
+                    // Only persisted, approved Driver accounts may be assigned. Firestore rules enforce the same gate.
+                    val options = snap.documents
+                        .filter { it.exists() && it.getString("role") == "driver"
+                            && it.getBoolean("accountDisabled") != true
+                            && it.getBoolean("accountEnabled") != false }
+                        .map { doc ->
+                            AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
+                        }.toMutableList()
                     if (options.isEmpty()) toast("No approved drivers found.")
                     else AlertDialog.Builder(this).setTitle("Assign driver to $title")
                         .setItems(options.map { it.display() + " • " + it.email }.toTypedArray()) { _, index ->
