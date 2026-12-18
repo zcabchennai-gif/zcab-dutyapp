@@ -873,6 +873,13 @@ class MainActivity : ComponentActivity() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Group"
         renderShell(groupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
+        body.addView(dutyOutlineButton("← HOME • BACK TO Z-CAB DASHBOARD") {
+            groupStudentsListener?.remove()
+            groupStudentsListener = null
+            renderHome()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(8))
+        body.addView(label("GROUP STUDENTS", 16f, gold, true))
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
         val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
