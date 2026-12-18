@@ -9,6 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +41,7 @@ private val ZCabBlack = Color(0xFF101820)
 private val ZCabMuted = Color(0xFF475569)
 private val ZCabBorder = Color(0xFFD3E8DA)
 private val ZCabRed = Color(0xFFDC2626)
+private val LocalZCabNightMode = compositionLocalOf { false }
 
 data class ZCabUserItem(
     val uid: String,
@@ -84,8 +87,11 @@ fun ZCabDutyDashboardScreen(
     onOpenDutyHistory: () -> Unit,
     onCallAdmin: () -> Unit,
     onWhatsAppAdmin: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    isNightMode: Boolean,
+    onToggleNightMode: (Boolean) -> Unit
 ) {
+    CompositionLocalProvider(LocalZCabNightMode provides isNightMode) {
     val pending = users.count { it.role.equals("pending", true) }
     val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
     val roleLabel = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
@@ -94,7 +100,7 @@ fun ZCabDutyDashboardScreen(
 
     Column(
         Modifier.fillMaxSize()
-            .background(ZCabPageBg)
+            .background(if (isNightMode) Color(0xFF0B1511) else ZCabPageBg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -103,9 +109,9 @@ fun ZCabDutyDashboardScreen(
     ) {
         // Brand and account identity
         Surface(
-            color = ZCabWhite,
+            color = if (isNightMode) Color(0xFF17251E) else ZCabWhite,
             shape = RoundedCornerShape(22.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -120,9 +126,9 @@ fun ZCabDutyDashboardScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Z-CAB", color = ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("ALL-IN-ONE HOME  •  SCHOOL  •  COLLEGE  •  TRANSPORT", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Hello, $userName", color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Z-CAB", color = if (isNightMode) Color.White else ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("ALL-IN-ONE HOME  •  SCHOOL  •  COLLEGE  •  TRANSPORT", color = if (isNightMode) Color(0xFFB7C9BF) else ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Hello, $userName", color = if (isNightMode) Color.White else ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
                     Text(roleLabel, color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black,
@@ -138,17 +144,25 @@ fun ZCabDutyDashboardScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                color = Color(0xFFFFF9E8),
+                color = if (isNightMode) Color(0xFF183B2A) else Color(0xFFFFF9E8),
                 shape = RoundedCornerShape(50),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A))
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF10B981) else Color(0xFFFDE68A)),
+                modifier = Modifier.clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleNightMode(!isNightMode)
+                }
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Text("☀", color = Color(0xFFB45309), fontSize = 16.sp)
-                    Text("Sun", color = Color(0xFF854D0E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (isNightMode) "☾" else "☀", color = if (isNightMode) Color(0xFF6EE7B7) else Color(0xFFB45309), fontSize = 16.sp)
+                    Text(if (isNightMode) "Night" else "Sun", color = if (isNightMode) Color.White else Color(0xFF854D0E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Switch(checked = isNightMode, onCheckedChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleNightMode(it)
+                    }, modifier = Modifier.height(27.dp),
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ZCabGreenBright,
+                            uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD6A84B)))
                 }
             }
             Surface(
@@ -379,6 +393,7 @@ fun ZCabDutyDashboardScreen(
                 onSignOut()
             }) { Text("SIGN OUT", color = ZCabRed, fontWeight = FontWeight.Black) }
         }
+    }
     }
 }
 
