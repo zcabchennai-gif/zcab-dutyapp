@@ -151,9 +151,17 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['driverName']) || request.resource.data.driverName is string)
         && (!request.resource.data.keys().hasAny(['shiftName']) || request.resource.data.shiftName in ['Morning', 'Afternoon'])
         && (!request.resource.data.keys().hasAny(['scheduleDays']) || request.resource.data.scheduleDays is string)
-        && (!request.resource.data.keys().hasAny(['scheduleTime'])
-          || (request.resource.data.scheduleTime is string
-            && request.resource.data.scheduleTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]
+        && (!request.resource.data.keys().hasAny(['scheduleTime']) || request.resource.data.scheduleTime is string)
+        && (!request.resource.data.keys().hasAny(['groupTripActive']) || request.resource.data.groupTripActive is bool)
+        && (!request.resource.data.keys().hasAny(['groupTripStartedAt']) || request.resource.data.groupTripStartedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['groupTripUpdatedAt']) || request.resource.data.groupTripUpdatedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['driverLat'])
+          || (request.resource.data.driverLat is number && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90))
+        && (!request.resource.data.keys().hasAny(['driverLng'])
+          || (request.resource.data.driverLng is number && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180))
+        && (!request.resource.data.keys().hasAny(['driverSpeedKmh'])
+          || (request.resource.data.driverSpeedKmh is number && request.resource.data.driverSpeedKmh >= 0))
+        && (!request.resource.data.keys().hasAny(['groupLocationUpdatedAt']) || request.resource.data.groupLocationUpdatedAt is timestamp);
       allow delete: if isAdmin();
       allow update: if activeAccount()
         && request.auth.uid == resource.data.driverUid
