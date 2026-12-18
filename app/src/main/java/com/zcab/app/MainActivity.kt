@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private var composeUsers by mutableStateOf<List<ZCabUserItem>>(emptyList())
     private var composeTrips by mutableStateOf<List<ZCabTripItem>>(emptyList())
     private var composeDutyOn by mutableStateOf(false)
+    private var composeNightMode by mutableStateOf(false)
     private var composeAssignedDutyGroups by mutableStateOf<List<ZCabDutyGroupItem>>(emptyList())
     private var assignedDutyGroupsListener: ListenerRegistration? = null
     private var tripListener: ListenerRegistration? = null
@@ -83,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        composeNightMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("night_mode", false)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.rgb(245, 255, 249)),
             navigationBarStyle = SystemBarStyle.dark(background)
@@ -468,9 +471,9 @@ class MainActivity : ComponentActivity() {
         val allowedDutyKeys = labels.keys
         var firstAssignmentSnapshot = true
         var previousAssignedKeys = emptySet<String>()
-        assignedDutyGroupsListener = db.collection("dutyGroupControls")
-            .whereEqualTo("driverUid", uid)
-            .addSnapshotListener { snapshot, error ->
+        val groupsQuery = if (currentRole == "admin") db.collection("dutyGroupControls")
+            else db.collection("dutyGroupControls").whereEqualTo("driverUid", uid)
+        assignedDutyGroupsListener = groupsQuery.addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     toast("Assigned duty groups could not load: ${error.localizedMessage}")
                     composeAssignedDutyGroups = emptyList()
@@ -608,6 +611,7 @@ class MainActivity : ComponentActivity() {
                     users = composeUsers,
                     trips = composeTrips,
                     assignedDutyGroups = composeAssignedDutyGroups,
+                    onRenderHomeDutyGroups = { container -> renderAssignedDutyGroups(container) },
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
@@ -629,6 +633,7 @@ class MainActivity : ComponentActivity() {
                             else -> openDriverMap()
                         }
                     },
+                    onOpenDriverMap = { openDriverLiveMapPicker() },
                     onOpenMyTrips = { if (currentRole in listOf("parent", "student")) renderParent() else showDriverTrips() },
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenAssignedDutyGroups = { showDriverDutySchedules() },
@@ -646,7 +651,18 @@ class MainActivity : ComponentActivity() {
                     onOpenDutyHistory = { renderDutyHistory() },
                     onCallAdmin = { dialPhone("9940071351") },
                     onWhatsAppAdmin = { openAdminWhatsApp() },
-                    onSignOut = { signOut() }
+                    onSignOut = { signOut() },
+                    isNightMode = composeNightMode,
+                    onToggleNightMode = { enabled ->
+                        composeNightMode = enabled
+                        getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE)
+                            .edit().putBoolean("night_mode", enabled).apply()
+                        val barColor = if (enabled) android.graphics.Color.rgb(11, 21, 17) else android.graphics.Color.rgb(245, 255, 249)
+                        window.statusBarColor = barColor
+                        window.navigationBarColor = barColor
+                        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !enabled
+                        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !enabled
+                    }
                 )
             }
         }
@@ -857,6 +873,13 @@ class MainActivity : ComponentActivity() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Group"
         renderShell(groupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
+        body.addView(dutyOutlineButton("← HOME • BACK TO Z-CAB DASHBOARD") {
+            groupStudentsListener?.remove()
+            groupStudentsListener = null
+            renderHome()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(8))
+        body.addView(label("GROUP STUDENTS", 16f, gold, true))
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
         val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
@@ -1205,8 +1228,8 @@ class MainActivity : ComponentActivity() {
         studentRosterListeners.forEach { it.remove() }
         studentRosterListeners.clear()
         val uid = auth.currentUser?.uid ?: return
-        container.addView(label("MY ASSIGNED DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
-        container.addView(label("Only Admin-assigned duties appear here. Hold and drag to reorder.", 11f, Color.rgb(69, 107, 87)))
+        container.addView(label(if (currentRole == "admin") "ALL Z-CAB DUTY GROUPS" else "MY ASSIGNED DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
+        container.addView(label(if (currentRole == "admin") "Admin + Driver • All schedules and student journeys" else "Only Admin-assigned duties appear here. Hold and drag to reorder.", 11f, Color.rgb(69, 107, 87)))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
 
@@ -1216,12 +1239,14 @@ class MainActivity : ComponentActivity() {
             "ahi_academy_morning", "ahi_academy_afternoon"
         )
         val progressCollection = db.collection("driverDutyProgress").document(uid).collection("groups")
-        db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
-            .addOnSuccessListener { groups ->
+        val groupQuery = if (currentRole == "admin") db.collection("dutyGroupControls").get()
+            else db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+        groupQuery.addOnSuccessListener { groups ->
                 val assigned = groups.documents
                     .mapNotNull { doc ->
                         val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
-                        if (key !in canonicalKeys || doc.getString("driverUid") != uid) null else key to doc
+                        val belongsToAccount = currentRole == "admin" || doc.getString("driverUid") == uid
+                        if (key !in canonicalKeys || !belongsToAccount) null else key to doc
                     }
                     .distinctBy { it.first }
                 if (assigned.isEmpty()) {
@@ -1308,11 +1333,39 @@ class MainActivity : ComponentActivity() {
                                     val studentName = student.getString("studentName") ?: "Student"
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                     val dropStatus = student.getString("dropStatus") ?: "Waiting for drop-off"
-                                    row.addView(label(studentName, 12f, Color.rgb(18, 28, 22), true))
-                                    row.addView(label("PICKUP  " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 9f, Color.rgb(35, 48, 40), true))
-                                    row.addView(label("Pickup: " + pickupStatus, 9f, Color.rgb(22, 132, 76), true))
-                                    row.addView(label("DROP  " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 9f, Color.rgb(35, 48, 40), true))
-                                    row.addView(label("Drop: " + dropStatus, 9f, Color.rgb(22, 132, 76), true))
+                                    val journeyStage = when {
+                                        (dropStatus.equals("Arrived", true) || dropStatus.equals("Dropped off", true)) -> 4
+                                        pickupStatus.equals("En Route", true) -> 3
+                                        pickupStatus.equals("Child onboard", true) -> 2
+                                        pickupStatus.equals("Pickup arrived", true) -> 1
+                                        else -> 0
+                                    }
+                                    val stageNames = listOf("Waiting", "Pickup Arrived", "Child Onboard", "En Route", "Arrived")
+                                    row.addView(label("STOP • " + student.getString("pickupAddress").orEmpty().ifBlank { group.getString("dutyTitle") ?: key }, 10f, Color.rgb(5, 120, 86), true))
+                                    row.addView(label(studentName, 20f, Color.rgb(18, 28, 22), true))
+                                    row.addView(label(student.getString("homeAddress").orEmpty().ifBlank { student.getString("pickupAddress").orEmpty() } + " → " + student.getString("schoolAddress").orEmpty().ifBlank { student.getString("dropAddress").orEmpty() }, 13f, Color.rgb(45, 58, 75), true))
+                                    row.addView(label("PICKUP  " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 10f, Color.rgb(35, 48, 40), true))
+                                    row.addView(label("DROP  " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 10f, Color.rgb(35, 48, 40), true))
+                                    val progressPanel = card().apply {
+                                        setBackgroundColor(Color.rgb(236, 253, 245))
+                                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                                    }
+                                    progressPanel.addView(label("Stage: " + stageNames[journeyStage] + "                                      " + (journeyStage + 1) + " / 5", 12f, Color.rgb(4, 63, 49), true))
+                                    val stageBar = android.widget.LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                                    repeat(5) { stageIndex ->
+                                        val segment = View(this@MainActivity).apply {
+                                            background = GradientDrawable().apply {
+                                                setColor(if (stageIndex <= journeyStage) Color.rgb(4, 120, 87) else Color.rgb(167, 243, 208))
+                                                cornerRadius = dp(20).toFloat()
+                                            }
+                                        }
+                                        stageBar.addView(segment, LinearLayout.LayoutParams(0, dp(9), 1f).apply {
+                                            if (stageIndex > 0) leftMargin = dp(4)
+                                        })
+                                    }
+                                    progressPanel.addView(stageBar, LinearLayout.LayoutParams(-1, dp(9)))
+                                    row.addView(progressPanel)
+                                    row.addView(space(8))
                                     val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                     val dropUrl = student.getString("dropMapUrl").orEmpty()
                                     val phoneNumber = student.getString("parentPhone").orEmpty()
@@ -1320,34 +1373,49 @@ class MainActivity : ComponentActivity() {
                                     val schoolUrl = student.getString("schoolMapUrl").orEmpty()
                                     val homeAddress = student.getString("homeAddress").orEmpty()
                                     val schoolAddress = student.getString("schoolAddress").orEmpty()
-                                    val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-
-                                    val callButton = dutyOutlineButton("☎ CALL") { if (phoneNumber.isNotBlank()) dialPhone(phoneNumber) else toast("Parent phone number is not available.") }
-                                    callButton.isEnabled = phoneNumber.isNotBlank()
-                                    actions.addView(callButton, LinearLayout.LayoutParams(0, dp(34), 1f))
-                                    actions.addView(space(4))
-                                    val whatsAppButton = dutyOutlineButton("WHATSAPP") { if (phoneNumber.isNotBlank()) openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) else toast("Parent phone number is not available.") }
-                                    whatsAppButton.isEnabled = phoneNumber.isNotBlank()
-                                    actions.addView(whatsAppButton, LinearLayout.LayoutParams(0, dp(34), 1f))
-                                    row.addView(actions)
-                                    val routeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                                    routeActions.addView(dutyOutlineButton("↗ PICKUP") { openScheduleLocation(pickupUrl, "pickup") }, LinearLayout.LayoutParams(0, dp(32), 1f))
-                                    routeActions.addView(space(4))
-                                    routeActions.addView(dutyOutlineButton("↘ DROP") { openScheduleLocation(dropUrl, "drop") }, LinearLayout.LayoutParams(0, dp(32), 1f))
-                                    row.addView(routeActions)
-
-                                    val savedLocations = LinearLayout(this).apply {
+                                    val actions = LinearLayout(this).apply {
                                         orientation = LinearLayout.HORIZONTAL
                                         gravity = Gravity.CENTER_VERTICAL
                                     }
-                                    savedLocations.addView(dutyOutlineButton("⌂ HOME") {
+                                    val callButton = dutyOutlineButton("☎\nCALL") {
+                                        if (phoneNumber.isNotBlank()) dialPhone(phoneNumber) else toast("Parent phone number is not available.")
+                                    }
+                                    callButton.isEnabled = phoneNumber.isNotBlank()
+                                    actions.addView(callButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    actions.addView(space(4))
+                                    val whatsAppButton = dutyOutlineButton("◉\nWhatsApp") {
+                                        if (phoneNumber.isNotBlank()) openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) else toast("Parent phone number is not available.")
+                                    }
+                                    whatsAppButton.isEnabled = phoneNumber.isNotBlank()
+                                    whatsAppButton.setTextColor(Color.WHITE)
+                                    whatsAppButton.background = GradientDrawable().apply {
+                                        setColor(Color.rgb(22, 163, 74))
+                                        cornerRadius = dp(16).toFloat()
+                                    }
+                                    actions.addView(whatsAppButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    actions.addView(space(4))
+                                    val homeNavButton = dutyOutlineButton("↗\nHOME NAV") {
                                         openScheduleLocation(homeUrl.ifBlank { homeAddress }, "home")
-                                    }, LinearLayout.LayoutParams(0, dp(34), 1f))
-                                    savedLocations.addView(space(4))
-                                    savedLocations.addView(dutyOutlineButton("⌖ SCHOOL") {
+                                    }.apply {
+                                        setTextColor(Color.WHITE)
+                                        background = GradientDrawable().apply {
+                                            setColor(Color.rgb(15, 23, 42))
+                                            cornerRadius = dp(16).toFloat()
+                                        }
+                                    }
+                                    actions.addView(homeNavButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    actions.addView(space(4))
+                                    val schoolNavButton = dutyOutlineButton("↗\nSCHOOL NAV") {
                                         openScheduleLocation(schoolUrl.ifBlank { schoolAddress }, "school")
-                                    }, LinearLayout.LayoutParams(0, dp(34), 1f))
-                                    row.addView(savedLocations)
+                                    }.apply {
+                                        setTextColor(Color.WHITE)
+                                        background = GradientDrawable().apply {
+                                            setColor(Color.rgb(15, 118, 110))
+                                            cornerRadius = dp(16).toFloat()
+                                        }
+                                    }
+                                    actions.addView(schoolNavButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    row.addView(actions)
                                     val reminderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                                     val reminderTime = student.getString("reminderTime").orEmpty()
                                     val reminderLabel = label(if (reminderTime.isBlank()) "TIME: Not set" else "TIME: $reminderTime", 10f, Color.rgb(35, 48, 40), true)
@@ -1427,30 +1495,69 @@ class MainActivity : ComponentActivity() {
                                     }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     row.addView(attendance)
                                     row.addView(space(4))
-                                    row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
-                                        val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
-                                        student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                            .addOnSuccessListener {
-                                                logDutyHistory(key, "PICKUP_STATUS", student.reference, next, "pickup")
-                                                toast(studentName + ": " + next); showDriverDutySchedules()
+                                    val slidePanel = android.widget.FrameLayout(this).apply {
+                                        background = GradientDrawable().apply {
+                                            setColor(Color.rgb(4, 120, 87))
+                                            cornerRadius = dp(24).toFloat()
+                                        }
+                                    }
+                                    val slideSeek = android.widget.SeekBar(this).apply {
+                                        this.max = 100
+                                        this.progress = 0
+                                        isEnabled = journeyStage < 4
+                                        progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(167, 243, 208))
+                                        progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(20, 145, 110))
+                                        thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                                        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                                            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progressValue: Int, fromUser: Boolean) {}
+                                            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+                                            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {
+                                                if ((seekBar?.progress ?: 0) >= 90 && journeyStage < 4) {
+                                                    seekBar?.isEnabled = false
+                                                    val nextStage = journeyStage + 1
+                                                    val updates = when (nextStage) {
+                                                        1 -> mapOf("pickupStatus" to "Pickup arrived", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                        2 -> mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                        3 -> mapOf("pickupStatus" to "En Route", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                        else -> mapOf("dropStatus" to "Arrived", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                    }
+                                                    student.reference.update(updates).addOnSuccessListener {
+                                                        val status = stageNames[nextStage]
+                                                        logDutyHistory(key, "JOURNEY_STAGE", student.reference, status, if (nextStage == 4) "drop" else "pickup")
+                                                        toast("$studentName • $status")
+                                                        showDriverDutySchedules()
+                                                    }.addOnFailureListener { e ->
+                                                        toast("Journey update failed: " + e.localizedMessage)
+                                                        seekBar?.isEnabled = true
+                                                        seekBar?.progress = 0
+                                                    }
+                                                } else {
+                                                    seekBar?.progress = 0
+                                                }
                                             }
-                                            .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
-                                    }, LinearLayout.LayoutParams(-1, dp(30)))
-                                    row.addView(space(3))
-                                    row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
-                                        student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                            .addOnSuccessListener {
-                                                logDutyHistory(key, "DROP_STATUS", student.reference, "Dropped off", "drop")
-                                                toast(studentName + " dropped off"); showDriverDutySchedules()
-                                            }
-                                            .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
-                                    }, LinearLayout.LayoutParams(-1, dp(30)))
+                                        })
+                                    }
+                                    slidePanel.addView(slideSeek, android.widget.FrameLayout.LayoutParams(-1, dp(68)))
+                                    val slideLabel = TextView(this).apply {
+                                        text = if (journeyStage >= 4) "Arrived ✓" else "Slide → Arrived"
+                                        textSize = 17f
+                                        typeface = Typeface.DEFAULT_BOLD
+                                        gravity = Gravity.CENTER
+                                        setTextColor(Color.WHITE)
+                                        isClickable = false
+                                    }
+                                    slidePanel.addView(slideLabel, android.widget.FrameLayout.LayoutParams(-1, dp(68)))
+                                    if (journeyStage >= 4) slideSeek.isEnabled = false
+                                    row.addView(slidePanel, LinearLayout.LayoutParams(-1, dp(68)))
                                     roster.addView(row)
                                     roster.addView(space(3))
                                 }
 
                                 val allDropped = activeStudents.isNotEmpty() &&
-                                    activeStudents.all { it.getString("dropStatus") == "Dropped off" }
+                                    activeStudents.all { student ->
+                                        val status = student.getString("dropStatus")
+                                        status.equals("Arrived", true) || status.equals("Dropped off", true)
+                                    }
                                 if (!completed) {
                                     roster.addView(dutyOutlineButton(
                                         if (allDropped) "COMPLETE THIS DUTY" else "COMPLETE AFTER ALL STUDENTS DROPPED OFF"

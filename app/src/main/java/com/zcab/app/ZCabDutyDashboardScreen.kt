@@ -1,5 +1,7 @@
 package com.zcab.app
 
+import android.widget.LinearLayout
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +11,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -35,6 +43,7 @@ private val ZCabBlack = Color(0xFF101820)
 private val ZCabMuted = Color(0xFF475569)
 private val ZCabBorder = Color(0xFFD3E8DA)
 private val ZCabRed = Color(0xFFDC2626)
+private val LocalZCabNightMode = compositionLocalOf { false }
 
 data class ZCabUserItem(
     val uid: String,
@@ -67,8 +76,10 @@ fun ZCabDutyDashboardScreen(
     users: List<ZCabUserItem>,
     trips: List<ZCabTripItem>,
     assignedDutyGroups: List<ZCabDutyGroupItem>,
+    onRenderHomeDutyGroups: (LinearLayout) -> Unit,
     onToggleDuty: (Boolean) -> Unit,
     onOpenMap: () -> Unit,
+    onOpenDriverMap: () -> Unit,
     onOpenMyTrips: () -> Unit,
     onOpenDutySchedules: () -> Unit,
     onOpenAssignedDutyGroups: () -> Unit,
@@ -80,16 +91,23 @@ fun ZCabDutyDashboardScreen(
     onOpenDutyHistory: () -> Unit,
     onCallAdmin: () -> Unit,
     onWhatsAppAdmin: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    isNightMode: Boolean,
+    onToggleNightMode: (Boolean) -> Unit
 ) {
+    CompositionLocalProvider(LocalZCabNightMode provides isNightMode) {
     val pending = users.count { it.role.equals("pending", true) }
     val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
-    val roleLabel = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
+    val roleLabel = if (isAdmin) "ADMIN + DRIVER" else if (parentRole) "PARENT" else "DRIVER"
     val haptic = LocalHapticFeedback.current
+    var isOnline by rememberSaveable { mutableStateOf(true) }
+    var selectedWorkspace by rememberSaveable {
+        mutableStateOf(if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER")
+    }
 
     Column(
         Modifier.fillMaxSize()
-            .background(ZCabPageBg)
+            .background(if (isNightMode) Color(0xFF0B1511) else ZCabPageBg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -98,9 +116,9 @@ fun ZCabDutyDashboardScreen(
     ) {
         // Brand and account identity
         Surface(
-            color = ZCabWhite,
+            color = if (isNightMode) Color(0xFF17251E) else ZCabWhite,
             shape = RoundedCornerShape(22.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
             shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -115,13 +133,125 @@ fun ZCabDutyDashboardScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Z-CAB", color = ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("SCHOOL  •  COLLEGE  •  TRANSPORT", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Hello, $userName", color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Z-CAB", color = if (isNightMode) Color.White else ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("ALL-IN-ONE HOME  •  SCHOOL  •  COLLEGE  •  TRANSPORT", color = if (isNightMode) Color(0xFFB7C9BF) else ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Hello, $userName", color = if (isNightMode) Color.White else ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
                     Text(roleLabel, color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                }
+            }
+        }
+
+        // Workspace navigation: an Admin account also has a Driver workspace on the same UID.
+        Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0F3F8),
+            shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
+            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("DRIVER", "ADMIN", "PARENT").forEach { tab ->
+                    val available = when (tab) {
+                        "ADMIN" -> isAdmin
+                        "DRIVER" -> isAdmin || (!parentRole && !isAdmin)
+                        else -> parentRole
+                    }
+                    val active = selectedWorkspace == tab
+                    Surface(
+                        color = if (active) ZCabGreen else Color.Transparent,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).clickable(enabled = available) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectedWorkspace = tab
+                        }
+                    ) {
+                        Text(
+                            tab.replaceFirstChar { it.titlecase() },
+                            color = if (active) Color.White else if (available && isNightMode) Color(0xFFB7C9BF) else if (available) Color(0xFF475569) else Color(0xFF94A3B8),
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Compact day and availability status pills
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = if (isNightMode) Color(0xFF183B2A) else Color(0xFFFFF9E8),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF10B981) else Color(0xFFFDE68A)),
+                modifier = Modifier.clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleNightMode(!isNightMode)
+                }
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (isNightMode) "☾" else "☀", color = if (isNightMode) Color(0xFF6EE7B7) else Color(0xFFB45309), fontSize = 16.sp)
+                    Text(if (isNightMode) "Night" else "Sun", color = if (isNightMode) Color.White else Color(0xFF854D0E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Switch(checked = isNightMode, onCheckedChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleNightMode(it)
+                    }, modifier = Modifier.height(27.dp),
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ZCabGreenBright,
+                            uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD6A84B)))
+                }
+            }
+            Surface(
+                color = if (isOnline) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(
+                    2.dp,
+                    if (isOnline) Color(0xFF86E6C1) else Color(0xFFFCA5A5)
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 68.dp)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        isOnline = !isOnline
+                    }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        Modifier.size(14.dp)
+                            .background(
+                                if (isOnline) Color(0xFF10B981) else Color(0xFFDC2626),
+                                RoundedCornerShape(50)
+                            )
+                    )
+                    Text(
+                        if (isOnline) "Online" else "Offline",
+                        color = if (isOnline) Color(0xFF047857) else Color(0xFFB91C1C),
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(width = 78.dp, height = 48.dp)
+                            .background(
+                                if (isOnline) Color(0xFF10B981) else Color(0xFFDC2626),
+                                RoundedCornerShape(50)
+                            )
+                            .padding(horizontal = 5.dp),
+                        contentAlignment = if (isOnline) Alignment.CenterEnd else Alignment.CenterStart
+                    ) {
+                        Box(
+                            Modifier.size(38.dp)
+                                .background(Color.White, RoundedCornerShape(50))
+                        )
+                    }
                 }
             }
         }
@@ -176,7 +306,7 @@ fun ZCabDutyDashboardScreen(
         }
 
         when {
-            isAdmin -> {
+            isAdmin && selectedWorkspace == "ADMIN" -> {
                 SectionTitle("ADMIN HOME", "All important controls are shown below")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     MetricCard("PENDING", pending.toString(), "Accounts to review", Modifier.weight(1f))
@@ -211,8 +341,7 @@ fun ZCabDutyDashboardScreen(
                         ActionItem("My child's trips", "Journey updates", "⌖", onOpenMyTrips),
                         ActionItem("Live vehicle", "When driver shares GPS", "↗", onOpenMap),
                         ActionItem("Call support", "Get help by phone", "☎", onCallAdmin),
-                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin),
-                        ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin)
+                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
                     )
                 )
                 SectionTitle("JOURNEY HELP", "How to follow your child's trip")
@@ -222,6 +351,50 @@ fun ZCabDutyDashboardScreen(
             }
 
             else -> {
+                // Three large duty controls matching the supplied dashboard reference.
+                Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0F3F8),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
+                    Row(Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        listOf("OFF DUTY", "ON DUTY", "GO TO").forEach { action ->
+                            val selected = (action == "ON DUTY" && isDutyOn) || (action == "OFF DUTY" && !isDutyOn)
+                            Surface(color = if (selected) ZCabGreen else Color.Transparent, shape = RoundedCornerShape(11.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    when (action) {
+                                        "ON DUTY" -> if (!isDutyOn) onToggleDuty(true)
+                                        "OFF DUTY" -> if (isDutyOn) onToggleDuty(false)
+                                        else -> onOpenDriverMap()
+                                    }
+                                }) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(vertical = 10.dp)) {
+                                    Text(action, color = if (selected) Color.White else if (isNightMode) Color(0xFFCFDED5) else Color(0xFF526174),
+                                        fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                    }
+                }
+                Surface(color = if (isNightMode) Color(0xFF153729) else Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF246448) else Color(0xFFB7F2D7)),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("✓  Driver home: today’s duty, student stops, trip progress, fees and tools — all below.",
+                        color = if (isNightMode) Color(0xFFD1FAE5) else Color(0xFF245344),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp))
+                }
+                Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0FDF4),
+                    shape = RoundedCornerShape(50),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFB7F2D7)),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("DRIVER VIEW • LIVE ACCOUNT", color = if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF477466),
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("READY", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
+                }
                 SectionTitle("DRIVER HOME", "Your daily duties and controls")
                 Surface(
                     color = ZCabWhite,
@@ -260,7 +433,7 @@ fun ZCabDutyDashboardScreen(
                     listOf(
                         ActionItem("Assigned duties", "Student list and stops", "☷", onOpenAssignedDutyGroups),
                         ActionItem("Duty schedules", "See pickup timings", "◷", onOpenDutySchedules),
-                        ActionItem("Live vehicle map", "Share / view live location", "⌖", onOpenMap),
+                        ActionItem("Live vehicle map", "Share / view live location", "⌖", onOpenDriverMap),
                         ActionItem("My trips", "Journey history", "▤", onOpenMyTrips),
                         ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
                     )
@@ -305,6 +478,7 @@ fun ZCabDutyDashboardScreen(
                 onSignOut()
             }) { Text("SIGN OUT", color = ZCabRed, fontWeight = FontWeight.Black) }
         }
+    }
     }
 }
 
