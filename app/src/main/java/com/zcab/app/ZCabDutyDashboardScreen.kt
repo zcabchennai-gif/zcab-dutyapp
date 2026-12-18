@@ -207,21 +207,24 @@ fun ZCabDutyDashboardScreen(
                 color = if (isOnline) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
                 shape = RoundedCornerShape(50),
                 border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
+                    2.dp,
                     if (isOnline) Color(0xFF86E6C1) else Color(0xFFFCA5A5)
                 ),
-                modifier = Modifier.clickable {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    isOnline = !isOnline
-                }
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 68.dp)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        isOnline = !isOnline
+                    }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
-                        Modifier.size(9.dp)
+                        Modifier.size(14.dp)
                             .background(
                                 if (isOnline) Color(0xFF10B981) else Color(0xFFDC2626),
                                 RoundedCornerShape(50)
@@ -230,25 +233,25 @@ fun ZCabDutyDashboardScreen(
                     Text(
                         if (isOnline) "Online" else "Offline",
                         color = if (isOnline) Color(0xFF047857) else Color(0xFFB91C1C),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.weight(1f)
                     )
-                    Switch(
-                        checked = isOnline,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            isOnline = it
-                        },
-                        modifier = Modifier.height(28.dp),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFF10B981),
-                            uncheckedThumbColor = Color.White,
-                            uncheckedTrackColor = Color(0xFFDC2626),
-                            checkedBorderColor = Color(0xFF10B981),
-                            uncheckedBorderColor = Color(0xFFDC2626)
+                    Box(
+                        modifier = Modifier
+                            .size(width = 78.dp, height = 48.dp)
+                            .background(
+                                if (isOnline) Color(0xFF10B981) else Color(0xFFDC2626),
+                                RoundedCornerShape(50)
+                            )
+                            .padding(horizontal = 5.dp),
+                        contentAlignment = if (isOnline) Alignment.CenterEnd else Alignment.CenterStart
+                    ) {
+                        Box(
+                            Modifier.size(38.dp)
+                                .background(Color.White, RoundedCornerShape(50))
                         )
-                    )
+                    }
                 }
             }
         }
