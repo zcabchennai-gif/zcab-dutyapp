@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,26 +90,26 @@ fun ZCabDutyDashboardScreen(
     BackHandler(enabled = page != "hub" && page != "parent") { page = "hub" }
 
     Column(
-        Modifier.fillMaxSize().background(ZCabPageBg).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(if (page == "hub") Color(0xFFF5FFF9) else ZCabPageBg).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = Color(0xF20A3A28), shape = RoundedCornerShape(14.dp),
+        Surface(color = if (page == "hub") Color(0xE6FFFFFF) else Color(0xF20A3A28), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Z-CAB", color = ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("SCHOOL • COLLEGE • TRANSPORT", color = ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Z-CAB", color = if (page == "hub") Color(0xFF063B25) else ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("SCHOOL • COLLEGE • TRANSPORT", color = if (page == "hub") Color(0xFF145C3B) else ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("Welcome, $userName  •  ${userRole.uppercase()}", color = ZCabMuted, fontSize = 12.sp)
                 }
-                Text(planLabel, color = ZCabBlack, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(planLabel, color = if (page == "hub") Color(0xFF145C3B) else ZCabBlack, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
 
         when (page) {
             "hub" -> {
-                Text("WORKSPACE CENTRE", color = ZCabBlack, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Choose a separate workspace. Admin and Driver controls stay independent.", color = ZCabMuted, fontSize = 12.sp)
+                Text("WORKSPACE CENTRE", color = Color(0xFF063B25), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Choose a separate workspace. Admin and Driver controls stay independent.", color = Color(0xFF355B48), fontSize = 12.sp)
                 WorkspaceSquare("ADMIN", "Duty assignment and fleet controls", "▦", "Manage fleet", onClick = { page = "admin" })
                 WorkspaceSquare("DRIVER", "Assigned groups and student journeys", "🚐", "Daily operations", onClick = { page = "driver" })
                 WorkspaceSquare("APPROVAL CENTRE", "Parent, student, driver and booking approvals", "✓", "$pending pending", onClick = { page = "approvals" })
@@ -189,7 +190,7 @@ fun ZCabDutyDashboardScreen(
 
 @Composable
 private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, detail: String, onClick: () -> Unit) {
-    Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ZCabBorder),
+    Surface(color = Color(0xDDF0FFF6), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ZCabBorder),
         modifier = Modifier.fillMaxWidth().heightIn(min = 104.dp).zCabHapticClickable(onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = ZCabGreen.copy(alpha = 0.10f), shape = RoundedCornerShape(11.dp)) {
@@ -199,9 +200,9 @@ private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, det
             }
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                Text(subtitle, color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                Text(detail.uppercase(), color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Text(title, color = Color(0xFF063B25), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text(subtitle, color = Color(0xFF355B48), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(detail.uppercase(), color = Color(0xFF008C4A), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }
             Text("›", color = ZCabGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
