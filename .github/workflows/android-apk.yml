@@ -8,6 +8,7 @@ on:
       - v8-5-separate-workspaces-issue-16
       - fix/group-duty-student-actions-realtime
       - feature/admin-student-groups-directory
+      - feature/admin-duty-ui-polish
   pull_request:
     branches:
       - main

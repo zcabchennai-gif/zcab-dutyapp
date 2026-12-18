@@ -672,12 +672,13 @@ class MainActivity : ComponentActivity() {
             val groupCard = institutionCards.getOrPut(title) {
                 card().apply { addView(label(title, 17f, gold, true)) }
             }
-            groupCard.addView(label(subtitle.uppercase(), 11f, Color.rgb(91, 105, 96), true))
-            val driverStatus = label("Assigned driver: Loading…", 11f, Color.rgb(91, 105, 96))
+            groupCard.addView(space(5))
+            groupCard.addView(label("SHIFT • " + subtitle.uppercase(), 12f, Color.rgb(20, 145, 62), true))
+            val driverStatus = label("Assigned driver: Loading…", 12f, Color.rgb(55, 65, 60))
             groupCard.addView(driverStatus)
-            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; setTextColor(Color.rgb(190, 35, 45)) }
-            controls.addView(enabled, LinearLayout.LayoutParams(0, dp(48), 1f))
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
+            controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
                     val options = snap.documents.map { doc ->
@@ -741,7 +742,9 @@ class MainActivity : ComponentActivity() {
                         }.show()
                 }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
             }
-            controls.addView(chooseDriver, LinearLayout.LayoutParams(0, dp(48), 1f))
+            val driverActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            chooseDriver.text = "SELECT APPROVED DRIVER"
+            driverActions.addView(chooseDriver, LinearLayout.LayoutParams(0, dp(46), 1f))
             val unassignDriver = dutyOutlineButton("UNASSIGN") {
                 AlertDialog.Builder(this)
                     .setTitle("Unassign driver?")
@@ -762,8 +765,10 @@ class MainActivity : ComponentActivity() {
                             .addOnFailureListener { e -> toast("Could not unassign driver: " + e.localizedMessage) }
                     }.show()
             }
-            controls.addView(unassignDriver, LinearLayout.LayoutParams(dp(104), dp(48)))
+            driverActions.addView(unassignDriver, LinearLayout.LayoutParams(dp(112), dp(46)))
+            controls.addView(driverActions)
             groupCard.addView(controls)
+            groupCard.addView(space(5))
             groupRef.get().addOnSuccessListener { doc ->
                 enabled.setOnCheckedChangeListener(null)
                 enabled.isChecked = doc.getBoolean("enabled") == true
@@ -778,7 +783,8 @@ class MainActivity : ComponentActivity() {
             }.addOnFailureListener { e -> toast("Group settings failed: " + e.localizedMessage) }
 
             val manage = dutyOutlineButton("MANAGE " + subtitle.substringBefore(" •").uppercase() + " STUDENTS") { renderDutyGroup(key, title + " • " + subtitle) }
-            groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(42)))
+            manage.text = "MANAGE STUDENTS • " + subtitle.substringBefore(" •").uppercase()
+            groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(48)))
             groupCard.addView(space(8))
             groupCard.addView(label("STUDENT SAFETY & GUARDIAN SETTINGS", 12f, gold, true))
             groupCard.addView(label("Each duty has independent switches. Changes here do not affect other groups.", 10f, Color.rgb(91, 105, 96)))
@@ -788,8 +794,9 @@ class MainActivity : ComponentActivity() {
                 featureList.removeAllViews()
                 features.forEach { (field, caption) ->
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                    row.addView(label(caption, 10f, Color.rgb(28, 43, 34)), LinearLayout.LayoutParams(0, dp(40), 1f))
-                    val toggle = redSwitch().apply { isChecked = saved.getBoolean(field) ?: true }
+                    row.setPadding(dp(4), 0, dp(4), 0)
+                    row.addView(label(caption, 12f, Color.rgb(28, 43, 34), true), LinearLayout.LayoutParams(0, dp(46), 1f))
+                    val toggle = redSwitch().apply { isChecked = saved.getBoolean(field) ?: true; minWidth = dp(58); minHeight = dp(44) }
                     toggle.setOnCheckedChangeListener { _, checked ->
                         featureRef.set(mapOf(
                             "dutyKey" to key, "dutyTitle" to title, field to checked,
@@ -828,6 +835,7 @@ class MainActivity : ComponentActivity() {
         val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
         groupRef.get().addOnSuccessListener { saved -> groupName.setText(saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle) }
         body.addView(groupName)
+        body.addView(space(5))
         body.addView(dutyOutlineButton("SAVE GROUP NAME") {
             val editedName = groupName.text.toString().trim()
             if (editedName.isBlank()) toast("Enter a group name.")
@@ -897,7 +905,7 @@ class MainActivity : ComponentActivity() {
                 }.addOnFailureListener { e -> toast("Could not load group name: " + e.localizedMessage) }
             }.show()
         }
-        body.addView(assign, LinearLayout.LayoutParams(-1, dp(42)))
+        body.addView(assign, LinearLayout.LayoutParams(-1, dp(48)))
         db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
             driverOptions.clear()
             driverOptions.addAll(snap.documents.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") })
@@ -1018,19 +1026,20 @@ class MainActivity : ComponentActivity() {
                 val contactRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val parentPhone = d.getString("parentPhone").orEmpty()
                 if (parentPhone.isNotBlank()) {
-                    contactRow.addView(dutyOutlineButton("CALL") { dialPhone(parentPhone) }, LinearLayout.LayoutParams(0, dp(32), 1f))
-                    contactRow.addView(space(3))
-                    contactRow.addView(dutyOutlineButton("PARENT MSG") {
+                    contactRow.addView(dutyOutlineButton("CALL PARENT") { dialPhone(parentPhone) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                    contactRow.addView(space(5))
+                    contactRow.addView(dutyOutlineButton("WHATSAPP MSG") {
                         openParentWhatsApp(parentPhone, d.getString("studentName") ?: "Student",
                             d.getString("pickupStatus") ?: "Waiting for pickup",
                             d.getString("dropStatus") ?: "Waiting for drop-off")
-                    }, LinearLayout.LayoutParams(0, dp(32), 1f))
-                    contactRow.addView(space(3))
+                    }, LinearLayout.LayoutParams(0, dp(44), 1f))
                 }
-                contactRow.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(d.getString("pickupMapUrl").orEmpty(), "pickup") }, LinearLayout.LayoutParams(0, dp(32), 1f))
-                contactRow.addView(space(3))
-                contactRow.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(d.getString("dropMapUrl").orEmpty(), "drop") }, LinearLayout.LayoutParams(0, dp(32), 1f))
                 item.addView(contactRow)
+                val mapRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                mapRow.addView(dutyOutlineButton("PICKUP MAP") { openScheduleLocation(d.getString("pickupMapUrl").orEmpty(), "pickup") }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                mapRow.addView(space(5))
+                mapRow.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(d.getString("dropMapUrl").orEmpty(), "drop") }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                item.addView(mapRow)
                 item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
                     val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
                     fun editField(hint: String, field: String): EditText {
