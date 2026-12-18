@@ -1484,27 +1484,11 @@ class MainActivity : ComponentActivity() {
                                     }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     row.addView(attendance)
                                     row.addView(space(4))
-                                    val slidePanel = LinearLayout(this).apply {
-                                        orientation = LinearLayout.HORIZONTAL
-                                        gravity = Gravity.CENTER_VERTICAL
-                                        setPadding(dp(10), dp(5), dp(10), dp(5))
+                                    val slidePanel = android.widget.FrameLayout(this).apply {
                                         background = GradientDrawable().apply {
                                             setColor(Color.rgb(4, 120, 87))
                                             cornerRadius = dp(24).toFloat()
                                         }
-                                    }
-                                    val slideThumb = TextView(this).apply {
-                                        text = "»»"
-                                        textSize = 25f
-                                        gravity = Gravity.CENTER
-                                        setTextColor(Color.rgb(4, 120, 87))
-                                        setBackgroundColor(Color.WHITE)
-                                        background = GradientDrawable().apply {
-                                            setColor(Color.WHITE)
-                                            cornerRadius = dp(18).toFloat()
-                                        }
-                                        minWidth = dp(58)
-                                        minHeight = dp(58)
                                     }
                                     val slideSeek = android.widget.SeekBar(this).apply {
                                         max = 100
@@ -1542,16 +1526,16 @@ class MainActivity : ComponentActivity() {
                                             }
                                         })
                                     }
-                                    slidePanel.addView(slideThumb, LinearLayout.LayoutParams(dp(58), dp(58)))
+                                    slidePanel.addView(slideSeek, android.widget.FrameLayout.LayoutParams(-1, dp(68)))
                                     val slideLabel = TextView(this).apply {
                                         text = if (journeyStage >= 4) "Arrived ✓" else "Slide → Arrived"
                                         textSize = 17f
                                         typeface = Typeface.DEFAULT_BOLD
                                         gravity = Gravity.CENTER
                                         setTextColor(Color.WHITE)
+                                        isClickable = false
                                     }
-                                    slidePanel.addView(slideLabel, LinearLayout.LayoutParams(0, dp(58), 1f))
-                                    slidePanel.addView(slideSeek, LinearLayout.LayoutParams(dp(1), dp(1)))
+                                    slidePanel.addView(slideLabel, android.widget.FrameLayout.LayoutParams(-1, dp(68)))
                                     if (journeyStage >= 4) slideSeek.isEnabled = false
                                     row.addView(slidePanel, LinearLayout.LayoutParams(-1, dp(68)))
                                     roster.addView(row)
