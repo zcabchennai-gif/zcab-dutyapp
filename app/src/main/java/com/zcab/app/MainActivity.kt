@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private var composeUsers by mutableStateOf<List<ZCabUserItem>>(emptyList())
     private var composeTrips by mutableStateOf<List<ZCabTripItem>>(emptyList())
     private var composeDutyOn by mutableStateOf(false)
+    private var composeNightMode by mutableStateOf(false)
     private var composeAssignedDutyGroups by mutableStateOf<List<ZCabDutyGroupItem>>(emptyList())
     private var assignedDutyGroupsListener: ListenerRegistration? = null
     private var tripListener: ListenerRegistration? = null
@@ -83,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        composeNightMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("night_mode", false)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.rgb(245, 255, 249)),
             navigationBarStyle = SystemBarStyle.dark(background)
@@ -646,7 +649,18 @@ class MainActivity : ComponentActivity() {
                     onOpenDutyHistory = { renderDutyHistory() },
                     onCallAdmin = { dialPhone("9940071351") },
                     onWhatsAppAdmin = { openAdminWhatsApp() },
-                    onSignOut = { signOut() }
+                    onSignOut = { signOut() },
+                    isNightMode = composeNightMode,
+                    onToggleNightMode = { enabled ->
+                        composeNightMode = enabled
+                        getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE)
+                            .edit().putBoolean("night_mode", enabled).apply()
+                        val barColor = if (enabled) android.graphics.Color.rgb(11, 21, 17) else android.graphics.Color.rgb(245, 255, 249)
+                        window.statusBarColor = barColor
+                        window.navigationBarColor = barColor
+                        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !enabled
+                        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !enabled
+                    }
                 )
             }
         }
