@@ -1809,8 +1809,8 @@ class MainActivity : ComponentActivity() {
                                 val phone = student.getString("parentPhone").orEmpty()
                                 row.addView(dutyOutlineButton("☎") { if (phone.isNotBlank()) dialPhone(phone) else toast("Parent phone not available.") }, LinearLayout.LayoutParams(dp(42), dp(40)))
                                 section.addView(row)
-                                rows.add((name + " " + group.school + " " + group.title) to section)
                             }
+                            rows.add(((group.school + " " + group.title + " " + students.joinToString(" ") { it.getString("studentName").orEmpty() })) to section)
                         }
                         load(index + 1)
                     }.addOnFailureListener { load(index + 1) }
