@@ -6,7 +6,7 @@
         <item name="android:navigationBarColor">@color/zcab_splash_background</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowSplashScreenBackground">@color/zcab_splash_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/zcab_launcher_fixed</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/zcab_launcher_green_brown</item>
         <item name="android:windowSplashScreenAnimationDuration">500</item>
     </style>
 </resources>
