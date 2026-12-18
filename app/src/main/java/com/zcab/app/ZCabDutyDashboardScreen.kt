@@ -9,6 +9,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -86,6 +90,7 @@ fun ZCabDutyDashboardScreen(
     val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
     val roleLabel = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
     val haptic = LocalHapticFeedback.current
+    var isOnline by rememberSaveable { mutableStateOf(true) }
 
     Column(
         Modifier.fillMaxSize()
@@ -122,6 +127,76 @@ fun ZCabDutyDashboardScreen(
                 Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
                     Text(roleLabel, color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                }
+            }
+        }
+
+        // Compact day and availability status pills
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = Color(0xFFFFF9E8),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("☀", color = Color(0xFFB45309), fontSize = 16.sp)
+                    Text("Sun", color = Color(0xFF854D0E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Surface(
+                color = if (isOnline) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (isOnline) Color(0xFF86E6C1) else Color(0xFFFCA5A5)
+                ),
+                modifier = Modifier.clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    isOnline = !isOnline
+                }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Box(
+                        Modifier.size(9.dp)
+                            .background(
+                                if (isOnline) Color(0xFF10B981) else Color(0xFFDC2626),
+                                RoundedCornerShape(50)
+                            )
+                    )
+                    Text(
+                        if (isOnline) "Online" else "Offline",
+                        color = if (isOnline) Color(0xFF047857) else Color(0xFFB91C1C),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Switch(
+                        checked = isOnline,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            isOnline = it
+                        },
+                        modifier = Modifier.height(28.dp),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF10B981),
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Color(0xFFDC2626),
+                            checkedBorderColor = Color(0xFF10B981),
+                            uncheckedBorderColor = Color(0xFFDC2626)
+                        )
+                    )
                 }
             }
         }
