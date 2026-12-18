@@ -13,6 +13,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -97,10 +99,18 @@ fun ZCabDutyDashboardScreen(
         Surface(color = if (page == "hub") Color(0xE6FFFFFF) else Color(0xF20A3A28), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (page == "hub") {
+                    Image(
+                        painter = painterResource(id = R.drawable.zcab_launcher_green_brown),
+                        contentDescription = "Z-CAB emerald logo",
+                        modifier = Modifier.size(54.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text("Z-CAB", color = if (page == "hub") Color(0xFF063B25) else ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
                     Text("SCHOOL • COLLEGE • TRANSPORT", color = if (page == "hub") Color(0xFF145C3B) else ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = ZCabMuted, fontSize = 12.sp)
+                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = if (page == "hub") Color(0xFF557765) else ZCabMuted, fontSize = 12.sp)
                 }
                 Text(planLabel, color = if (page == "hub") Color(0xFF145C3B) else ZCabBlack, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
