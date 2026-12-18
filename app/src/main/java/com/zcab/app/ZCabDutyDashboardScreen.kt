@@ -444,45 +444,16 @@ fun ZCabDutyDashboardScreen(
                         ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
                     )
                 )
-                SectionTitle("MY ASSIGNED GROUPS", "Scroll this list to view your assigned institutions")
-                if (assignedDutyGroups.isEmpty()) {
-                    InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your account.")
-                } else {
-                    Surface(
-                        color = if (isNightMode) Color(0xFF17251E) else ZCabWhite,
-                        shape = RoundedCornerShape(20.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
-                            contentPadding = PaddingValues(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            items(assignedDutyGroups, key = { it.key }) { group ->
-                                Surface(
-                                    color = if (isNightMode) Color(0xFF20352A) else Color(0xFFF8FFFA),
-                                    shape = RoundedCornerShape(17.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Surface(color = if (isNightMode) Color(0xFF174B35) else ZCabGreenLight, shape = RoundedCornerShape(12.dp)) {
-                                            Text("🚐", modifier = Modifier.padding(10.dp), fontSize = 22.sp)
-                                        }
-                                        Spacer(Modifier.width(11.dp))
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(group.title, color = if (isNightMode) Color.White else ZCabBlack, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                                            Text(group.subtitle, color = if (isNightMode) Color(0xFFB7C9BF) else ZCabMuted, fontSize = 11.sp)
-                                            Text(if (group.enabled) "ASSIGNED • ACTIVE" else "ASSIGNED • PAUSED",
-                                                color = if (group.enabled) ZCabGreenBright else ZCabRed, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                                        }
-                                    }
-                                }
-                            }
+                SectionTitle("STUDENT DUTY CARDS", "Your assigned groups and student lists appear directly on Driver Home")
+                AndroidView(
+                    factory = { context ->
+                        LinearLayout(context).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            onRenderHomeDutyGroups(this)
                         }
-                    }
-                }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 ActionButton(
                     "⌃  HOME • BACK TO TOP",
                     { homeScope.launch { homeScrollState.animateScrollTo(0) } },
@@ -511,7 +482,7 @@ fun ZCabDutyDashboardScreen(
                         homeScope.launch { homeScrollState.animateScrollTo(0) }
                     }),
                     Triple("▤", "STUDENT DUTY", {
-                        onOpenAssignedDutyGroups()
+                        homeScope.launch { homeScrollState.animateScrollTo(homeScrollState.maxValue) }
                     })
                 )
                 navItems.forEachIndexed { index, item ->
