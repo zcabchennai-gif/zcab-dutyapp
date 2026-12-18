@@ -50,9 +50,10 @@ import java.util.Locale
 import java.util.TimeZone
 
 class MainActivity : ComponentActivity() {
-    private val gold = Color.rgb(20, 220, 105)
-    private val background = Color.rgb(245, 255, 249)
-    private val panel = Color.rgb(226, 248, 236)
+    private val gold = Color.rgb(5, 150, 105) // Z-CAB emerald accent (#059669)
+    private val ink = Color.rgb(6, 40, 30) // High-contrast daylight text
+    private val background = Color.rgb(240, 253, 244) // Pale-mint app canvas
+    private val panel = Color.WHITE // Frosted-glass card base
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
     private lateinit var body: LinearLayout
@@ -355,7 +356,7 @@ class MainActivity : ComponentActivity() {
                     auth.signOut()
                     renderAuth("Account profile is missing. Contact the Z-CAB administrator.")
                 } else {
-                    if (doc.getBoolean("accountEnabled") == false) { currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty(); renderAccountDisabled(); return@addOnSuccessListener }
+                    if (doc.getBoolean("accountDisabled") == true || doc.getBoolean("accountEnabled") == false) { currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty(); renderAccountDisabled(); return@addOnSuccessListener }
                     currentRole = doc.getString("role") ?: "pending"
                     currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
                     currentDriverId = doc.getString("driverId")?.trim()?.takeIf { it.isNotBlank() }
@@ -417,10 +418,20 @@ class MainActivity : ComponentActivity() {
             )
             windowInsets
         }
-        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(167, 243, 208))
+            }
+            elevation = dp(2).toFloat()
+        }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(label("Z-CAB", 32f, gold, true))
-        brand.addView(label("DUTY MANAGEMENT", 11f, Color.rgb(69, 107, 87), true))
+        brand.addView(label("DUTY MANAGEMENT", 11f, ink, true))
         heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
@@ -434,8 +445,8 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(91, 125, 105)))
         setContentView(root)
-        body.addView(label(title, 24f, Color.rgb(6, 59, 37), true))
-        body.addView(label(subtitle, 14f, Color.rgb(69, 107, 87)))
+        body.addView(label(title, 25f, ink, true))
+        body.addView(label(subtitle, 14f, Color.rgb(55, 78, 68)))
         body.addView(space(18))
     }
 
@@ -681,13 +692,14 @@ class MainActivity : ComponentActivity() {
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
-                    val options = snap.documents.map { doc ->
-                        AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
-                    }.toMutableList()
-                    val selfUid = auth.currentUser?.uid
-                    if (currentRole == "admin" && !selfUid.isNullOrBlank() && options.none { it.uid == selfUid }) {
-                        options.add(0, AccountOption(selfUid, currentName, auth.currentUser?.email.orEmpty(), "admin • driver"))
-                    }
+                    // Only persisted, approved Driver accounts may be assigned. Firestore rules enforce the same gate.
+                    val options = snap.documents
+                        .filter { it.exists() && it.getString("role") == "driver"
+                            && it.getBoolean("accountDisabled") != true
+                            && it.getBoolean("accountEnabled") != false }
+                        .map { doc ->
+                            AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
+                        }.toMutableList()
                     if (options.isEmpty()) toast("No approved drivers found.")
                     else AlertDialog.Builder(this).setTitle("Assign driver to $title")
                         .setItems(options.map { it.display() + " • " + it.email }.toTypedArray()) { _, index ->
@@ -702,6 +714,13 @@ class MainActivity : ComponentActivity() {
                                 "dutyKey" to key, "dutyTitle" to title, "driverUid" to selected.uid,
                                 "driverName" to selected.display(), "enabled" to true,
                                 "shiftName" to shiftName, "scheduleDays" to "EVERY_DAY",
+                                // A new assignment must never inherit an earlier driver's active GPS session.
+                                "groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now(),
+                                "driverLat" to com.google.firebase.firestore.FieldValue.delete(),
+                                "driverLng" to com.google.firebase.firestore.FieldValue.delete(),
+                                "driverSpeedKmh" to com.google.firebase.firestore.FieldValue.delete(),
+                                "groupLocationUpdatedAt" to com.google.firebase.firestore.FieldValue.delete(),
+                                "groupTripStartedAt" to com.google.firebase.firestore.FieldValue.delete(),
                                 "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
                             )
                             if (shiftTime.isNotBlank()) assignment["scheduleTime"] = shiftTime
@@ -754,6 +773,14 @@ class MainActivity : ComponentActivity() {
                         groupRef.set(mapOf(
                             "driverUid" to com.google.firebase.firestore.FieldValue.delete(),
                             "driverName" to com.google.firebase.firestore.FieldValue.delete(),
+                            // Stop the group's live-sharing state before removing its assigned driver.
+                            "groupTripActive" to false,
+                            "groupTripUpdatedAt" to Timestamp.now(),
+                            "driverLat" to com.google.firebase.firestore.FieldValue.delete(),
+                            "driverLng" to com.google.firebase.firestore.FieldValue.delete(),
+                            "driverSpeedKmh" to com.google.firebase.firestore.FieldValue.delete(),
+                            "groupLocationUpdatedAt" to com.google.firebase.firestore.FieldValue.delete(),
+                            "groupTripStartedAt" to com.google.firebase.firestore.FieldValue.delete(),
                             "updatedBy" to (auth.currentUser?.uid ?: ""),
                             "updatedAt" to Timestamp.now()
                         ), com.google.firebase.firestore.SetOptions.merge())
@@ -908,7 +935,7 @@ class MainActivity : ComponentActivity() {
         body.addView(assign, LinearLayout.LayoutParams(-1, dp(48)))
         db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
             driverOptions.clear()
-            driverOptions.addAll(snap.documents.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") })
+            snap.documents.filter { d -> d.exists() && d.getString("role") == "driver" && d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false }.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") }.also { driverOptions.addAll(it) }
             groupRef.get().addOnSuccessListener { doc ->
                 val uid = doc.getString("driverUid")
                 chosenDriver = driverOptions.firstOrNull { it.uid == uid }
@@ -1325,7 +1352,14 @@ class MainActivity : ComponentActivity() {
                                     val reminderTime = student.getString("reminderTime").orEmpty()
                                     val reminderLabel = label(if (reminderTime.isBlank()) "TIME: Not set" else "TIME: $reminderTime", 10f, Color.rgb(35, 48, 40), true)
                                     if (student.getBoolean("reminderEnabled") == true && reminderTime.isNotBlank()) {
-                                        StudentReminderScheduler.schedule(this, key, student.id, studentName, reminderTime)
+                                        val normalizedReminderTime = runCatching { ZCabPhaseA.normalizePickupTime(reminderTime) }
+                                            .getOrElse { error ->
+                                                toast("Invalid reminder time for $studentName: ${error.localizedMessage}")
+                                                ""
+                                            }
+                                        if (normalizedReminderTime.isNotBlank()) {
+                                            StudentReminderScheduler.schedule(this, key, student.id, studentName, normalizedReminderTime)
+                                        }
                                     }
                                     reminderRow.addView(reminderLabel, LinearLayout.LayoutParams(0, dp(36), 1f))
                                     val reminderButton = dutyOutlineButton("🔔 REMINDER") {
@@ -1487,19 +1521,24 @@ class MainActivity : ComponentActivity() {
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
         return Button(this).apply {
             text = textValue
-            textSize = 10f
+            textSize = 11f
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(gold)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(1), Color.rgb(20, 220, 105))
-                cornerRadius = dp(12).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.rgb(5, 150, 105))
+                cornerRadius = dp(14).toFloat()
             }
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            minHeight = dp(42)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minHeight = dp(46)
+            minimumHeight = dp(46)
+            isHapticFeedbackEnabled = true
             stateListAnimator = null
-            setOnClickListener { onAction() }
+            setOnClickListener {
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                onAction()
+            }
         }
     }
 
@@ -2048,7 +2087,7 @@ class MainActivity : ComponentActivity() {
                     val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     info.addView(label(doc.getString("displayName") ?: "Account", 14f, Color.rgb(6, 59, 37), true))
                     info.addView(label(doc.getString("email") ?: "", 10f, Color.rgb(69, 107, 87)))
-                    val enabled = doc.getBoolean("accountEnabled") != false
+                    val enabled = doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false
                     info.addView(label(if (enabled) "ACCESS ENABLED" else "ACCESS DISABLED", 10f, if (enabled) Color.rgb(0, 210, 100) else Color.RED, true))
                     row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
                     val toggle = redSwitch().apply { isChecked = enabled; text = if (enabled) "ON" else "OFF" }
@@ -2056,6 +2095,7 @@ class MainActivity : ComponentActivity() {
                         toggle.isEnabled = false
                         db.collection("users").document(doc.id).update(mapOf(
                             "accountEnabled" to next,
+                            "accountDisabled" to !next,
                             "accountStatusUpdatedAt" to Timestamp.now(),
                             "accountStatusUpdatedBy" to (auth.currentUser?.uid ?: "")
                         )).addOnSuccessListener {
@@ -2220,12 +2260,16 @@ class MainActivity : ComponentActivity() {
                         }
                         db.collection("users").whereEqualTo("role", "driver").get()
                             .addOnSuccessListener { driversSnapshot ->
-                                val drivers = driversSnapshot.documents.map { driver ->
+                                val drivers = driversSnapshot.documents.filter { driver ->
+                                    driver.exists() && driver.getString("role") == "driver"
+                                        && driver.getBoolean("accountDisabled") != true
+                                        && driver.getBoolean("accountEnabled") != false
+                                }.map { driver ->
                                     AccountOption(
                                         uid = driver.getString("uid") ?: driver.id,
                                         name = driver.getString("displayName") ?: "",
                                         email = driver.getString("email") ?: "",
-                                        role = driver.getString("role") ?: "pending"
+                                        role = "driver"
                                     )
                                 }.filter { it.uid.isNotBlank() }
                                     .sortedBy { it.display().lowercase(Locale.ROOT) }
@@ -2470,6 +2514,7 @@ class MainActivity : ComponentActivity() {
             "role" to role,
             "approvedAt" to approvedAt,
             "accountEnabled" to (role != "pending"),
+            "accountDisabled" to (role == "pending"),
             "accountStatusUpdatedAt" to Timestamp.now()
         )
         db.collection("users").document(uid).update(changes)
@@ -3030,14 +3075,18 @@ class MainActivity : ComponentActivity() {
         val mapFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(24, 29, 39))
-            setPadding(dp(16), dp(24), dp(16), dp(24))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(236, 253, 245))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(167, 243, 208))
+            }
+            setPadding(dp(16), dp(20), dp(16), dp(20))
         }
         mapFrame.addView(label("LIVE DRIVER LOCATION", 13f, gold, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("●  YOUR LOCATION", 19f, Color.rgb(6, 59, 37), true).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("●  YOUR LOCATION", 19f, ink, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.rgb(69, 107, 87)).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.rgb(55, 78, 68)).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
         mapFrame.addView(button("◎  OPEN LIVE MAP").apply { setOnClickListener { openDriverMap() } },
             LinearLayout.LayoutParams(-1, dp(48)))
@@ -3068,7 +3117,11 @@ class MainActivity : ComponentActivity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(8), dp(4), dp(8))
-            setBackgroundColor(Color.rgb(235, 250, 241))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(167, 243, 208))
+            }
         }
         listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
             nav.addView(button(item).apply {
@@ -3291,16 +3344,47 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText; setHintTextColor(Color.rgb(91, 125, 105)); setTextColor(Color.rgb(6, 59, 37))
-        textSize = 14f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
+        hint = hintText
+        setHintTextColor(Color.rgb(91, 125, 105))
+        setTextColor(ink)
+        textSize = 15f
+        setSingleLine(true)
+        minHeight = dp(50)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(167, 243, 208))
+        }
     }
 
     private fun button(textValue: String) = Button(this).apply {
-        text = textValue; textSize = 12f; setTextColor(Color.WHITE); setBackgroundColor(gold); isAllCaps = false
+        text = textValue
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.WHITE)
+        background = GradientDrawable().apply {
+            setColor(gold)
+            cornerRadius = dp(16).toFloat()
+        }
+        isAllCaps = false
+        minHeight = dp(50)
+        minimumHeight = dp(50)
+        isHapticFeedbackEnabled = true
+        stateListAnimator = null
+        elevation = dp(2).toFloat()
+        setPadding(dp(16), dp(8), dp(16), dp(8))
     }
 
     private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); setBackgroundColor(panel); elevation = dp(2).toFloat()
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(18), dp(18), dp(18))
+        background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), Color.rgb(167, 243, 208))
+        }
+        elevation = dp(3).toFloat()
     }
 
     private fun empty(message: String) = label(message, 13f, Color.rgb(69, 107, 87))

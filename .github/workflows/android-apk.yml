@@ -1,4 +1,4 @@
-name: Z-CAB V8.6 Android APK
+name: Z-CAB V9 Phase A Android APK
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - feature/admin-duty-ui-polish
       - feature/emerald-brand-theme
       - feature/emerald-dashboard-contrast
+      - feature/zcab-v9-complete
   pull_request:
     branches:
       - main
@@ -43,17 +44,23 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Run Phase A unit tests (Asia/Kolkata)
+        env:
+          TZ: Asia/Kolkata
+          JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Kolkata
+        run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug --stacktrace
 
-      - name: Verify V8.6 debug APK
+      - name: Verify V9 Phase A debug APK
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/zcab-apk-badging.txt
           grep -F "package: name='com.zcab.app'" /tmp/zcab-apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          echo "## V8.6 APK verification" >> "$GITHUB_STEP_SUMMARY"
+          echo "## V9 Phase A APK verification" >> "$GITHUB_STEP_SUMMARY"
           echo "- APK exists and is non-empty." >> "$GITHUB_STEP_SUMMARY"
           echo "- Package ID: com.zcab.app" >> "$GITHUB_STEP_SUMMARY"
           echo "- APK signature verification passed." >> "$GITHUB_STEP_SUMMARY"
@@ -61,7 +68,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: zcab-duty-debug-apk
+          name: zcab-v9-phase-a-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

@@ -5,15 +5,30 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function activeAccount() {
-      return signedIn() && (
-        !exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountEnabled != false
-      );
+    function userDocumentExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
     }
 
     function userRole(uid) {
       return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+
+    function approvedUser(uid, allowedRoles) {
+      return userDocumentExists(uid)
+        && get(/databases/$(database)/documents/users/$(uid)).data.role in allowedRoles
+        && (!get(/databases/$(database)/documents/users/$(uid)).data.keys().hasAny(['accountDisabled'])
+          || get(/databases/$(database)/documents/users/$(uid)).data.accountDisabled != true)
+        && (!get(/databases/$(database)/documents/users/$(uid)).data.keys().hasAny(['accountEnabled'])
+          || get(/databases/$(database)/documents/users/$(uid)).data.accountEnabled != false);
+    }
+
+    function isActiveDriver(uid) {
+      return approvedUser(uid, ['driver']);
+    }
+
+    function activeAccount() {
+      return signedIn()
+        && approvedUser(request.auth.uid, ['admin', 'parent', 'student', 'driver']);
     }
 
     function isAdmin() {
@@ -43,7 +58,7 @@ service cloud.firestore {
           isAdmin()
           && userId != request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['role', 'displayName', 'approvedAt', 'accountEnabled', 'accountStatusUpdatedAt', 'accountStatusUpdatedBy'])
+            .hasOnly(['role', 'displayName', 'approvedAt', 'accountEnabled', 'accountDisabled', 'accountStatusUpdatedAt', 'accountStatusUpdatedBy'])
           && (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
             || request.resource.data.role in ['pending', 'parent', 'student', 'driver', 'admin']
@@ -65,6 +80,7 @@ service cloud.firestore {
             )
           )
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountEnabled']) || request.resource.data.accountEnabled is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountDisabled']) || request.resource.data.accountDisabled is bool)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountStatusUpdatedAt']) || request.resource.data.accountStatusUpdatedAt is timestamp)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountStatusUpdatedBy']) || request.resource.data.accountStatusUpdatedBy == request.auth.uid)
         )
@@ -81,7 +97,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dutyStatus', 'dutyUpdatedAt'])
           && request.resource.data.dutyStatus in ['on', 'off']
           && request.resource.data.dutyUpdatedAt is timestamp)
-        || (signedIn()
+        || (activeAccount()
           && request.auth.uid == userId
           && resource.data.role in ['driver', 'admin']
           && request.resource.data.role == resource.data.role
@@ -116,7 +132,7 @@ service cloud.firestore {
         && request.resource.data.pickupTime is string
         && request.resource.data.dropTime is string
         && request.resource.data.driverUid is string
-        && userRole(request.resource.data.driverUid) == 'driver'
+        && isActiveDriver(request.resource.data.driverUid)
         && request.resource.data.driverName is string
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt is timestamp
@@ -130,6 +146,9 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'dutyKey', 'dutyTitle', 'enabled', 'driverUid', 'driverName',
+          'shiftName', 'scheduleDays', 'scheduleTime',
+          'groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt',
+          'driverLat', 'driverLng', 'driverSpeedKmh', 'groupLocationUpdatedAt',
           'updatedBy', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
@@ -140,10 +159,26 @@ service cloud.firestore {
         && request.resource.data.enabled is bool
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt is timestamp
-        && (!request.resource.data.keys().hasAny(['driverUid']) || request.resource.data.driverUid is string)
-        && (!request.resource.data.keys().hasAny(['driverName']) || request.resource.data.driverName is string);
+        && (!request.resource.data.keys().hasAny(['driverUid'])
+          || (request.resource.data.driverUid is string
+            && isActiveDriver(request.resource.data.driverUid)))
+        && (!request.resource.data.keys().hasAny(['driverName']) || request.resource.data.driverName is string)
+        && (!request.resource.data.keys().hasAny(['shiftName']) || request.resource.data.shiftName in ['Morning', 'Afternoon'])
+        && (!request.resource.data.keys().hasAny(['scheduleDays']) || request.resource.data.scheduleDays is string)
+        && (!request.resource.data.keys().hasAny(['scheduleTime']) || request.resource.data.scheduleTime is string)
+        && (!request.resource.data.keys().hasAny(['groupTripActive']) || request.resource.data.groupTripActive is bool)
+        && (!request.resource.data.keys().hasAny(['groupTripStartedAt']) || request.resource.data.groupTripStartedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['groupTripUpdatedAt']) || request.resource.data.groupTripUpdatedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['driverLat'])
+          || (request.resource.data.driverLat is number && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90))
+        && (!request.resource.data.keys().hasAny(['driverLng'])
+          || (request.resource.data.driverLng is number && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180))
+        && (!request.resource.data.keys().hasAny(['driverSpeedKmh'])
+          || (request.resource.data.driverSpeedKmh is number && request.resource.data.driverSpeedKmh >= 0))
+        && (!request.resource.data.keys().hasAny(['groupLocationUpdatedAt']) || request.resource.data.groupLocationUpdatedAt is timestamp);
       allow delete: if isAdmin();
       allow update: if activeAccount()
+        && isActiveDriver(request.auth.uid)
         && request.auth.uid == resource.data.driverUid
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt'])
@@ -170,7 +205,7 @@ service cloud.firestore {
       allow read: if activeAccount() && (isAdmin() || request.auth.uid == driverUid);
       allow create, update: if activeAccount()
         && request.auth.uid == driverUid
-        && userRole(driverUid) == 'driver'
+        && isActiveDriver(driverUid)
         && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == driverUid
         && request.resource.data.keys().hasOnly(['completed', 'completedAt', 'sortOrder', 'updatedAt'])
         && request.resource.data.keys().hasAll(['completed', 'sortOrder', 'updatedAt'])
@@ -345,8 +380,8 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.createdBy == request.auth.uid
-        && userRole(request.resource.data.driverUid) == 'driver'
-        && userRole(request.resource.data.parentUid) in ['parent', 'student']
+        && isActiveDriver(request.resource.data.driverUid)
+        && approvedUser(request.resource.data.parentUid, ['parent', 'student'])
         && (!request.resource.data.keys().hasAny(['bookingId']) || request.resource.data.bookingId is string)
         && (!request.resource.data.keys().hasAny(['drop']) || request.resource.data.drop is string)
         && (!request.resource.data.keys().hasAny(['pickupTime']) || request.resource.data.pickupTime is string)
@@ -374,7 +409,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'step', 'update', 'updatedAt', 'isTrackingLive'])
@@ -397,7 +432,7 @@ service cloud.firestore {
           )
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrackingLive', 'locationUpdatedAt'])
@@ -405,7 +440,302 @@ service cloud.firestore {
           && request.resource.data.locationUpdatedAt is timestamp
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
+          && resource.data.driverUid == request.auth.uid
+          && resource.data.step in [1, 2]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'driverLat', 'driverLng', 'driverSpeedKmh', 'isTrackingLive', 'locationUpdatedAt'
+          ])
+          && request.resource.data.driverLat is number
+          && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90
+          && request.resource.data.driverLng is number
+          && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180
+          && request.resource.data.driverSpeedKmh is number
+          && request.resource.data.driverSpeedKmh >= 0
+          && request.resource.data.isTrackingLive == true
+          && request.resource.data.locationUpdatedAt is timestamp
+        );
+
+      allow delete: if isAdmin();
+    }
+  }
+}
+)))
+        && (!request.resource.data.keys().hasAny(['groupTripActive']) || request.resource.data.groupTripActive is bool)
+        && (!request.resource.data.keys().hasAny(['groupTripStartedAt']) || request.resource.data.groupTripStartedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['groupTripUpdatedAt']) || request.resource.data.groupTripUpdatedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['driverLat'])
+          || (request.resource.data.driverLat is number && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90))
+        && (!request.resource.data.keys().hasAny(['driverLng'])
+          || (request.resource.data.driverLng is number && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180))
+        && (!request.resource.data.keys().hasAny(['driverSpeedKmh'])
+          || (request.resource.data.driverSpeedKmh is number && request.resource.data.driverSpeedKmh >= 0))
+        && (!request.resource.data.keys().hasAny(['groupLocationUpdatedAt']) || request.resource.data.groupLocationUpdatedAt is timestamp);
+      allow delete: if isAdmin();
+      allow update: if activeAccount()
+        && isActiveDriver(request.auth.uid)
+        && request.auth.uid == resource.data.driverUid
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt'])
+            && request.resource.data.groupTripActive is bool
+            && request.resource.data.groupTripUpdatedAt is timestamp
+            && (!request.resource.data.groupTripActive || resource.data.enabled == true)
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['groupTripStartedAt']) || request.resource.data.groupTripStartedAt is timestamp))
+          ||
+          (resource.data.groupTripActive == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverLat', 'driverLng', 'driverSpeedKmh', 'groupLocationUpdatedAt'])
+            && request.resource.data.driverLat is number
+            && request.resource.data.driverLat >= -90 && request.resource.data.driverLat <= 90
+            && request.resource.data.driverLng is number
+            && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180
+            && request.resource.data.driverSpeedKmh is number
+            && request.resource.data.driverSpeedKmh >= 0
+            && request.resource.data.groupLocationUpdatedAt is timestamp)
+        );
+    }
+
+    // Driver-owned progress for completion and preferred duty ordering.
+    // Admin assignment remains authoritative in dutyGroupControls.driverUid.
+    match /driverDutyProgress/{driverUid}/groups/{dutyKey} {
+      allow read: if activeAccount() && (isAdmin() || request.auth.uid == driverUid);
+      allow create, update: if activeAccount()
+        && request.auth.uid == driverUid
+        && isActiveDriver(driverUid)
+        && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == driverUid
+        && request.resource.data.keys().hasOnly(['completed', 'completedAt', 'sortOrder', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['completed', 'sortOrder', 'updatedAt'])
+        && request.resource.data.completed is bool
+        && request.resource.data.sortOrder is int
+        && request.resource.data.sortOrder >= 0
+        && request.resource.data.updatedAt is timestamp
+        && (!request.resource.data.keys().hasAny(['completedAt']) || request.resource.data.completedAt is timestamp);
+      allow delete: if isAdmin();
+    }
+
+    match /dutyGroupControls/{dutyKey}/students/{studentId} {
+      allow read: if isAdmin() || (activeAccount() && (get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == request.auth.uid || resource.data.parentUid == request.auth.uid));
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (activeAccount()
+          && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.enabled == true
+          && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'pickupStatus', 'pickupUpdatedAt', 'dropStatus', 'dropUpdatedAt',
+            'attendanceStatus', 'attendanceUpdatedAt', 'attendanceUpdatedBy', 'updatedAt'
+          ])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pickupStatus'])
+            || request.resource.data.pickupStatus in ['Pickup arrived', 'Child onboard'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dropStatus'])
+            || request.resource.data.dropStatus == 'Dropped off')
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pickupUpdatedAt'])
+            || request.resource.data.pickupUpdatedAt is timestamp)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dropUpdatedAt'])
+            || request.resource.data.dropUpdatedAt is timestamp)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attendanceStatus'])
+            || request.resource.data.attendanceStatus in ['Present', 'Absent', 'Leave'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attendanceUpdatedAt'])
+            || request.resource.data.attendanceUpdatedAt is timestamp)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attendanceUpdatedBy'])
+            || request.resource.data.attendanceUpdatedBy == request.auth.uid)
+          && request.resource.data.updatedAt is timestamp);
+    }
+    // Immutable duty audit trail shared between Admin and assigned Drivers.
+    match /dutyHistory/{eventId} {
+      allow read: if isAdmin()
+        || (activeAccount() && resource.data.parentUid == request.auth.uid);
+      allow create: if activeAccount()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.groupKey is string
+        && request.resource.data.eventType is string
+        && request.resource.data.eventAt is timestamp
+        && (isAdmin() || request.resource.data.driverUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Admin-only cloud backup snapshots and their group/student/history collections.
+    match /dutyBackups/{backupId} {
+      allow read, create: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['historyCount', 'status', 'completedAt']);
+      allow delete: if isAdmin();
+      match /{snapshotCollection}/{snapshotId} {
+        allow read, create, update, delete: if isAdmin()
+          && snapshotCollection in ['groups', 'students', 'history'];
+      }
+    }
+
+    match /dutyFeatureSettings/{dutyKey} {
+      allow read: if activeAccount();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'dutyKey', 'dutyTitle', 'updatedAt', 'updatedBy',
+          'attendanceEnabled', 'pickupConfirmationEnabled',
+          'institutionArrivalDepartureEnabled', 'dropoffConfirmationEnabled',
+          'lateDelayRecordsEnabled', 'safetyIncidentReportsEnabled',
+          'guardianNotificationsHistoryEnabled'
+        ])
+        && request.resource.data.keys().hasAll(['dutyKey', 'dutyTitle', 'updatedAt', 'updatedBy'])
+        && request.resource.data.dutyKey == dutyKey
+        && request.resource.data.dutyTitle is string
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && (!request.resource.data.keys().hasAny(['attendanceEnabled']) || request.resource.data.attendanceEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['pickupConfirmationEnabled']) || request.resource.data.pickupConfirmationEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['institutionArrivalDepartureEnabled']) || request.resource.data.institutionArrivalDepartureEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['dropoffConfirmationEnabled']) || request.resource.data.dropoffConfirmationEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['lateDelayRecordsEnabled']) || request.resource.data.lateDelayRecordsEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['safetyIncidentReportsEnabled']) || request.resource.data.safetyIncidentReportsEnabled is bool)
+        && (!request.resource.data.keys().hasAny(['guardianNotificationsHistoryEnabled']) || request.resource.data.guardianNotificationsHistoryEnabled is bool);
+      allow delete: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      // A Parent can submit a request and read only their own requests.
+      // Admin can review all requests and change only the review fields.
+      allow create: if activeAccount()
+        && userRole(request.auth.uid) in ['parent', 'student']
+        && request.resource.data.keys().hasOnly([
+          'bookingType', 'monthLabel', 'passengerName', 'institutionName',
+          'contactNumber', 'pickupAddress', 'dropAddress', 'pickupTime',
+          'dropTime', 'notes', 'parentUid', 'parentName', 'requesterRole', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'bookingType', 'monthLabel', 'passengerName', 'institutionName',
+          'contactNumber', 'pickupAddress', 'dropAddress', 'pickupTime',
+          'dropTime', 'parentUid', 'parentName', 'requesterRole', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.bookingType in ['School', 'College', 'Office']
+        && request.resource.data.monthLabel is string
+        && request.resource.data.passengerName is string
+        && request.resource.data.institutionName is string
+        && request.resource.data.contactNumber is string
+        && request.resource.data.pickupAddress is string
+        && request.resource.data.dropAddress is string
+        && request.resource.data.pickupTime is string
+        && request.resource.data.dropTime is string
+        && request.resource.data.parentUid == request.auth.uid
+        && request.resource.data.parentName is string
+        && request.resource.data.requesterRole == userRole(request.auth.uid)
+        && request.resource.data.requesterRole in ['parent', 'student']
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+
+      allow read: if activeAccount()
+        && (isAdmin() || resource.data.parentUid == request.auth.uid);
+
+      allow update: if isAdmin() && (
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+          && request.resource.data.status in ['Approved', 'Rejected']
+          && request.resource.data.reviewedBy == request.auth.uid
+          && request.resource.data.reviewedAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+        )
+        || (
+          resource.data.status == 'Approved'
+          && request.resource.data.status == 'Approved'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['tripId', 'assignedAt', 'updatedAt'])
+          && request.resource.data.tripId is string
+          && request.resource.data.tripId.size() > 0
+          && request.resource.data.assignedAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    match /trips/{tripId} {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'child', 'driverName', 'driverUid', 'parentUid', 'route', 'pickup',
+          'drop', 'pickupTime', 'dropTime', 'bookingType', 'bookingId',
+          'step', 'status', 'update', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.keys().hasAll([
+          'child', 'driverName', 'driverUid', 'parentUid', 'route', 'pickup',
+          'step', 'status', 'update', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.child is string
+        && request.resource.data.child.size() > 0
+        && request.resource.data.driverName is string
+        && request.resource.data.driverUid is string
+        && request.resource.data.parentUid is string
+        && request.resource.data.route is string
+        && request.resource.data.route.size() > 0
+        && request.resource.data.pickup is string
+        && request.resource.data.step == 0
+        && request.resource.data.status == 'Assigned'
+        && request.resource.data.update is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.createdBy == request.auth.uid
+        && isActiveDriver(request.resource.data.driverUid)
+        && approvedUser(request.resource.data.parentUid, ['parent', 'student'])
+        && (!request.resource.data.keys().hasAny(['bookingId']) || request.resource.data.bookingId is string)
+        && (!request.resource.data.keys().hasAny(['drop']) || request.resource.data.drop is string)
+        && (!request.resource.data.keys().hasAny(['pickupTime']) || request.resource.data.pickupTime is string)
+        && (!request.resource.data.keys().hasAny(['dropTime']) || request.resource.data.dropTime is string)
+        && (!request.resource.data.keys().hasAny(['bookingType']) || request.resource.data.bookingType in ['School', 'College', 'Office']);
+
+      allow read: if activeAccount()
+        && (isAdmin()
+          || resource.data.driverUid == request.auth.uid
+          || resource.data.parentUid == request.auth.uid);
+
+      // Admins can edit assignment details only before a Driver starts the trip.
+      // Assigned Driver/Parent identities and audit fields cannot be changed here.
+      allow update: if (
+          isAdmin()
+          && resource.data.status == 'Assigned'
+          && resource.data.step == 0
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['child', 'route', 'pickup', 'updatedAt'])
+          && request.resource.data.child is string
+          && request.resource.data.child.size() > 0
+          && request.resource.data.route is string
+          && request.resource.data.route.size() > 0
+          && request.resource.data.pickup is string
+          && request.resource.data.updatedAt is timestamp
+        )
+        || (
+          isActiveDriver(request.auth.uid)
+          && resource.data.driverUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'step', 'update', 'updatedAt', 'isTrackingLive'])
+          && request.resource.data.driverUid == resource.data.driverUid
+          && request.resource.data.parentUid == resource.data.parentUid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.step == resource.data.step + 1
+          && request.resource.data.update is string
+          && request.resource.data.updatedAt is timestamp
+          && (
+            (resource.data.step == 0 && request.resource.data.step == 1
+              && request.resource.data.status == 'Pickup started')
+            || (resource.data.step == 1 && request.resource.data.step == 2
+              && request.resource.data.status == 'Child onboard')
+            || (resource.data.step == 2 && request.resource.data.step == 3
+              && request.resource.data.status == 'Reached destination'
+              && request.resource.data.isTrackingLive == false)
+            || (resource.data.step == 3 && request.resource.data.step == 4
+              && request.resource.data.status == 'Completed')
+          )
+        )
+        || (
+          isActiveDriver(request.auth.uid)
+          && resource.data.driverUid == request.auth.uid
+          && resource.data.step in [1, 2]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrackingLive', 'locationUpdatedAt'])
+          && request.resource.data.isTrackingLive == false
+          && request.resource.data.locationUpdatedAt is timestamp
+        )
+        || (
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
