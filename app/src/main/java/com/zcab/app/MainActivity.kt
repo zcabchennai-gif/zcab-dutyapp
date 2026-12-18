@@ -633,6 +633,7 @@ class MainActivity : ComponentActivity() {
                             else -> openDriverMap()
                         }
                     },
+                    onOpenDriverMap = { openDriverLiveMapPicker() },
                     onOpenMyTrips = { if (currentRole in listOf("parent", "student")) renderParent() else showDriverTrips() },
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenAssignedDutyGroups = { showDriverDutySchedules() },
