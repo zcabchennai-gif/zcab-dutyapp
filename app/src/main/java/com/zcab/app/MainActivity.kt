@@ -50,9 +50,10 @@ import java.util.Locale
 import java.util.TimeZone
 
 class MainActivity : ComponentActivity() {
-    private val gold = Color.rgb(20, 220, 105)
-    private val background = Color.rgb(245, 255, 249)
-    private val panel = Color.rgb(226, 248, 236)
+    private val gold = Color.rgb(5, 150, 105) // Z-CAB emerald accent (#059669)
+    private val ink = Color.rgb(6, 40, 30) // High-contrast daylight text
+    private val background = Color.rgb(240, 253, 244) // Pale-mint app canvas
+    private val panel = Color.WHITE // Frosted-glass card base
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
     private lateinit var body: LinearLayout
@@ -3307,16 +3308,42 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText; setHintTextColor(Color.rgb(91, 125, 105)); setTextColor(Color.rgb(6, 59, 37))
-        textSize = 14f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
+        hint = hintText
+        setHintTextColor(Color.rgb(91, 125, 105))
+        setTextColor(ink)
+        textSize = 14f
+        setSingleLine(true)
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), Color.rgb(167, 243, 208))
+        }
     }
 
     private fun button(textValue: String) = Button(this).apply {
-        text = textValue; textSize = 12f; setTextColor(Color.WHITE); setBackgroundColor(gold); isAllCaps = false
+        text = textValue
+        textSize = 12f
+        setTextColor(Color.WHITE)
+        background = GradientDrawable().apply {
+            setColor(gold)
+            cornerRadius = dp(14).toFloat()
+        }
+        isAllCaps = false
+        minHeight = dp(46)
+        isHapticFeedbackEnabled = true
+        stateListAnimator = null
     }
 
     private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); setBackgroundColor(panel); elevation = dp(2).toFloat()
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.rgb(167, 243, 208))
+        }
+        elevation = dp(3).toFloat()
     }
 
     private fun empty(message: String) = label(message, 13f, Color.rgb(69, 107, 87))
