@@ -1219,8 +1219,8 @@ class MainActivity : ComponentActivity() {
         studentRosterListeners.forEach { it.remove() }
         studentRosterListeners.clear()
         val uid = auth.currentUser?.uid ?: return
-        container.addView(label("MY ASSIGNED DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
-        container.addView(label("Only Admin-assigned duties appear here. Hold and drag to reorder.", 11f, Color.rgb(69, 107, 87)))
+        container.addView(label(if (currentRole == "admin") "ALL Z-CAB DUTY GROUPS" else "MY ASSIGNED DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
+        container.addView(label(if (currentRole == "admin") "Admin + Driver • All schedules and student journeys" else "Only Admin-assigned duties appear here. Hold and drag to reorder.", 11f, Color.rgb(69, 107, 87)))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
 
@@ -1230,12 +1230,14 @@ class MainActivity : ComponentActivity() {
             "ahi_academy_morning", "ahi_academy_afternoon"
         )
         val progressCollection = db.collection("driverDutyProgress").document(uid).collection("groups")
-        db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
-            .addOnSuccessListener { groups ->
+        val groupQuery = if (currentRole == "admin") db.collection("dutyGroupControls").get()
+            else db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+        groupQuery.addOnSuccessListener { groups ->
                 val assigned = groups.documents
                     .mapNotNull { doc ->
                         val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
-                        if (key !in canonicalKeys || doc.getString("driverUid") != uid) null else key to doc
+                        val belongsToAccount = currentRole == "admin" || doc.getString("driverUid") == uid
+                        if (key !in canonicalKeys || !belongsToAccount) null else key to doc
                     }
                     .distinctBy { it.first }
                 if (assigned.isEmpty()) {
