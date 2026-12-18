@@ -7,6 +7,7 @@ on:
       - fix/ist-journey-timestamps
       - v8-5-separate-workspaces-issue-16
       - fix/group-duty-student-actions-realtime
+      - feature/admin-student-groups-directory
   pull_request:
     branches:
       - main
