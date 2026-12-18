@@ -50,9 +50,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 class MainActivity : ComponentActivity() {
-    private val gold = Color.rgb(32, 150, 86)
-    private val background = Color.rgb(255, 255, 255)
-    private val panel = Color.rgb(241, 248, 243)
+    private val gold = Color.rgb(20, 220, 105)
+    private val background = Color.rgb(3, 18, 13)
+    private val panel = Color.rgb(7, 43, 29)
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
     private lateinit var body: LinearLayout
@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE),
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.rgb(3, 18, 13)),
             navigationBarStyle = SystemBarStyle.dark(background)
         )
         val user = auth.currentUser
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun showLiveVehicleMap(title: String, reference: com.google.firebase.firestore.DocumentReference) {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
-        val status = label("Waiting for live vehicle GPS…", 12f, Color.rgb(91, 105, 96))
+        val status = label("Waiting for live vehicle GPS…", 12f, Color.rgb(171, 205, 185))
         panel.addView(status)
         val map = WebView(this).apply { settings.javaScriptEnabled = true; settings.domStorageEnabled = true; setBackgroundColor(Color.WHITE) }
         panel.addView(map, LinearLayout.LayoutParams(-1, dp(430)))
@@ -381,7 +381,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun renderPending() {
         renderShell("Approval pending", "Your account has been created.", false)
-        body.addView(label("Hello, $currentName", 18f, Color.rgb(28, 43, 34), true))
+        body.addView(label("Hello, $currentName", 18f, Color.rgb(239, 255, 246), true))
         body.addView(space(10))
         body.addView(label("An administrator must verify your account and assign a role before you can access a workspace.", 14f, Color.rgb(91, 105, 96)))
         body.addView(space(18))
@@ -432,9 +432,9 @@ class MainActivity : ComponentActivity() {
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(16)) }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(this@MainActivity.background); addView(body) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(105, 119, 110)))
+        root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(150, 185, 165)))
         setContentView(root)
-        body.addView(label(title, 24f, Color.rgb(28, 43, 34), true))
+        body.addView(label(title, 24f, Color.rgb(239, 255, 246), true))
         body.addView(label(subtitle, 14f, Color.rgb(91, 105, 96)))
         body.addView(space(18))
     }
@@ -1493,7 +1493,7 @@ class MainActivity : ComponentActivity() {
             setTextColor(gold)
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
-                setStroke(dp(1), Color.rgb(32, 150, 86))
+                setStroke(dp(1), Color.rgb(20, 220, 105))
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -3291,7 +3291,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText; setHintTextColor(Color.rgb(105, 119, 110)); setTextColor(Color.rgb(28, 43, 34))
+        hint = hintText; setHintTextColor(Color.rgb(150, 185, 165)); setTextColor(Color.rgb(239, 255, 246))
         textSize = 14f; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(panel)
     }
 
@@ -3332,7 +3332,7 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(14), dp(20), dp(14))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(32, 150, 86))
+                setColor(Color.rgb(0, 190, 82))
                 cornerRadius = dp(14).toFloat()
             }
             elevation = dp(8).toFloat()
