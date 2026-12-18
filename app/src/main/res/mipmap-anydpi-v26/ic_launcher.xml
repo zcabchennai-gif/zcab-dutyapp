@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- White, emerald green, brown and gold Z-CAB launcher artwork. -->
-    <background android:drawable="@android:color/white" />
+    <background android:drawable="@color/zcab_icon_background" />
     <foreground android:drawable="@drawable/zcab_launcher_green_brown" />
 </adaptive-icon>
