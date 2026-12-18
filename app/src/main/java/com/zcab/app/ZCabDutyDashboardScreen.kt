@@ -145,8 +145,8 @@ fun ZCabDutyDashboardScreen(
                             onToggleDuty(it)
                         },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = ZCabWhite, checkedTrackColor = ZCabGreen,
-                                uncheckedThumbColor = ZCabWhite, uncheckedTrackColor = ZCabRed,
+                                checkedThumbColor = Color.White, checkedTrackColor = ZCabGreen,
+                                uncheckedThumbColor = Color.White, uncheckedTrackColor = ZCabRed,
                                 checkedBorderColor = ZCabGreen, uncheckedBorderColor = ZCabRed
                             ))
                     }
@@ -213,7 +213,7 @@ private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (onBack != null) {
             Surface(color = Color(0xFF06251A), shape = RoundedCornerShape(10.dp), modifier = Modifier.zCabHapticClickable { onBack() }) {
-                Text("←  BACK TO WORKSPACE CENTRE", color = ZCabWhite, fontSize = 11.sp,
+                Text("←  BACK TO WORKSPACE CENTRE", color = Color.White, fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
