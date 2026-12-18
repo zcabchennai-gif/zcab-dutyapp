@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -100,6 +104,8 @@ fun ZCabDutyDashboardScreen(
     val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
     val roleLabel = if (isAdmin) "ADMIN + DRIVER" else if (parentRole) "PARENT" else "DRIVER"
     val haptic = LocalHapticFeedback.current
+    val homeScrollState = rememberScrollState()
+    val homeScope = rememberCoroutineScope()
     var isOnline by rememberSaveable { mutableStateOf(true) }
     var selectedWorkspace by rememberSaveable {
         mutableStateOf(if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER")
@@ -110,7 +116,7 @@ fun ZCabDutyDashboardScreen(
             .background(if (isNightMode) Color(0xFF0B1511) else ZCabPageBg)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(homeScrollState)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -438,31 +444,50 @@ fun ZCabDutyDashboardScreen(
                         ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
                     )
                 )
-                SectionTitle("MY ASSIGNED GROUPS", "Only duties assigned to this driver")
+                SectionTitle("MY ASSIGNED GROUPS", "Scroll this list to view your assigned institutions")
                 if (assignedDutyGroups.isEmpty()) {
                     InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your account.")
                 } else {
-                    assignedDutyGroups.forEach { group ->
-                        Surface(
-                            color = ZCabWhite, shape = RoundedCornerShape(17.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
-                            modifier = Modifier.fillMaxWidth()
+                    Surface(
+                        color = if (isNightMode) Color(0xFF17251E) else ZCabWhite,
+                        shape = RoundedCornerShape(20.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                            contentPadding = PaddingValues(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(color = ZCabGreenLight, shape = RoundedCornerShape(12.dp)) {
-                                    Text("🚐", modifier = Modifier.padding(10.dp), fontSize = 22.sp)
-                                }
-                                Spacer(Modifier.width(11.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(group.title, color = ZCabBlack, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                                    Text(group.subtitle, color = ZCabMuted, fontSize = 11.sp)
-                                    Text(if (group.enabled) "ASSIGNED • ACTIVE" else "ASSIGNED • PAUSED",
-                                        color = if (group.enabled) ZCabGreen else ZCabRed, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            items(assignedDutyGroups, key = { it.key }) { group ->
+                                Surface(
+                                    color = if (isNightMode) Color(0xFF20352A) else Color(0xFFF8FFFA),
+                                    shape = RoundedCornerShape(17.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(color = if (isNightMode) Color(0xFF174B35) else ZCabGreenLight, shape = RoundedCornerShape(12.dp)) {
+                                            Text("🚐", modifier = Modifier.padding(10.dp), fontSize = 22.sp)
+                                        }
+                                        Spacer(Modifier.width(11.dp))
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(group.title, color = if (isNightMode) Color.White else ZCabBlack, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                                            Text(group.subtitle, color = if (isNightMode) Color(0xFFB7C9BF) else ZCabMuted, fontSize = 11.sp)
+                                            Text(if (group.enabled) "ASSIGNED • ACTIVE" else "ASSIGNED • PAUSED",
+                                                color = if (group.enabled) ZCabGreenBright else ZCabRed, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                ActionButton(
+                    "⌃  HOME • BACK TO TOP",
+                    { homeScope.launch { homeScrollState.animateScrollTo(0) } },
+                    Modifier.fillMaxWidth()
+                )
             }
         }
 
