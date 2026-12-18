@@ -39,6 +39,15 @@ object ZCabPhaseA {
         throw IllegalArgumentException("Unsupported pickup time: $value")
     }
 
+    /** Normalizes any supported pickup-time input to the stored 24-hour HH:mm format. */
+    fun normalizePickupTime(value: String): String {
+        val instant = Date(parsePickupTimeMillis(value))
+        return SimpleDateFormat("HH:mm", Locale.ENGLISH).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone(TIME_ZONE_ID)
+        }.format(instant)
+    }
+
     /** Converts seconds or milliseconds to epoch milliseconds without changing the instant. */
     fun normalizeEpochMillis(value: Long): Long =
         if (kotlin.math.abs(value) < 100_000_000_000L) value * 1_000L else value
