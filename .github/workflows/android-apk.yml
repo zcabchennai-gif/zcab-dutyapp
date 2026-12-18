@@ -12,6 +12,7 @@ on:
       - feature/emerald-brand-theme
       - feature/emerald-dashboard-contrast
       - feature/zcab-v9-complete
+      - feature/admin-live-tracking-monitor
   pull_request:
     branches:
       - main
