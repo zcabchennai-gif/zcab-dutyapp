@@ -418,10 +418,20 @@ class MainActivity : ComponentActivity() {
             )
             windowInsets
         }
-        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(167, 243, 208))
+            }
+            elevation = dp(2).toFloat()
+        }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(label("Z-CAB", 32f, gold, true))
-        brand.addView(label("DUTY MANAGEMENT", 11f, Color.rgb(69, 107, 87), true))
+        brand.addView(label("DUTY MANAGEMENT", 11f, ink, true))
         heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
@@ -435,8 +445,8 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(91, 125, 105)))
         setContentView(root)
-        body.addView(label(title, 24f, Color.rgb(6, 59, 37), true))
-        body.addView(label(subtitle, 14f, Color.rgb(69, 107, 87)))
+        body.addView(label(title, 25f, ink, true))
+        body.addView(label(subtitle, 14f, Color.rgb(55, 78, 68)))
         body.addView(space(18))
     }
 
@@ -3052,14 +3062,18 @@ class MainActivity : ComponentActivity() {
         val mapFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(24, 29, 39))
-            setPadding(dp(16), dp(24), dp(16), dp(24))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(236, 253, 245))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(167, 243, 208))
+            }
+            setPadding(dp(16), dp(20), dp(16), dp(20))
         }
         mapFrame.addView(label("LIVE DRIVER LOCATION", 13f, gold, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("●  YOUR LOCATION", 19f, Color.rgb(6, 59, 37), true).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("●  YOUR LOCATION", 19f, ink, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.rgb(69, 107, 87)).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.rgb(55, 78, 68)).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
         mapFrame.addView(button("◎  OPEN LIVE MAP").apply { setOnClickListener { openDriverMap() } },
             LinearLayout.LayoutParams(-1, dp(48)))
@@ -3090,7 +3104,11 @@ class MainActivity : ComponentActivity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(8), dp(4), dp(8))
-            setBackgroundColor(Color.rgb(235, 250, 241))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(167, 243, 208))
+            }
         }
         listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
             nav.addView(button(item).apply {
