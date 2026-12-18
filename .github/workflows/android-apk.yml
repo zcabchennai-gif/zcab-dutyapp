@@ -1,4 +1,5 @@
 name: Z-CAB V9 Phase A Android APK
+run-name: Z-CAB V9.2 APK • ${{ github.ref_name }}
 
 on:
   push:
