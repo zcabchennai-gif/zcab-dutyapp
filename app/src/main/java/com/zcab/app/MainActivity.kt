@@ -1352,7 +1352,14 @@ class MainActivity : ComponentActivity() {
                                     val reminderTime = student.getString("reminderTime").orEmpty()
                                     val reminderLabel = label(if (reminderTime.isBlank()) "TIME: Not set" else "TIME: $reminderTime", 10f, Color.rgb(35, 48, 40), true)
                                     if (student.getBoolean("reminderEnabled") == true && reminderTime.isNotBlank()) {
-                                        StudentReminderScheduler.schedule(this, key, student.id, studentName, reminderTime)
+                                        val normalizedReminderTime = runCatching { ZCabPhaseA.normalizePickupTime(reminderTime) }
+                                            .getOrElse { error ->
+                                                toast("Invalid reminder time for $studentName: ${error.localizedMessage}")
+                                                ""
+                                            }
+                                        if (normalizedReminderTime.isNotBlank()) {
+                                            StudentReminderScheduler.schedule(this, key, student.id, studentName, normalizedReminderTime)
+                                        }
                                     }
                                     reminderRow.addView(reminderLabel, LinearLayout.LayoutParams(0, dp(36), 1f))
                                     val reminderButton = dutyOutlineButton("🔔 REMINDER") {
