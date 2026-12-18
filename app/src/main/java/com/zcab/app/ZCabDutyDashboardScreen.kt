@@ -29,14 +29,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFFF5FFF9)
+private val ZCabPageBg = Color(0xFFF7FAF8)
 private val ZCabWhite = Color(0xFFFFFFFF)
-private val ZCabGreen = Color(0xFF00D66B)
-private val ZCabGreenLight = Color(0xFFE3F8EC)
-private val ZCabBlack = Color(0xFF063B25)
-private val ZCabMuted = Color(0xFF456B57)
-private val ZCabBorder = Color(0xFF16B86A)
-private val ZCabRed = Color(0xFFE53935)
+private val ZCabGreen = Color(0xFF047857)
+private val ZCabGreenLight = Color(0xFFE8F5EE)
+private val ZCabBlack = Color(0xFF101820)
+private val ZCabMuted = Color(0xFF475569)
+private val ZCabBorder = Color(0xFFB7DCC7)
+private val ZCabRed = Color(0xFFDC2626)
 
 data class ZCabUserItem(
     val uid: String,
@@ -92,12 +92,14 @@ fun ZCabDutyDashboardScreen(
     BackHandler(enabled = page != "hub" && page != "parent") { page = "hub" }
 
     Column(
-        Modifier.fillMaxSize().background(ZCabPageBg).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFFF0FDF4), Color(0xFFF8FAFC), Color(0xFFFFFFFF)))
+        ).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(color = Color(0xE6FFFFFF), shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Color(0xFFD9E9DF)), shadowElevation = 5.dp, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (page == "hub") {
                     Image(
@@ -109,17 +111,20 @@ fun ZCabDutyDashboardScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text("Z-CAB", color = ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("SCHOOL • COLLEGE • TRANSPORT", color = ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = ZCabMuted, fontSize = 12.sp)
+                    Text("SCHOOL  •  COLLEGE  •  TRANSPORT", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = ZCabMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text(planLabel, color = ZCabBlack, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
+                    Text(if (isDutyOn) "● LIVE" else "● READY", color = ZCabBlack, fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                }
             }
         }
 
         when (page) {
             "hub" -> {
-                Text("WORKSPACE CENTRE", color = ZCabBlack, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Choose a separate workspace. Admin and Driver controls stay independent.", color = ZCabMuted, fontSize = 12.sp)
+                Text("WORKSPACE CENTRE", color = ZCabBlack, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Text("Your Z-CAB operations, organized into clear workspaces.", color = ZCabMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 WorkspaceSquare("ADMIN", "Duty assignment and fleet controls", "▦", "Manage fleet", onClick = { page = "admin" })
                 WorkspaceSquare("DRIVER", "Assigned groups and student journeys", "🚐", "Daily operations", onClick = { page = "driver" })
                 WorkspaceSquare("APPROVAL CENTRE", "Parent, student, driver and booking approvals", "✓", "$pending pending", onClick = { page = "approvals" })
@@ -167,13 +172,13 @@ fun ZCabDutyDashboardScreen(
                 WorkspaceAction("LIVE VEHICLE MAP", "Open live map when an assigned duty and permission allow", onOpenMap)
                 WorkspaceAction("MY TRIPS", "Review your trip records", onOpenMyTrips)
                 WorkspaceAction("WHATSAPP SUPPORT", "Message Z-CAB support", onWhatsAppAdmin)
-                Text("ASSIGNED DUTY GROUPS", color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Text("MY ASSIGNED DUTY GROUPS", color = ZCabBlack, fontSize = 14.sp, fontWeight = FontWeight.Black)
                 if (assignedDutyGroups.isEmpty()) {
                     InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
                 } else {
                     assignedDutyGroups.forEach { group ->
-                        Surface(color = Color(0xE6F0FFF6), shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFD6E8DC)), shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text(group.subtitle, color = ZCabMuted, fontSize = 11.sp)
@@ -200,21 +205,21 @@ fun ZCabDutyDashboardScreen(
 
 @Composable
 private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, detail: String, onClick: () -> Unit) {
-    Surface(color = Color(0xDDF0FFF6), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ZCabBorder),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 104.dp).zCabHapticClickable(onClick)) {
+    Surface(color = Color(0xF5FFFFFF), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFFD6E8DC)),
+        shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(min = 108.dp).zCabHapticClickable(onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = ZCabGreen.copy(alpha = 0.10f), shape = RoundedCornerShape(11.dp)) {
+            Surface(color = ZCabGreenLight, shape = RoundedCornerShape(13.dp)) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Text(symbol, color = ZCabGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(symbol, color = ZCabGreen, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 }
             }
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
                 Text(subtitle, color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                Text(detail.uppercase(), color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Text(detail.uppercase(), color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
             }
-            Text("›", color = ZCabGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("›", color = ZCabGreen, fontSize = 30.sp, fontWeight = FontWeight.Black)
         }
     }
 }
@@ -246,19 +251,20 @@ private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
 
 @Composable
 private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(color = Color(0xE6F0FFF6), shape = RoundedCornerShape(11.dp),
-        border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().zCabHapticClickable(onClick)) {
+    Surface(color = Color(0xF5FFFFFF), shape = RoundedCornerShape(15.dp),
+        border = BorderStroke(1.dp, Color(0xFFD6E8DC)), shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth().zCabHapticClickable(onClick)) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = ZCabBlack, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            Text(subtitle, color = ZCabMuted, fontSize = 11.sp)
+            Text(title, color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(subtitle, color = ZCabMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @Composable
 private fun InfoCard(title: String, message: String) {
-    Surface(color = Color(0xE6F0FFF6), shape = RoundedCornerShape(11.dp), border = BorderStroke(1.dp, ZCabBorder),
-        modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Color(0xF5FFFFFF), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFFD6E8DC)),
+        shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Text(title, color = ZCabBlack, fontWeight = FontWeight.Bold)
             Text(message, color = ZCabMuted, fontSize = 12.sp)
@@ -278,8 +284,8 @@ private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier =
         touchHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onClick()
     }, modifier = modifier.heightIn(min = 44.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color(0xFF063B25)),
-        shape = RoundedCornerShape(10.dp)) {
+        colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color.White),
+        shape = RoundedCornerShape(13.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)) {
         Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
