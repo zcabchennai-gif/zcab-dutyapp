@@ -116,7 +116,7 @@ fun ZCabDutyDashboardScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Z-CAB", color = ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("SCHOOL  •  COLLEGE  •  TRANSPORT", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("ALL-IN-ONE HOME  •  SCHOOL  •  COLLEGE  •  TRANSPORT", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Hello, $userName", color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
@@ -211,8 +211,7 @@ fun ZCabDutyDashboardScreen(
                         ActionItem("My child's trips", "Journey updates", "⌖", onOpenMyTrips),
                         ActionItem("Live vehicle", "When driver shares GPS", "↗", onOpenMap),
                         ActionItem("Call support", "Get help by phone", "☎", onCallAdmin),
-                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin),
-                        ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin)
+                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
                     )
                 )
                 SectionTitle("JOURNEY HELP", "How to follow your child's trip")
