@@ -1504,19 +1504,24 @@ class MainActivity : ComponentActivity() {
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
         return Button(this).apply {
             text = textValue
-            textSize = 10f
+            textSize = 11f
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(gold)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(1), Color.rgb(20, 220, 105))
-                cornerRadius = dp(12).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.rgb(5, 150, 105))
+                cornerRadius = dp(14).toFloat()
             }
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            minHeight = dp(42)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minHeight = dp(46)
+            minimumHeight = dp(46)
+            isHapticFeedbackEnabled = true
             stateListAnimator = null
-            setOnClickListener { onAction() }
+            setOnClickListener {
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                onAction()
+            }
         }
     }
 
@@ -3311,36 +3316,41 @@ class MainActivity : ComponentActivity() {
         hint = hintText
         setHintTextColor(Color.rgb(91, 125, 105))
         setTextColor(ink)
-        textSize = 14f
+        textSize = 15f
         setSingleLine(true)
-        setPadding(dp(14), dp(10), dp(14), dp(10))
+        minHeight = dp(50)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
         background = GradientDrawable().apply {
             setColor(Color.WHITE)
-            cornerRadius = dp(12).toFloat()
+            cornerRadius = dp(14).toFloat()
             setStroke(dp(1), Color.rgb(167, 243, 208))
         }
     }
 
     private fun button(textValue: String) = Button(this).apply {
         text = textValue
-        textSize = 12f
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
         setTextColor(Color.WHITE)
         background = GradientDrawable().apply {
             setColor(gold)
-            cornerRadius = dp(14).toFloat()
+            cornerRadius = dp(16).toFloat()
         }
         isAllCaps = false
-        minHeight = dp(46)
+        minHeight = dp(50)
+        minimumHeight = dp(50)
         isHapticFeedbackEnabled = true
         stateListAnimator = null
+        elevation = dp(2).toFloat()
+        setPadding(dp(16), dp(8), dp(16), dp(8))
     }
 
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
+        setPadding(dp(18), dp(18), dp(18), dp(18))
         background = GradientDrawable().apply {
             setColor(Color.WHITE)
-            cornerRadius = dp(18).toFloat()
+            cornerRadius = dp(20).toFloat()
             setStroke(dp(1), Color.rgb(167, 243, 208))
         }
         elevation = dp(3).toFloat()
