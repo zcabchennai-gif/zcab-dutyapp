@@ -36,6 +36,17 @@ class ZCabPhaseATest {
         }
     }
 
+    @Test fun parsesPickupTimeWithAsiaKolkataAsTheDefaultTimezone() {
+        val previous = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"))
+            assertEquals(9 * 60 * 60 * 1000L + 45 * 60 * 1000L,
+                ZCabPhaseA.parsePickupTimeMillis("3:15 PM"))
+        } finally {
+            TimeZone.setDefault(previous)
+        }
+    }
+
     @Test fun epochSecondsAndMillisecondsNormalizeToSameInstant() {
         val seconds = 1_797_000_000L
         assertEquals(seconds * 1000L, ZCabPhaseA.normalizeEpochMillis(seconds))
