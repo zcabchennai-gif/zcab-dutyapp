@@ -1,41 +1,39 @@
 package com.zcab.app
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.composed
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFFF7FAF8)
+private val ZCabPageBg = Color(0xFFF4FBF6)
 private val ZCabWhite = Color(0xFFFFFFFF)
 private val ZCabGreen = Color(0xFF047857)
-private val ZCabGreenLight = Color(0xFFE8F5EE)
+private val ZCabGreenBright = Color(0xFF10B981)
+private val ZCabGreenLight = Color(0xFFE4F6EC)
 private val ZCabBlack = Color(0xFF101820)
 private val ZCabMuted = Color(0xFF475569)
-private val ZCabBorder = Color(0xFFB7DCC7)
+private val ZCabBorder = Color(0xFFD3E8DA)
 private val ZCabRed = Color(0xFFDC2626)
 
 data class ZCabUserItem(
@@ -84,190 +82,315 @@ fun ZCabDutyDashboardScreen(
     onWhatsAppAdmin: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    var page by remember { mutableStateOf(if (isAdmin) "hub" else if (userRole.equals("parent", true) || userRole.equals("student", true)) "parent" else "driver") }
-    var tripsExpanded by remember { mutableStateOf(false) }
-    val scroll = rememberScrollState()
     val pending = users.count { it.role.equals("pending", true) }
-
-    BackHandler(enabled = page != "hub" && page != "parent") { page = "hub" }
+    val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
+    val roleLabel = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
+    val haptic = LocalHapticFeedback.current
 
     Column(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFFF0FDF4), Color(0xFFF8FAFC), Color(0xFFFFFFFF)))
-        ).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxSize()
+            .background(ZCabPageBg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, Color(0xFFD9E9DF)), shadowElevation = 5.dp, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (page == "hub") {
-                    Image(
-                        painter = painterResource(id = R.drawable.zcab_launcher_green_brown),
-                        contentDescription = "Z-CAB emerald logo",
-                        modifier = Modifier.size(54.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                }
-                Column(Modifier.weight(1f)) {
+        // Brand and account identity
+        Surface(
+            color = ZCabWhite,
+            shape = RoundedCornerShape(22.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+            shadowElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.zcab_launcher_green_brown),
+                    contentDescription = "Z-CAB logo",
+                    modifier = Modifier.size(54.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Z-CAB", color = ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("SCHOOL  •  COLLEGE  •  TRANSPORT", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Welcome, $userName  •  ${userRole.uppercase()}", color = ZCabMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("SCHOOL  •  COLLEGE  •  TRANSPORT", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Hello, $userName", color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
-                    Text(if (isDutyOn) "● LIVE" else "● READY", color = ZCabBlack, fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                    Text(roleLabel, color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                 }
             }
         }
 
-        when (page) {
-            "hub" -> {
-                Text("WORKSPACE CENTRE", color = ZCabBlack, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                Text("Your Z-CAB operations, organized into clear workspaces.", color = ZCabMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                WorkspaceSquare("ADMIN", "Duty assignment and fleet controls", "▦", "Manage fleet", onClick = { page = "admin" })
-                WorkspaceSquare("DRIVER", "Assigned groups and student journeys", "🚐", "Daily operations", onClick = { page = "driver" })
-                WorkspaceSquare("APPROVAL CENTRE", "Parent, student, driver and booking approvals", "✓", "$pending pending", onClick = { page = "approvals" })
-                ActionButton("SIGN OUT", onSignOut, Modifier.fillMaxWidth())
-            }
-            "admin" -> {
-                PageHeader("ADMIN WORKSPACE", "Duty assignment, group controls and fleet overview", onBack = { page = "hub" })
-                WorkspaceAction("DUTY GROUP MANAGEMENT", "Assign drivers and manage separate duty schedules", onManageDutyGroups)
-                WorkspaceAction("DUTY HISTORY & BACKUP", "Review saved student pickup/drop history and backups", onOpenDutyHistory)
-                WorkspaceAction("ALL CLOUD TRIPS", "Monitor assigned journeys and trip status", onAllTrips)
-                WorkspaceAction("CALL Z-CAB SUPPORT", "Contact support by phone", onCallAdmin)
-                WorkspaceAction("WHATSAPP Z-CAB SUPPORT", "Message support", onWhatsAppAdmin)
-                Text("Fleet trips • ${trips.size}", color = ZCabBlack, fontWeight = FontWeight.Bold)
-                if (tripsExpanded) trips.forEach { TripSummary(it) }
-                ActionButton(if (tripsExpanded) "HIDE TRIP SUMMARY" else "SHOW TRIP SUMMARY", { tripsExpanded = !tripsExpanded }, Modifier.fillMaxWidth())
-            }
-            "approvals" -> {
-                PageHeader("APPROVAL CENTRE", "All approval tasks are kept on this dedicated page", onBack = { page = "hub" })
-                WorkspaceAction("ACCOUNT APPROVALS • $pending PENDING", "Approve Parent, College Student and Driver registrations", onOpenUserApprovals)
-                WorkspaceAction("BOOKING APPROVALS", "Review School, College and Office transport requests", onOpenBookingApprovals)
-            }
-            "driver" -> {
-                PageHeader("DRIVER WORKSPACE", "Assigned duties in Admin-defined order", onBack = if (isAdmin) ({ page = "hub" }) else null)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text(userName, color = ZCabBlack, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Driver ID: $driverId", color = ZCabMuted, fontSize = 11.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(if (isDutyOn) "DUTY ON" else "DUTY OFF", color = ZCabBlack, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        val touchHaptic = LocalHapticFeedback.current
-                        Switch(checked = isDutyOn, onCheckedChange = {
-                            touchHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleDuty(it)
+        // One clear hero panel with a simple transport illustration
+        Surface(
+            color = ZCabGreen,
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(24.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, top = 16.dp, end = 10.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        when {
+                            isAdmin -> "YOUR FLEET, ONE PLACE"
+                            parentRole -> "YOUR CHILD'S JOURNEY"
+                            else -> "TODAY'S DUTY"
                         },
+                        color = Color(0xFFD1FAE5), fontSize = 10.sp, fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        when {
+                            isAdmin -> "Manage Z-CAB easily"
+                            parentRole -> "Stay informed at every step"
+                            else -> if (isDutyOn) "You are on duty" else "Ready when you are"
+                        },
+                        color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, lineHeight = 25.sp
+                    )
+                    Text(
+                        when {
+                            isAdmin -> "$pending approvals • ${trips.size} cloud trips"
+                            parentRole -> "Bookings, updates and live vehicle"
+                            else -> "Driver ID: ${driverId.ifBlank { "—" }} • ${assignedDutyGroups.size} assigned duties"
+                        },
+                        color = Color(0xFFE7FFF1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    if (!isAdmin && !parentRole) {
+                        Surface(color = if (isDutyOn) Color(0xFFBBF7D0) else Color.White, shape = RoundedCornerShape(50)) {
+                            Text(if (isDutyOn) "● DUTY ON" else "● DUTY OFF",
+                                color = if (isDutyOn) Color(0xFF14532D) else ZCabBlack,
+                                fontSize = 10.sp, fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                ZCabVanIllustration(Modifier.size(width = 116.dp, height = 104.dp))
+            }
+        }
+
+        when {
+            isAdmin -> {
+                SectionTitle("ADMIN HOME", "All important controls are shown below")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    MetricCard("PENDING", pending.toString(), "Accounts to review", Modifier.weight(1f))
+                    MetricCard("CLOUD TRIPS", trips.size.toString(), "Journey records", Modifier.weight(1f))
+                }
+                SectionTitle("QUICK ACTIONS", "Tap once to open the task")
+                ActionGrid(
+                    listOf(
+                        ActionItem("Assign duties", "Drivers and groups", "▦", onManageDutyGroups),
+                        ActionItem("Account approvals", "$pending waiting", "✓", onOpenUserApprovals),
+                        ActionItem("Booking approvals", "Review requests", "▤", onOpenBookingApprovals),
+                        ActionItem("All cloud trips", "Monitor journeys", "⌖", onAllTrips),
+                        ActionItem("Duty history", "Past duty records", "◷", onOpenDutyHistory),
+                        ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin),
+                        ActionItem("WhatsApp support", "Send a message", "◉", onWhatsAppAdmin)
+                    )
+                )
+                SectionTitle("LATEST TRIPS", "Recent records from your fleet")
+                if (trips.isEmpty()) {
+                    InfoCard("No trip records yet", "New assigned journeys will appear here.")
+                } else {
+                    trips.take(5).forEach { TripSummary(it) }
+                }
+                ActionButton("OPEN ALL TRIPS", onAllTrips, Modifier.fillMaxWidth())
+            }
+
+            parentRole -> {
+                SectionTitle("PARENT HOME", "Everything about your transport in one place")
+                ActionGrid(
+                    listOf(
+                        ActionItem("Book transport", "School / college / office", "＋", onOpenBooking),
+                        ActionItem("My child's trips", "Journey updates", "⌖", onOpenMyTrips),
+                        ActionItem("Live vehicle", "When driver shares GPS", "↗", onOpenMap),
+                        ActionItem("Call support", "Get help by phone", "☎", onCallAdmin),
+                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
+                    )
+                )
+                SectionTitle("JOURNEY HELP", "How to follow your child's trip")
+                InfoCard("1. Open My child's trips", "Check the assigned driver and the latest trip status.")
+                InfoCard("2. Select Live vehicle", "The map is available only while the driver is sharing a live location.")
+                InfoCard("3. Contact support", "Call or WhatsApp Z-CAB if you need assistance.")
+            }
+
+            else -> {
+                SectionTitle("DRIVER HOME", "Your daily duties and controls")
+                Surface(
+                    color = ZCabWhite,
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("DUTY STATUS", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            Text(if (isDutyOn) "ON DUTY" else "OFF DUTY",
+                                color = if (isDutyOn) ZCabGreen else ZCabRed, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                            Text(if (isDutyOn) "Live duty controls are enabled." else "Switch on when you are ready to work.",
+                                color = ZCabMuted, fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = isDutyOn,
+                            onCheckedChange = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onToggleDuty(it)
+                            },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White, checkedTrackColor = ZCabGreen,
                                 uncheckedThumbColor = Color.White, uncheckedTrackColor = ZCabRed,
                                 checkedBorderColor = ZCabGreen, uncheckedBorderColor = ZCabRed
-                            ))
+                            )
+                        )
                     }
                 }
-                WorkspaceAction("MY ASSIGNED DUTIES", "Open student roster, pickup and drop sequence", onOpenAssignedDutyGroups)
-                WorkspaceAction("MY DUTY SCHEDULES", "View scheduled duty details", onOpenDutySchedules)
-                WorkspaceAction("LIVE VEHICLE MAP", "Open live map when an assigned duty and permission allow", onOpenMap)
-                WorkspaceAction("MY TRIPS", "Review your trip records", onOpenMyTrips)
-                WorkspaceAction("WHATSAPP SUPPORT", "Message Z-CAB support", onWhatsAppAdmin)
-                Text("MY ASSIGNED DUTY GROUPS", color = ZCabBlack, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    MetricCard("ASSIGNED GROUPS", assignedDutyGroups.size.toString(), "Your duty groups", Modifier.weight(1f))
+                    MetricCard("MY TRIPS", trips.size.toString(), "Trip records loaded", Modifier.weight(1f))
+                }
+                SectionTitle("DRIVER QUICK ACTIONS", "Big buttons for everyday work")
+                ActionGrid(
+                    listOf(
+                        ActionItem("Assigned duties", "Student list and stops", "☷", onOpenAssignedDutyGroups),
+                        ActionItem("Duty schedules", "See pickup timings", "◷", onOpenDutySchedules),
+                        ActionItem("Live vehicle map", "Share / view live location", "⌖", onOpenMap),
+                        ActionItem("My trips", "Journey history", "▤", onOpenMyTrips),
+                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
+                    )
+                )
+                SectionTitle("MY ASSIGNED GROUPS", "Only duties assigned to this driver")
                 if (assignedDutyGroups.isEmpty()) {
-                    InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
+                    InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your account.")
                 } else {
                     assignedDutyGroups.forEach { group ->
-                        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color(0xFFD6E8DC)), shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(group.subtitle, color = ZCabMuted, fontSize = 11.sp)
-                                Text(if (group.enabled) "ASSIGNED • ON" else "ASSIGNED • OFF",
-                                    color = ZCabBlack, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Surface(
+                            color = ZCabWhite, shape = RoundedCornerShape(17.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = ZCabGreenLight, shape = RoundedCornerShape(12.dp)) {
+                                    Text("🚐", modifier = Modifier.padding(10.dp), fontSize = 22.sp)
+                                }
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(group.title, color = ZCabBlack, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                                    Text(group.subtitle, color = ZCabMuted, fontSize = 11.sp)
+                                    Text(if (group.enabled) "ASSIGNED • ACTIVE" else "ASSIGNED • PAUSED",
+                                        color = if (group.enabled) ZCabGreen else ZCabRed, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                }
                             }
                         }
                     }
                 }
             }
-            "parent" -> {
-                PageHeader("PARENT WORKSPACE", "Booking and child journey information", onBack = null)
-                WorkspaceAction("BOOK SCHOOL / COLLEGE / OFFICE TRANSPORT", "Create a transport request", onOpenBooking)
-                WorkspaceAction("MY CHILD'S JOURNEYS", "View bookings and journey updates", onOpenMyTrips)
-                WorkspaceAction("LIVE VEHICLE MAP", "View a linked child's live vehicle when shared", onOpenMap)
-                WorkspaceAction("CALL Z-CAB SUPPORT", "Contact support", onCallAdmin)
-            }
         }
-        if (page != "hub" && page != "parent") {
-            Text("SECURE ACCOUNT • ${userRole.lowercase()}", color = ZCabMuted, fontSize = 10.sp)
+
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider(color = ZCabBorder)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Z-CAB • SECURE ACCOUNT", color = ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                Text(planLabel, color = ZCabMuted, fontSize = 9.sp)
+            }
+            TextButton(onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onSignOut()
+            }) { Text("SIGN OUT", color = ZCabRed, fontWeight = FontWeight.Black) }
+        }
+    }
+}
+
+private data class ActionItem(
+    val title: String,
+    val subtitle: String,
+    val symbol: String,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun ActionGrid(items: List<ActionItem>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.chunked(2).forEach { rowItems ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                rowItems.forEach { item ->
+                    ActionTile(item, Modifier.weight(1f))
+                }
+                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
-private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, detail: String, onClick: () -> Unit) {
-    Surface(color = Color(0xF5FFFFFF), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFFD6E8DC)),
-        shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(min = 108.dp).zCabHapticClickable(onClick)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = ZCabGreenLight, shape = RoundedCornerShape(13.dp)) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Text(symbol, color = ZCabGreen, fontSize = 25.sp, fontWeight = FontWeight.Black)
+private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        color = ZCabWhite,
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+        shadowElevation = 2.dp,
+        modifier = modifier.heightIn(min = 112.dp).clickable {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            item.onClick()
+        }
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Surface(color = ZCabGreenLight, shape = RoundedCornerShape(12.dp)) {
+                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                    Text(item.symbol, color = ZCabGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             }
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                Text(subtitle, color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                Text(detail.uppercase(), color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
-            }
-            Text("›", color = ZCabGreen, fontSize = 30.sp, fontWeight = FontWeight.Black)
+            Text(item.title, color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(item.subtitle, color = ZCabMuted, fontSize = 10.sp, lineHeight = 13.sp)
         }
     }
 }
 
 @Composable
-private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (onBack != null) {
-            Surface(color = Color(0xFFDDF5E7), shape = RoundedCornerShape(10.dp), modifier = Modifier.zCabHapticClickable { onBack() }) {
-                Text("←  BACK TO WORKSPACE CENTRE", color = ZCabBlack, fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (title == "ADMIN WORKSPACE") {
-                Image(
-                    painter = painterResource(id = R.drawable.zcab_launcher_green_brown),
-                    contentDescription = "Z-CAB Admin Workspace logo",
-                    modifier = Modifier.size(48.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = ZCabBlack, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text(subtitle, color = ZCabMuted, fontSize = 12.sp)
-            }
-        }
+private fun SectionTitle(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Text(subtitle, color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(color = Color(0xF5FFFFFF), shape = RoundedCornerShape(15.dp),
-        border = BorderStroke(1.dp, Color(0xFFD6E8DC)), shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth().zCabHapticClickable(onClick)) {
+private fun MetricCard(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = ZCabWhite,
+        shape = RoundedCornerShape(17.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+        modifier = modifier
+    ) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Black)
-            Text(subtitle, color = ZCabMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            Text(value, color = ZCabGreen, fontSize = 24.sp, fontWeight = FontWeight.Black)
+            Text(subtitle, color = ZCabMuted, fontSize = 10.sp)
         }
     }
 }
 
 @Composable
 private fun InfoCard(title: String, message: String) {
-    Surface(color = Color(0xF5FFFFFF), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Color(0xFFD6E8DC)),
-        shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Text(title, color = ZCabBlack, fontWeight = FontWeight.Bold)
-            Text(message, color = ZCabMuted, fontSize = 12.sp)
+    Surface(
+        color = ZCabWhite,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(message, color = ZCabMuted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -279,22 +402,39 @@ private fun TripSummary(trip: ZCabTripItem) {
 
 @Composable
 private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val touchHaptic = LocalHapticFeedback.current
-    Button(onClick = {
-        touchHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        onClick()
-    }, modifier = modifier.heightIn(min = 44.dp),
+    val haptic = LocalHapticFeedback.current
+    Button(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onClick()
+        },
+        modifier = modifier.heightIn(min = 48.dp),
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color.White),
-        shape = RoundedCornerShape(13.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.Black)
     }
 }
 
-
-private fun Modifier.zCabHapticClickable(onClick: () -> Unit): Modifier = composed {
-    val haptic = LocalHapticFeedback.current
-    clickable {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        onClick()
+@Composable
+private fun ZCabVanIllustration(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val road = Path().apply {
+            moveTo(w * 0.08f, h * 0.92f)
+            cubicTo(w * 0.28f, h * 0.62f, w * 0.68f, h * 0.82f, w * 0.94f, h * 0.12f)
+        }
+        drawPath(road, Color(0xFFB7F7D2), style = Stroke(width = 17.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(road, Color.White, style = Stroke(width = 2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx()))))
+        // Simple side-view school van
+        drawRoundRect(Color.White, topLeft = Offset(w * 0.16f, h * 0.40f), size = Size(w * 0.66f, h * 0.34f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+        drawRoundRect(ZCabGreenBright, topLeft = Offset(w * 0.24f, h * 0.45f), size = Size(w * 0.18f, h * 0.12f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+        drawRoundRect(ZCabGreenBright, topLeft = Offset(w * 0.46f, h * 0.45f), size = Size(w * 0.18f, h * 0.12f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+        drawRoundRect(Color(0xFFFFD166), topLeft = Offset(w * 0.70f, h * 0.53f), size = Size(w * 0.07f, h * 0.10f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+        drawCircle(ZCabBlack, radius = h * 0.085f, center = Offset(w * 0.32f, h * 0.75f))
+        drawCircle(ZCabBlack, radius = h * 0.085f, center = Offset(w * 0.68f, h * 0.75f))
+        drawCircle(Color.White, radius = h * 0.035f, center = Offset(w * 0.32f, h * 0.75f))
+        drawCircle(Color.White, radius = h * 0.035f, center = Offset(w * 0.68f, h * 0.75f))
     }
 }
