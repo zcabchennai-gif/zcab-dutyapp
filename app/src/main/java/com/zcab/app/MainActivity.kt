@@ -681,7 +681,8 @@ class MainActivity : ComponentActivity() {
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
                 db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
-                    val options = snap.documents.map { doc ->
+                    // Do not offer disabled accounts for new duty assignments.
+                    val options = snap.documents.filter { it.getBoolean("accountEnabled") != false }.map { doc ->
                         AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
                     }.toMutableList()
                     val selfUid = auth.currentUser?.uid
