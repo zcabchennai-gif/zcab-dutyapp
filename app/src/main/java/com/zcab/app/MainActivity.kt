@@ -935,7 +935,7 @@ class MainActivity : ComponentActivity() {
         body.addView(assign, LinearLayout.LayoutParams(-1, dp(48)))
         db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
             driverOptions.clear()
-            driverOptions.addAll(snap.documents.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") })
+            snap.documents.filter { d -> d.exists() && d.getString("role") == "driver" && d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false }.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") }.also { driverOptions.addAll(it) }
             groupRef.get().addOnSuccessListener { doc ->
                 val uid = doc.getString("driverUid")
                 chosenDriver = driverOptions.firstOrNull { it.uid == uid }
@@ -2080,7 +2080,7 @@ class MainActivity : ComponentActivity() {
                     val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     info.addView(label(doc.getString("displayName") ?: "Account", 14f, Color.rgb(6, 59, 37), true))
                     info.addView(label(doc.getString("email") ?: "", 10f, Color.rgb(69, 107, 87)))
-                    val enabled = doc.getBoolean("accountEnabled") != false
+                    val enabled = doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false
                     info.addView(label(if (enabled) "ACCESS ENABLED" else "ACCESS DISABLED", 10f, if (enabled) Color.rgb(0, 210, 100) else Color.RED, true))
                     row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
                     val toggle = redSwitch().apply { isChecked = enabled; text = if (enabled) "ON" else "OFF" }
@@ -2088,6 +2088,7 @@ class MainActivity : ComponentActivity() {
                         toggle.isEnabled = false
                         db.collection("users").document(doc.id).update(mapOf(
                             "accountEnabled" to next,
+                            "accountDisabled" to !next,
                             "accountStatusUpdatedAt" to Timestamp.now(),
                             "accountStatusUpdatedBy" to (auth.currentUser?.uid ?: "")
                         )).addOnSuccessListener {
@@ -2252,12 +2253,16 @@ class MainActivity : ComponentActivity() {
                         }
                         db.collection("users").whereEqualTo("role", "driver").get()
                             .addOnSuccessListener { driversSnapshot ->
-                                val drivers = driversSnapshot.documents.map { driver ->
+                                val drivers = driversSnapshot.documents.filter { driver ->
+                                    driver.exists() && driver.getString("role") == "driver"
+                                        && driver.getBoolean("accountDisabled") != true
+                                        && driver.getBoolean("accountEnabled") != false
+                                }.map { driver ->
                                     AccountOption(
                                         uid = driver.getString("uid") ?: driver.id,
                                         name = driver.getString("displayName") ?: "",
                                         email = driver.getString("email") ?: "",
-                                        role = driver.getString("role") ?: "pending"
+                                        role = "driver"
                                     )
                                 }.filter { it.uid.isNotBlank() }
                                     .sortedBy { it.display().lowercase(Locale.ROOT) }
@@ -2502,6 +2507,7 @@ class MainActivity : ComponentActivity() {
             "role" to role,
             "approvedAt" to approvedAt,
             "accountEnabled" to (role != "pending"),
+            "accountDisabled" to (role == "pending"),
             "accountStatusUpdatedAt" to Timestamp.now()
         )
         db.collection("users").document(uid).update(changes)
