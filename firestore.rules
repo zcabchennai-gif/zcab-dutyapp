@@ -16,8 +16,10 @@ service cloud.firestore {
     function approvedUser(uid, allowedRoles) {
       return userDocumentExists(uid)
         && get(/databases/$(database)/documents/users/$(uid)).data.role in allowedRoles
-        && get(/databases/$(database)/documents/users/$(uid)).data.accountDisabled != true
-        && get(/databases/$(database)/documents/users/$(uid)).data.accountEnabled != false;
+        && (!get(/databases/$(database)/documents/users/$(uid)).data.keys().hasAny(['accountDisabled'])
+          || get(/databases/$(database)/documents/users/$(uid)).data.accountDisabled != true)
+        && (!get(/databases/$(database)/documents/users/$(uid)).data.keys().hasAny(['accountEnabled'])
+          || get(/databases/$(database)/documents/users/$(uid)).data.accountEnabled != false);
     }
 
     function isActiveDriver(uid) {
