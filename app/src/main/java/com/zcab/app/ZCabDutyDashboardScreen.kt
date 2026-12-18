@@ -26,13 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFFFFFFFF)
-private val ZCabWhite = Color(0xFFFFFFFF)
-private val ZCabGreen = Color(0xFF00C853)
-private val ZCabGreenLight = Color(0xFFE8F7EE)
-private val ZCabBlack = Color(0xFF111827)
-private val ZCabMuted = Color(0xFF374151)
-private val ZCabBorder = Color(0xFF00C853)
+private val ZCabPageBg = Color(0xFF03120D)
+private val ZCabWhite = Color(0xFF0A3A28)
+private val ZCabGreen = Color(0xFF00D66B)
+private val ZCabGreenLight = Color(0xFF124D35)
+private val ZCabBlack = Color(0xFFF4FFF7)
+private val ZCabMuted = Color(0xFFB7D5C3)
+private val ZCabBorder = Color(0xFF00E676)
 private val ZCabRed = Color(0xFFE53935)
 
 data class ZCabUserItem(
@@ -93,7 +93,7 @@ fun ZCabDutyDashboardScreen(
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(14.dp),
+        Surface(color = Color(0xF20A3A28), shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -161,7 +161,7 @@ fun ZCabDutyDashboardScreen(
                     InfoCard("No duties assigned yet", "Ask Admin to assign a duty group to your driver account.")
                 } else {
                     assignedDutyGroups.forEach { group ->
-                        Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(12.dp),
+                        Surface(color = Color(0xF20A3A28), shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(group.title, color = ZCabBlack, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -212,7 +212,7 @@ private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, det
 private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (onBack != null) {
-            Surface(color = ZCabBlack, shape = RoundedCornerShape(10.dp), modifier = Modifier.zCabHapticClickable { onBack() }) {
+            Surface(color = Color(0xFF06251A), shape = RoundedCornerShape(10.dp), modifier = Modifier.zCabHapticClickable { onBack() }) {
                 Text("←  BACK TO WORKSPACE CENTRE", color = ZCabWhite, fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
@@ -224,7 +224,7 @@ private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
 
 @Composable
 private fun WorkspaceAction(title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(color = Color(0xF2FFFFFF), shape = RoundedCornerShape(11.dp),
+    Surface(color = Color(0xF20A3A28), shape = RoundedCornerShape(11.dp),
         border = BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth().zCabHapticClickable(onClick)) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = ZCabBlack, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
@@ -256,7 +256,7 @@ private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier =
         touchHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onClick()
     }, modifier = modifier.heightIn(min = 44.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = ZCabBlack),
+        colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color(0xFF03120D)),
         shape = RoundedCornerShape(10.dp)) {
         Text(text, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
     }
