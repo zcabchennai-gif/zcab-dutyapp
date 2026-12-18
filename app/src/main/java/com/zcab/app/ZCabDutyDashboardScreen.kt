@@ -491,6 +491,53 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
+        // Persistent-feeling bottom navigation matching the supplied Home / Driver / Students reference.
+        Surface(
+            color = if (isNightMode) Color(0xFF062B20) else Color(0xFF064E3B),
+            shape = RoundedCornerShape(22.dp),
+            shadowElevation = 7.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val navItems = listOf(
+                    Triple("⌂", "HOME", {
+                        homeScope.launch { homeScrollState.animateScrollTo(0) }
+                    }),
+                    Triple("◉", "DRIVER", {
+                        if (isAdmin) selectedWorkspace = "DRIVER"
+                        homeScope.launch { homeScrollState.animateScrollTo(0) }
+                    }),
+                    Triple("▤", "STUDENT DUTY", {
+                        onOpenAssignedDutyGroups()
+                    })
+                )
+                navItems.forEachIndexed { index, item ->
+                    Surface(
+                        color = if (index == 0) Color(0xFFD1FAE5) else Color.Transparent,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            item.third()
+                        }
+                    ) {
+                        Column(
+                            Modifier.padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(item.first, color = if (index == 0) Color(0xFF064E3B) else Color.White,
+                                fontSize = 22.sp, fontWeight = FontWeight.Black)
+                            Text(item.second, color = if (index == 0) Color(0xFF064E3B) else Color.White,
+                                fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(4.dp))
         HorizontalDivider(color = ZCabBorder)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
