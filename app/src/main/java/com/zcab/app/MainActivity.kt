@@ -1491,8 +1491,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     val slideSeek = android.widget.SeekBar(this).apply {
-                                        max = 100
-                                        progress = 0
+                                        this.max = 100
+                                        this.progress = 0
                                         isEnabled = journeyStage < 4
                                         progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(167, 243, 208))
                                         progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(20, 145, 110))
