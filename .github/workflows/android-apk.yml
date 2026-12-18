@@ -9,6 +9,7 @@ on:
       - fix/group-duty-student-actions-realtime
       - feature/admin-student-groups-directory
       - feature/admin-duty-ui-polish
+      - feature/emerald-brand-theme
   pull_request:
     branches:
       - main
