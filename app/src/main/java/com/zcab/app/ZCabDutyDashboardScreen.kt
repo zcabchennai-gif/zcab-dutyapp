@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,7 +90,7 @@ fun ZCabDutyDashboardScreen(
     BackHandler(enabled = page != "hub" && page != "parent") { page = "hub" }
 
     Column(
-        Modifier.fillMaxSize().background(ZCabPageBg).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF010805), Color(0xFF03291B), Color(0xFF075A38), Color(0xFF02150E), Color(0xFF010805)))).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -189,7 +190,7 @@ fun ZCabDutyDashboardScreen(
 
 @Composable
 private fun WorkspaceSquare(title: String, subtitle: String, symbol: String, detail: String, onClick: () -> Unit) {
-    Surface(color = ZCabWhite, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ZCabBorder),
+    Surface(color = Color(0xE6083020), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ZCabBorder),
         modifier = Modifier.fillMaxWidth().heightIn(min = 104.dp).zCabHapticClickable(onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = ZCabGreen.copy(alpha = 0.10f), shape = RoundedCornerShape(11.dp)) {

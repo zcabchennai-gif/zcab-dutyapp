@@ -11,6 +11,7 @@ on:
       - feature/admin-duty-ui-polish
       - feature/emerald-brand-theme
       - feature/emerald-dashboard-contrast
+      - feature/workspace-galaxy-emerald
   pull_request:
     branches:
       - main
