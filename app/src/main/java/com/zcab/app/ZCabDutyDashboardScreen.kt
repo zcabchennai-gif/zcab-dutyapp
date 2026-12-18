@@ -137,6 +137,21 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
+        // Role navigation strip: show the authenticated workspace without allowing role impersonation.
+        Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0F3F8),
+            shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
+            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("DRIVER", "ADMIN", "PARENT").forEach { tab ->
+                    val active = tab == roleLabel
+                    Surface(color = if (active) ZCabGreen else Color.Transparent, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) {
+                        Text(tab.replaceFirstChar { it.titlecase() }, color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                }
+            }
+        }
+
         // Compact day and availability status pills
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -310,6 +325,50 @@ fun ZCabDutyDashboardScreen(
             }
 
             else -> {
+                // Three large duty controls matching the supplied dashboard reference.
+                Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0F3F8),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
+                    Row(Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        listOf("OFF DUTY", "ON DUTY", "GO TO").forEach { action ->
+                            val selected = (action == "ON DUTY" && isDutyOn) || (action == "OFF DUTY" && !isDutyOn)
+                            Surface(color = if (selected) ZCabGreen else Color.Transparent, shape = RoundedCornerShape(11.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    when (action) {
+                                        "ON DUTY" -> if (!isDutyOn) onToggleDuty(true)
+                                        "OFF DUTY" -> if (isDutyOn) onToggleDuty(false)
+                                        else -> onOpenMap()
+                                    }
+                                }) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(vertical = 10.dp)) {
+                                    Text(action, color = if (selected) Color.White else if (isNightMode) Color(0xFFCFDED5) else Color(0xFF526174),
+                                        fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                    }
+                }
+                Surface(color = if (isNightMode) Color(0xFF153729) else Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF246448) else Color(0xFFB7F2D7)),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("✓  Driver home: today’s duty, student stops, trip progress, fees and tools — all below.",
+                        color = if (isNightMode) Color(0xFFD1FAE5) else Color(0xFF245344),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp))
+                }
+                Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0FDF4),
+                    shape = RoundedCornerShape(50),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFB7F2D7)),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("DRIVER VIEW • LIVE ACCOUNT", color = if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF477466),
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("READY", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
+                }
                 SectionTitle("DRIVER HOME", "Your daily duties and controls")
                 Surface(
                     color = ZCabWhite,
