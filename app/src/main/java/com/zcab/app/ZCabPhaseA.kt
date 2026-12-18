@@ -13,6 +13,17 @@ import java.util.TimeZone
  * All user-entered schedule times are interpreted in Asia/Kolkata, independent
  * of the device/CI default timezone.
  */
+data class ZCabJsonBackupEnvelope(
+    val payload: String,
+    val checksum: String,
+    val exportedAtMillis: Long
+)
+
+data class ZCabRestoreCandidate(
+    val documentPath: String,
+    val storedTimestampMillis: Long?
+)
+
 object ZCabPhaseA {
     const val TIME_ZONE_ID = "Asia/Kolkata"
     private const val IST_EPOCH_DAY = "1970-01-01"
@@ -97,6 +108,45 @@ object ZCabPhaseA {
             actual.lowercase(Locale.ROOT).toByteArray(StandardCharsets.US_ASCII),
             expectedChecksum.lowercase(Locale.ROOT).toByteArray(StandardCharsets.US_ASCII)
         )
+    }
+
+    /** The checksum covers payload only; exportedAtMillis and checksum are envelope metadata. */
+    fun createJsonBackupEnvelope(payload: Any?, exportedAtMillis: Long): ZCabJsonBackupEnvelope {
+        require(exportedAtMillis > 0L) { "Backup export timestamp must be positive" }
+        val canonicalPayload = canonicalJson(payload)
+        return ZCabJsonBackupEnvelope(canonicalPayload, sha256Payload(canonicalPayload), exportedAtMillis)
+    }
+
+    fun verifyJsonBackupEnvelope(envelope: ZCabJsonBackupEnvelope): String {
+        require(envelope.exportedAtMillis > 0L) { "Backup export timestamp is invalid" }
+        require(verifyPayload(envelope.payload, envelope.checksum)) { "Backup checksum mismatch; no data was restored" }
+        return envelope.payload
+    }
+
+    /** Only the duty collections included in the export are eligible for restore. */
+    fun isRestorableDocumentPath(path: String): Boolean {
+        val parts = path.split('/').filter { it.isNotBlank() }
+        return (parts.size == 2 && parts[0] == "dutyHistory" && parts[1].isNotBlank())
+            || (parts.size == 2 && parts[0] == "dutyGroupControls" && parts[1].isNotBlank())
+            || (parts.size == 4 && parts[0] == "dutyGroupControls"
+                && parts[1].isNotBlank() && parts[2] == "students" && parts[3].isNotBlank())
+    }
+
+    /**
+     * Verify the envelope before invoking the writer. Candidates must be collected
+     * with reads only; the writer receives only allow-listed records older than backup.
+     */
+    fun <T> restoreVerifiedJsonBackup(
+        envelope: ZCabJsonBackupEnvelope,
+        candidates: List<ZCabRestoreCandidate>,
+        writer: (String, Long, List<ZCabRestoreCandidate>) -> T
+    ): T {
+        val verifiedPayload = verifyJsonBackupEnvelope(envelope)
+        val eligible = candidates.filter { candidate ->
+            isRestorableDocumentPath(candidate.documentPath)
+                && shouldRestore(candidate.storedTimestampMillis, envelope.exportedAtMillis)
+        }
+        return writer(verifiedPayload, envelope.exportedAtMillis, eligible)
     }
 
     /** Restore only when the stored record is strictly older than the backup. */
