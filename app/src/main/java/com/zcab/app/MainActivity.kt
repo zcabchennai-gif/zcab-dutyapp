@@ -1609,6 +1609,8 @@ class MainActivity : ComponentActivity() {
         body.addView(button("DUTY HISTORY • STUDENT PICKUP / DROP • BACKUP").apply {
             setOnClickListener { renderDutyHistory() }
         }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(10))
+        body.addView(button("STUDENT GROUPS • SCHOOL-WISE DIRECTORY").apply { setOnClickListener { renderStudentGroupsDirectory() } }, LinearLayout.LayoutParams(-1, dp(48)))
 
         body.addView(space(18))
         body.addView(label("NEW CLOUD TRIP", 13f, gold, true))
@@ -1699,6 +1701,124 @@ class MainActivity : ComponentActivity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
         listenTrips(list, "admin")
+    }
+
+    private fun renderStudentGroupsDirectory() {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        currentWorkspace = "Student Groups"
+        renderShell("Student Groups", "Create and manage school-wise student groups", true)
+        val green = Color.rgb(20, 145, 62)
+        val search = input("Search student, school or group…")
+        body.addView(search)
+        body.addView(space(8))
+        val create = button("+  Create Group")
+        body.addView(create, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(10))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+        data class Group(val key: String, val title: String, val school: String)
+        val groups = mutableListOf(
+            Group("anjuman_school_morning", "Anjuman School Group", "Anjuman School"),
+            Group("anjuman_school_afternoon", "Anjuman School Group", "Anjuman School"),
+            Group("ahi_academy_morning", "AHI Academy Group", "AHI Academy"),
+            Group("ahi_academy_afternoon", "AHI Academy Group", "AHI Academy"),
+            Group("siet_college_morning", "SIET College Group", "SIET College"),
+            Group("siet_college_afternoon", "SIET College Group", "SIET College"),
+            Group("al_hira_school", "Al Hira School Group", "Al Hira School"),
+            Group("decal_school", "Decal School Group", "Decal School")
+        )
+        var filter = ""
+        val rows = mutableListOf<Pair<String, View>>()
+        fun applyFilter() {
+            list.removeAllViews()
+            val matches = rows.filter { it.first.contains(filter, true) }
+            if (matches.isEmpty()) list.addView(empty("No matching students."))
+            matches.forEach { list.addView(it.second); list.addView(space(7)) }
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { filter = s?.toString().orEmpty(); applyFilter() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        create.setOnClickListener {
+            val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), 0) }
+            val groupName = input("Group name")
+            val schoolName = input("School / college name")
+            form.addView(groupName); form.addView(space(8)); form.addView(schoolName)
+            AlertDialog.Builder(this).setTitle("Create student group").setView(form)
+                .setPositiveButton("CREATE") { _, _ ->
+                    val title = groupName.text.toString().trim()
+                    val school = schoolName.text.toString().trim()
+                    if (title.isBlank() || school.isBlank()) { toast("Enter group and school names."); return@setPositiveButton }
+                    val key = (school + "_" + title).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_') + "_" + System.currentTimeMillis().toString().takeLast(6)
+                    db.collection("dutyGroupControls").document(key).set(mapOf(
+                        "dutyKey" to key, "dutyTitle" to title, "schoolName" to school,
+                        "enabled" to true, "createdBy" to (auth.currentUser?.uid ?: ""),
+                        "createdAt" to Timestamp.now(), "updatedAt" to Timestamp.now()
+                    )).addOnSuccessListener { toast("Group created"); renderStudentGroupsDirectory() }
+                        .addOnFailureListener { error -> toast("Group creation failed: " + error.localizedMessage) }
+                }.setNegativeButton("CANCEL", null).show()
+        }
+        db.collection("dutyGroupControls").get().addOnSuccessListener { saved ->
+            saved.documents.forEach { doc ->
+                if (groups.none { it.key == doc.id }) {
+                    val school = doc.getString("schoolName") ?: doc.id.replace("_", " ")
+                    groups.add(Group(doc.id, doc.getString("dutyTitle") ?: (school + " Group"), school))
+                }
+            }
+            rows.clear()
+            fun load(index: Int) {
+                if (index >= groups.size) { applyFilter(); return }
+                val group = groups[index]
+                db.collection("dutyGroupControls").document(group.key).collection("students").get()
+                    .addOnSuccessListener { snapshot ->
+                        val students = snapshot.documents.filter { it.getBoolean("active") != false }
+                        if (students.isNotEmpty()) {
+                            val section = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                background = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(Color.WHITE); setStroke(dp(1), Color.rgb(220, 235, 222)); cornerRadius = dp(14).toFloat()
+                                }
+                                clipToOutline = true
+                            }
+                            val heading = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                                setPadding(dp(12), dp(11), dp(12), dp(11)); setBackgroundColor(Color.rgb(224, 245, 226))
+                            }
+                            heading.addView(label(group.title + " (" + students.size + ")", 14f, Color.BLACK, true), LinearLayout.LayoutParams(0, -2, 1f))
+                            heading.addView(label("⌄", 22f, green, true))
+                            section.addView(heading)
+                            students.forEach { student ->
+                                val name = student.getString("studentName") ?: "Student"
+                                val row = LinearLayout(this).apply {
+                                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                                    setPadding(dp(10), dp(9), dp(10), dp(9)); setBackgroundColor(Color.WHITE)
+                                }
+                                val avatar = TextView(this).apply {
+                                    text = name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase().ifBlank { "S" }
+                                    gravity = Gravity.CENTER; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+                                    background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.rgb(145, 205, 35)) }
+                                }
+                                row.addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)))
+                                val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(4), 0) }
+                                details.addView(label(name, 13f, Color.BLACK, true))
+                                details.addView(label(student.getString("schoolName") ?: group.school, 10f, Color.DKGRAY))
+                                val grade = student.getString("className") ?: student.getString("grade") ?: student.getString("year").orEmpty()
+                                if (grade.isNotBlank()) details.addView(label(grade, 10f, green, true))
+                                row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                                val phone = student.getString("parentPhone").orEmpty()
+                                row.addView(dutyOutlineButton("☎") { if (phone.isNotBlank()) dialPhone(phone) else toast("Parent phone not available.") }, LinearLayout.LayoutParams(dp(42), dp(40)))
+                                section.addView(row)
+                            }
+                            rows.add(((group.school + " " + group.title + " " + students.joinToString(" ") { it.getString("studentName").orEmpty() })) to section)
+                        }
+                        load(index + 1)
+                    }.addOnFailureListener { load(index + 1) }
+            }
+            load(0)
+        }.addOnFailureListener { error -> list.addView(empty("Unable to load groups: " + error.localizedMessage)) }
+        body.addView(space(12))
+        body.addView(button("BACK TO ADMIN DASHBOARD").apply { setOnClickListener { renderAdmin() } }, LinearLayout.LayoutParams(-1, dp(46)))
     }
 
     private fun showEditTripDialog(
