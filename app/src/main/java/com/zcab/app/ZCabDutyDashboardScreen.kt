@@ -211,7 +211,8 @@ fun ZCabDutyDashboardScreen(
                         ActionItem("My child's trips", "Journey updates", "⌖", onOpenMyTrips),
                         ActionItem("Live vehicle", "When driver shares GPS", "↗", onOpenMap),
                         ActionItem("Call support", "Get help by phone", "☎", onCallAdmin),
-                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
+                        ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin),
+                        ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin)
                     )
                 )
                 SectionTitle("JOURNEY HELP", "How to follow your child's trip")
@@ -252,7 +253,7 @@ fun ZCabDutyDashboardScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     MetricCard("ASSIGNED GROUPS", assignedDutyGroups.size.toString(), "Your duty groups", Modifier.weight(1f))
-                    MetricCard("MY TRIPS", trips.size.toString(), "Trip records loaded", Modifier.weight(1f))
+                    MetricCard("DUTY STATUS", if (isDutyOn) "ON" else "OFF", "GPS follows duty state", Modifier.weight(1f))
                 }
                 SectionTitle("DRIVER QUICK ACTIONS", "Big buttons for everyday work")
                 ActionGrid(
