@@ -12,6 +12,7 @@ on:
       - feature/emerald-brand-theme
       - feature/emerald-dashboard-contrast
       - feature/zcab-v9-complete
+      - feature/zcab-v9-1-emerald-rapido-ui
   pull_request:
     branches:
       - main
