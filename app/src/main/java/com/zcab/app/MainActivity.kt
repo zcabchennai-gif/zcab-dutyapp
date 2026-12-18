@@ -1155,7 +1155,6 @@ class MainActivity : ComponentActivity() {
                     }
                     dialog.show()
                 }, LinearLayout.LayoutParams(-1, dp(40)))
-                item.addView(dutyOutlineButton("REMOVE STUDENT") { AlertDialog.Builder(this).setMessage("Remove this student from the group?").setNegativeButton("CANCEL", null).setPositiveButton("REMOVE") { _, _ -> d.reference.delete().addOnSuccessListener { toast("Student removed") }.addOnFailureListener { e -> toast("Remove failed: " + e.localizedMessage) } }.show() })
                 list.addView(item); list.addView(space(8))
             }
         }
