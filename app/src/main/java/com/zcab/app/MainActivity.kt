@@ -702,6 +702,8 @@ class MainActivity : ComponentActivity() {
                                 "dutyKey" to key, "dutyTitle" to title, "driverUid" to selected.uid,
                                 "driverName" to selected.display(), "enabled" to true,
                                 "shiftName" to shiftName, "scheduleDays" to "EVERY_DAY",
+                                // A new assignment must never inherit an earlier driver's active GPS session.
+                                "groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now(),
                                 "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
                             )
                             if (shiftTime.isNotBlank()) assignment["scheduleTime"] = shiftTime
@@ -754,6 +756,14 @@ class MainActivity : ComponentActivity() {
                         groupRef.set(mapOf(
                             "driverUid" to com.google.firebase.firestore.FieldValue.delete(),
                             "driverName" to com.google.firebase.firestore.FieldValue.delete(),
+                            // Stop the group's live-sharing state before removing its assigned driver.
+                            "groupTripActive" to false,
+                            "groupTripUpdatedAt" to Timestamp.now(),
+                            "driverLat" to com.google.firebase.firestore.FieldValue.delete(),
+                            "driverLng" to com.google.firebase.firestore.FieldValue.delete(),
+                            "driverSpeedKmh" to com.google.firebase.firestore.FieldValue.delete(),
+                            "groupLocationUpdatedAt" to com.google.firebase.firestore.FieldValue.delete(),
+                            "groupTripStartedAt" to com.google.firebase.firestore.FieldValue.delete(),
                             "updatedBy" to (auth.currentUser?.uid ?: ""),
                             "updatedAt" to Timestamp.now()
                         ), com.google.firebase.firestore.SetOptions.merge())
