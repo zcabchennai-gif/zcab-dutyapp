@@ -309,14 +309,6 @@ fun ZCabDutyDashboardScreen(
                     MetricCard("PENDING", pending.toString(), "Accounts to review", Modifier.weight(1f))
                     MetricCard("CLOUD TRIPS", trips.size.toString(), "Journey records", Modifier.weight(1f))
                 }
-                SectionTitle("ALL DUTY GROUPS & STUDENTS", "Admin + Driver • Every schedule in one Home screen")
-                AndroidView(
-                    factory = { context -> LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        onRenderHomeDutyGroups(this)
-                    } },
-                    modifier = Modifier.fillMaxWidth().wrapContentHeight()
-                )
                 SectionTitle("QUICK ACTIONS", "Tap once to open the task")
                 ActionGrid(
                     listOf(
