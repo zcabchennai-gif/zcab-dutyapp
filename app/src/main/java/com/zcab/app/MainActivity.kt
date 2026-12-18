@@ -471,9 +471,9 @@ class MainActivity : ComponentActivity() {
         val allowedDutyKeys = labels.keys
         var firstAssignmentSnapshot = true
         var previousAssignedKeys = emptySet<String>()
-        assignedDutyGroupsListener = db.collection("dutyGroupControls")
-            .whereEqualTo("driverUid", uid)
-            .addSnapshotListener { snapshot, error ->
+        val groupsQuery = if (currentRole == "admin") db.collection("dutyGroupControls")
+            else db.collection("dutyGroupControls").whereEqualTo("driverUid", uid)
+        assignedDutyGroupsListener = groupsQuery.addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     toast("Assigned duty groups could not load: ${error.localizedMessage}")
                     composeAssignedDutyGroups = emptyList()
@@ -611,6 +611,7 @@ class MainActivity : ComponentActivity() {
                     users = composeUsers,
                     trips = composeTrips,
                     assignedDutyGroups = composeAssignedDutyGroups,
+                    onRenderHomeDutyGroups = { container -> renderAssignedDutyGroups(container) },
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
