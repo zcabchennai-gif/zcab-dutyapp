@@ -95,7 +95,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dutyStatus', 'dutyUpdatedAt'])
           && request.resource.data.dutyStatus in ['on', 'off']
           && request.resource.data.dutyUpdatedAt is timestamp)
-        || (signedIn()
+        || (activeAccount()
           && request.auth.uid == userId
           && resource.data.role in ['driver', 'admin']
           && request.resource.data.role == resource.data.role
@@ -176,6 +176,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['groupLocationUpdatedAt']) || request.resource.data.groupLocationUpdatedAt is timestamp);
       allow delete: if isAdmin();
       allow update: if activeAccount()
+        && isActiveDriver(request.auth.uid)
         && request.auth.uid == resource.data.driverUid
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt'])
@@ -377,8 +378,8 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.createdBy == request.auth.uid
-        && userRole(request.resource.data.driverUid) == 'driver'
-        && userRole(request.resource.data.parentUid) in ['parent', 'student']
+        && isActiveDriver(request.resource.data.driverUid)
+        && approvedUser(request.resource.data.parentUid, ['parent', 'student'])
         && (!request.resource.data.keys().hasAny(['bookingId']) || request.resource.data.bookingId is string)
         && (!request.resource.data.keys().hasAny(['drop']) || request.resource.data.drop is string)
         && (!request.resource.data.keys().hasAny(['pickupTime']) || request.resource.data.pickupTime is string)
@@ -406,7 +407,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'step', 'update', 'updatedAt', 'isTrackingLive'])
@@ -429,7 +430,7 @@ service cloud.firestore {
           )
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrackingLive', 'locationUpdatedAt'])
@@ -437,7 +438,7 @@ service cloud.firestore {
           && request.resource.data.locationUpdatedAt is timestamp
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -470,6 +471,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['groupLocationUpdatedAt']) || request.resource.data.groupLocationUpdatedAt is timestamp);
       allow delete: if isAdmin();
       allow update: if activeAccount()
+        && isActiveDriver(request.auth.uid)
         && request.auth.uid == resource.data.driverUid
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt'])
@@ -496,7 +498,7 @@ service cloud.firestore {
       allow read: if activeAccount() && (isAdmin() || request.auth.uid == driverUid);
       allow create, update: if activeAccount()
         && request.auth.uid == driverUid
-        && userRole(driverUid) == 'driver'
+        && isActiveDriver(driverUid)
         && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == driverUid
         && request.resource.data.keys().hasOnly(['completed', 'completedAt', 'sortOrder', 'updatedAt'])
         && request.resource.data.keys().hasAll(['completed', 'sortOrder', 'updatedAt'])
@@ -671,8 +673,8 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.createdBy == request.auth.uid
-        && userRole(request.resource.data.driverUid) == 'driver'
-        && userRole(request.resource.data.parentUid) in ['parent', 'student']
+        && isActiveDriver(request.resource.data.driverUid)
+        && approvedUser(request.resource.data.parentUid, ['parent', 'student'])
         && (!request.resource.data.keys().hasAny(['bookingId']) || request.resource.data.bookingId is string)
         && (!request.resource.data.keys().hasAny(['drop']) || request.resource.data.drop is string)
         && (!request.resource.data.keys().hasAny(['pickupTime']) || request.resource.data.pickupTime is string)
@@ -700,7 +702,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'step', 'update', 'updatedAt', 'isTrackingLive'])
@@ -723,7 +725,7 @@ service cloud.firestore {
           )
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrackingLive', 'locationUpdatedAt'])
@@ -731,7 +733,7 @@ service cloud.firestore {
           && request.resource.data.locationUpdatedAt is timestamp
         )
         || (
-          activeAccount()
+          isActiveDriver(request.auth.uid)
           && resource.data.driverUid == request.auth.uid
           && resource.data.step in [1, 2]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
