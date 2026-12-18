@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private var parentNoticeListener: ListenerRegistration? = null
     private var parentGroupDutiesListener: ListenerRegistration? = null
     private var dutyHistoryListener: ListenerRegistration? = null
+    private var adminTrackingListener: ListenerRegistration? = null
     private val seenGroupNotices = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1596,6 +1597,73 @@ class MainActivity : ComponentActivity() {
         dutyHistoryListener?.remove()
         dutyHistoryListener = null
         renderShell("Admin workspace", "Approve accounts, review bookings and manage live vehicle journeys.", true)
+
+        // Admin-only live tracking summary. This switch controls the Admin viewing panel only;
+        // it never changes driver GPS or trip tracking state.
+        adminTrackingListener?.remove()
+        val trackingCard = card()
+        trackingCard.addView(label("LIVE TRACKING MONITOR", 15f, gold, true))
+        val trackingCount = label("Checking live vehicles…", 22f, ink, true)
+        trackingCard.addView(trackingCount)
+        val trackingDetails = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val trackingToggle = Switch(this).apply {
+            text = "ADMIN TRACKING VIEW"
+            isChecked = true
+        }
+        trackingCard.addView(trackingToggle)
+        trackingCard.addView(trackingDetails)
+        trackingToggle.setOnCheckedChangeListener { _, enabled ->
+            trackingDetails.visibility = if (enabled) View.VISIBLE else View.GONE
+            trackingCount.text = if (enabled) trackingCount.text else "Admin viewing panel OFF • Driver GPS remains active"
+        }
+        body.addView(trackingCard)
+        body.addView(space(12))
+        adminTrackingListener = db.collection("dutyGroupControls").addSnapshotListener { groups, error ->
+            if (error != null) {
+                trackingCount.text = "Live tracking unavailable"
+                trackingDetails.removeAllViews()
+                trackingDetails.addView(label("Unable to load tracking status: ${error.localizedMessage}", 12f, Color.RED))
+                return@addSnapshotListener
+            }
+            val activeGroups = groups?.documents.orEmpty().filter { group ->
+                group.getBoolean("enabled") != false &&
+                    group.getBoolean("groupTripActive") == true &&
+                    !group.getString("driverUid").isNullOrBlank()
+            }
+            val nowMillis = System.currentTimeMillis()
+            val freshGroups = activeGroups.filter { group ->
+                val stamp = group.getTimestamp("groupLocationUpdatedAt") ?: group.getTimestamp("groupTripUpdatedAt")
+                stamp?.toDate()?.time?.let { nowMillis - it in 0..60_000L } == true &&
+                    group.getDouble("driverLat") != null && group.getDouble("driverLng") != null
+            }
+            trackingCount.text = "${freshGroups.size} live duty groups"
+            trackingDetails.removeAllViews()
+            if (activeGroups.isEmpty()) {
+                trackingDetails.addView(label("No active group GPS sessions.", 12f, Color.rgb(69, 107, 87)))
+            } else {
+                activeGroups.forEach { group ->
+                    val row = card()
+                    val fresh = freshGroups.any { it.id == group.id }
+                    row.addView(label(group.getString("dutyTitle") ?: group.id, 14f, ink, true))
+                    row.addView(label(
+                        if (fresh) "LIVE • Driver: ${group.getString("driverName") ?: "Assigned"}"
+                        else "STALE / WAITING • Driver: ${group.getString("driverName") ?: "Assigned"}",
+                        12f, if (fresh) gold else Color.rgb(120, 100, 60)
+                    ))
+                    row.addView(label("Last GPS: " + (
+                        (group.getTimestamp("groupLocationUpdatedAt") ?: group.getTimestamp("groupTripUpdatedAt"))
+                            ?.toDate()?.let { formatIst(it) } ?: "Not available"
+                    ), 11f, Color.rgb(69, 107, 87)))
+                    row.addView(button("VIEW LIVE VEHICLE").apply {
+                        isEnabled = fresh
+                        setOnClickListener { showLiveVehicleMap(group.getString("dutyTitle") ?: group.id, group.reference) }
+                    }, LinearLayout.LayoutParams(-1, dp(42)))
+                    trackingDetails.addView(row)
+                    trackingDetails.addView(space(6))
+                }
+            }
+            if (!trackingToggle.isChecked) trackingDetails.visibility = View.GONE
+        }
 
         body.addView(label("ADMIN HELP & SUPPORT", 13f, gold, true))
         body.addView(button("CALL ADMIN • 9940071351").apply {
