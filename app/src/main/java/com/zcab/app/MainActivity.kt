@@ -1326,7 +1326,7 @@ class MainActivity : ComponentActivity() {
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                     val dropStatus = student.getString("dropStatus") ?: "Waiting for drop-off"
                                     val journeyStage = when {
-                                        dropStatus.equals("Dropped off", true) -> 4
+                                        (dropStatus.equals("Arrived", true) || dropStatus.equals("Dropped off", true)) -> 4
                                         pickupStatus.equals("En Route", true) -> 3
                                         pickupStatus.equals("Child onboard", true) -> 2
                                         pickupStatus.equals("Pickup arrived", true) -> 1
@@ -1511,7 +1511,7 @@ class MainActivity : ComponentActivity() {
                                                         1 -> mapOf("pickupStatus" to "Pickup arrived", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
                                                         2 -> mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
                                                         3 -> mapOf("pickupStatus" to "En Route", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
-                                                        else -> mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                        else -> mapOf("dropStatus" to "Arrived", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
                                                     }
                                                     student.reference.update(updates).addOnSuccessListener {
                                                         val status = stageNames[nextStage]
@@ -1546,7 +1546,10 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 val allDropped = activeStudents.isNotEmpty() &&
-                                    activeStudents.all { it.getString("dropStatus") == "Dropped off" }
+                                    activeStudents.all { student ->
+                                        val status = student.getString("dropStatus")
+                                        status.equals("Arrived", true) || status.equals("Dropped off", true)
+                                    }
                                 if (!completed) {
                                     roster.addView(dutyOutlineButton(
                                         if (allDropped) "COMPLETE THIS DUTY" else "COMPLETE AFTER ALL STUDENTS DROPPED OFF"
