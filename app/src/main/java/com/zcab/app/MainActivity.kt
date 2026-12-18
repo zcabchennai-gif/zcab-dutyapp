@@ -1265,8 +1265,60 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                     list.removeAllViews()
+
+                    // Group filter chips: All plus one chip for each assigned institution/shift.
+                    var selectedGroupFilter: String? = null
+                    val groupCards = linkedMapOf<String, View>()
+                    val filterScroll = android.widget.HorizontalScrollView(this).apply {
+                        isHorizontalScrollBarEnabled = false
+                        clipToPadding = false
+                        setPadding(0, dp(2), 0, dp(8))
+                    }
+                    val filterRow = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    filterScroll.addView(filterRow)
+                    fun refreshGroupFilter() {
+                        groupCards.forEach { (groupKey, view) ->
+                            view.visibility = if (selectedGroupFilter == null || selectedGroupFilter == groupKey) View.VISIBLE else View.GONE
+                        }
+                        for (i in 0 until filterRow.childCount) {
+                            val chip = filterRow.getChildAt(i) as? TextView ?: continue
+                            val isSelected = if (i == 0) selectedGroupFilter == null else ordered.getOrNull(i - 1)?.first == selectedGroupFilter
+                            chip.setTextColor(if (isSelected) Color.WHITE else Color.rgb(6, 78, 59))
+                            chip.background = GradientDrawable().apply {
+                                setColor(if (isSelected) Color.rgb(4, 120, 87) else Color.WHITE)
+                                setStroke(dp(1), Color.rgb(110, 231, 183))
+                                cornerRadius = dp(28).toFloat()
+                            }
+                        }
+                    }
+                    fun addFilterChip(title: String, filterKey: String?) {
+                        val chip = TextView(this).apply {
+                            text = title
+                            textSize = 13f
+                            typeface = Typeface.DEFAULT_BOLD
+                            gravity = Gravity.CENTER
+                            setPadding(dp(18), dp(13), dp(18), dp(13))
+                            setOnClickListener {
+                                selectedGroupFilter = filterKey
+                                refreshGroupFilter()
+                            }
+                        }
+                        filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(54)).apply {
+                            rightMargin = dp(8)
+                        })
+                    }
+                    addFilterChip("All", null)
+                    ordered.forEach { (filterKey, filterGroup) ->
+                        addFilterChip(filterGroup.getString("dutyTitle") ?: filterKey, filterKey)
+                    }
+                    list.addView(filterScroll, LinearLayout.LayoutParams(-1, -2))
+
                     ordered.forEachIndexed { index, (key, group) ->
                         val groupCard = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(10), dp(10), dp(10), dp(10)) }
+                        groupCards[key] = groupCard
                         groupCard.tag = key
                         groupCard.alpha = if (progress[key]?.getBoolean("completed") == true) 0.68f else 1f
                         groupCard.setOnLongClickListener {
@@ -1304,6 +1356,7 @@ class MainActivity : ComponentActivity() {
                         if (!groupEnabled && !completed) roster.addView(label("This duty is OFF. Student actions are hidden until Admin turns it ON.", 10f, Color.rgb(190, 35, 45), true))
                         val cardParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
                         list.addView(groupCard, cardParams)
+                        refreshGroupFilter()
 
                         if (!groupEnabled || completed) return@forEachIndexed
                         studentRosterListeners.add(group.reference.collection("students").addSnapshotListener { students, studentError ->
