@@ -1322,11 +1322,39 @@ class MainActivity : ComponentActivity() {
                                     val studentName = student.getString("studentName") ?: "Student"
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                     val dropStatus = student.getString("dropStatus") ?: "Waiting for drop-off"
-                                    row.addView(label(studentName, 12f, Color.rgb(18, 28, 22), true))
-                                    row.addView(label("PICKUP  " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 9f, Color.rgb(35, 48, 40), true))
-                                    row.addView(label("Pickup: " + pickupStatus, 9f, Color.rgb(22, 132, 76), true))
-                                    row.addView(label("DROP  " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 9f, Color.rgb(35, 48, 40), true))
-                                    row.addView(label("Drop: " + dropStatus, 9f, Color.rgb(22, 132, 76), true))
+                                    val journeyStage = when {
+                                        dropStatus.equals("Dropped off", true) -> 4
+                                        pickupStatus.equals("En Route", true) -> 3
+                                        pickupStatus.equals("Child onboard", true) -> 2
+                                        pickupStatus.equals("Pickup arrived", true) -> 1
+                                        else -> 0
+                                    }
+                                    val stageNames = listOf("Waiting", "Pickup Arrived", "Child Onboard", "En Route", "Arrived")
+                                    row.addView(label("STOP • " + student.getString("pickupAddress").orEmpty().ifBlank { group.getString("dutyTitle") ?: key }, 10f, Color.rgb(5, 120, 86), true))
+                                    row.addView(label(studentName, 20f, Color.rgb(18, 28, 22), true))
+                                    row.addView(label(student.getString("homeAddress").orEmpty().ifBlank { student.getString("pickupAddress").orEmpty() } + " → " + student.getString("schoolAddress").orEmpty().ifBlank { student.getString("dropAddress").orEmpty() }, 13f, Color.rgb(45, 58, 75), true))
+                                    row.addView(label("PICKUP  " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 10f, Color.rgb(35, 48, 40), true))
+                                    row.addView(label("DROP  " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 10f, Color.rgb(35, 48, 40), true))
+                                    val progressPanel = card().apply {
+                                        setBackgroundColor(Color.rgb(236, 253, 245))
+                                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                                    }
+                                    progressPanel.addView(label("Stage: " + stageNames[journeyStage] + "                                      " + (journeyStage + 1) + " / 5", 12f, Color.rgb(4, 63, 49), true))
+                                    val stageBar = android.widget.LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                                    repeat(5) { stageIndex ->
+                                        val segment = View(this@MainActivity).apply {
+                                            background = GradientDrawable().apply {
+                                                setColor(if (stageIndex <= journeyStage) Color.rgb(4, 120, 87) else Color.rgb(167, 243, 208))
+                                                cornerRadius = dp(20).toFloat()
+                                            }
+                                        }
+                                        stageBar.addView(segment, LinearLayout.LayoutParams(0, dp(9), 1f).apply {
+                                            if (stageIndex > 0) leftMargin = dp(4)
+                                        })
+                                    }
+                                    progressPanel.addView(stageBar, LinearLayout.LayoutParams(-1, dp(9)))
+                                    row.addView(progressPanel)
+                                    row.addView(space(8))
                                     val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                     val dropUrl = student.getString("dropMapUrl").orEmpty()
                                     val phoneNumber = student.getString("parentPhone").orEmpty()
@@ -1441,24 +1469,35 @@ class MainActivity : ComponentActivity() {
                                     }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     row.addView(attendance)
                                     row.addView(space(4))
-                                    row.addView(dutyOutlineButton("MARK PICKUP ARRIVED / CHILD ONBOARD") {
-                                        val next = if (pickupStatus == "Waiting for pickup") "Pickup arrived" else "Child onboard"
-                                        student.reference.update(mapOf("pickupStatus" to next, "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                            .addOnSuccessListener {
-                                                logDutyHistory(key, "PICKUP_STATUS", student.reference, next, "pickup")
-                                                toast(studentName + ": " + next); showDriverDutySchedules()
+                                    val advance = dutyOutlineButton("»»   SLIDE → " + stageNames[(journeyStage + 1).coerceAtMost(4)]) {
+                                        if (journeyStage >= 4) {
+                                            toast("Journey already marked Arrived.")
+                                        } else {
+                                            val nextStage = journeyStage + 1
+                                            val updates = when (nextStage) {
+                                                1 -> mapOf("pickupStatus" to "Pickup arrived", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                2 -> mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                3 -> mapOf("pickupStatus" to "En Route", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                else -> mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
                                             }
-                                            .addOnFailureListener { e -> toast("Pickup update failed: " + e.localizedMessage) }
-                                    }, LinearLayout.LayoutParams(-1, dp(30)))
-                                    row.addView(space(3))
-                                    row.addView(dutyOutlineButton("MARK CHILD DROPPED OFF") {
-                                        student.reference.update(mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
-                                            .addOnSuccessListener {
-                                                logDutyHistory(key, "DROP_STATUS", student.reference, "Dropped off", "drop")
-                                                toast(studentName + " dropped off"); showDriverDutySchedules()
-                                            }
-                                            .addOnFailureListener { e -> toast("Drop update failed: " + e.localizedMessage) }
-                                    }, LinearLayout.LayoutParams(-1, dp(30)))
+                                            student.reference.update(updates).addOnSuccessListener {
+                                                val status = stageNames[nextStage]
+                                                logDutyHistory(key, "JOURNEY_STAGE", student.reference, status, if (nextStage == 4) "drop" else "pickup")
+                                                toast("$studentName • $status")
+                                                showDriverDutySchedules()
+                                            }.addOnFailureListener { e -> toast("Journey update failed: " + e.localizedMessage) }
+                                        }
+                                    }.apply {
+                                        textSize = 13f
+                                        setTextColor(Color.WHITE)
+                                        background = GradientDrawable().apply {
+                                            setColor(Color.rgb(4, 120, 87))
+                                            cornerRadius = dp(24).toFloat()
+                                        }
+                                        minHeight = dp(62)
+                                    }
+                                    advance.isEnabled = journeyStage < 4
+                                    row.addView(advance, LinearLayout.LayoutParams(-1, dp(62)))
                                     roster.addView(row)
                                     roster.addView(space(3))
                                 }
