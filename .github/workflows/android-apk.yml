@@ -1,4 +1,5 @@
 name: Z-CAB V9 Phase A Android APK
+run-name: Z-CAB V9.2 APK • ${{ github.ref_name }}
 
 on:
   push:
@@ -13,10 +14,12 @@ on:
       - feature/emerald-dashboard-contrast
       - feature/zcab-v9-complete
       - feature/zcab-v9-1-emerald-rapido-ui
+      - feature/zcab-v9-2-one-page-home
   pull_request:
     branches:
       - main
       - v8-5-separate-workspaces-issue-16
+      - feature/zcab-v9-1-emerald-rapido-ui
   workflow_dispatch:
 
 permissions:
