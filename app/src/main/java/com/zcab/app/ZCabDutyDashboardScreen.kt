@@ -228,8 +228,19 @@ private fun PageHeader(title: String, subtitle: String, onBack: (() -> Unit)?) {
                     fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
-        Text(title, color = ZCabBlack, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        Text(subtitle, color = ZCabMuted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (title == "ADMIN WORKSPACE") {
+                Image(
+                    painter = painterResource(id = R.drawable.zcab_launcher_green_brown),
+                    contentDescription = "Z-CAB Admin Workspace logo",
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = ZCabBlack, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text(subtitle, color = ZCabMuted, fontSize = 12.sp)
+            }
+        }
     }
 }
 
