@@ -1155,7 +1155,6 @@ class MainActivity : ComponentActivity() {
                     }
                     dialog.show()
                 }, LinearLayout.LayoutParams(-1, dp(40)))
-                item.addView(dutyOutlineButton("REMOVE STUDENT") { AlertDialog.Builder(this).setMessage("Remove this student from the group?").setNegativeButton("CANCEL", null).setPositiveButton("REMOVE") { _, _ -> d.reference.delete().addOnSuccessListener { toast("Student removed") }.addOnFailureListener { e -> toast("Remove failed: " + e.localizedMessage) } }.show() })
                 list.addView(item); list.addView(space(8))
             }
         }
@@ -1265,8 +1264,60 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                     list.removeAllViews()
+
+                    // Group filter chips: All plus one chip for each assigned institution/shift.
+                    var selectedGroupFilter: String? = null
+                    val groupCards = linkedMapOf<String, View>()
+                    val filterScroll = android.widget.HorizontalScrollView(this).apply {
+                        isHorizontalScrollBarEnabled = false
+                        clipToPadding = false
+                        setPadding(0, dp(2), 0, dp(8))
+                    }
+                    val filterRow = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    filterScroll.addView(filterRow)
+                    fun refreshGroupFilter() {
+                        groupCards.forEach { (groupKey, view) ->
+                            view.visibility = if (selectedGroupFilter == null || selectedGroupFilter == groupKey) View.VISIBLE else View.GONE
+                        }
+                        for (i in 0 until filterRow.childCount) {
+                            val chip = filterRow.getChildAt(i) as? TextView ?: continue
+                            val isSelected = if (i == 0) selectedGroupFilter == null else ordered.getOrNull(i - 1)?.first == selectedGroupFilter
+                            chip.setTextColor(if (isSelected) Color.WHITE else Color.rgb(6, 78, 59))
+                            chip.background = GradientDrawable().apply {
+                                setColor(if (isSelected) Color.rgb(4, 120, 87) else Color.WHITE)
+                                setStroke(dp(1), Color.rgb(110, 231, 183))
+                                cornerRadius = dp(28).toFloat()
+                            }
+                        }
+                    }
+                    fun addFilterChip(title: String, filterKey: String?) {
+                        val chip = TextView(this).apply {
+                            text = title
+                            textSize = 13f
+                            typeface = Typeface.DEFAULT_BOLD
+                            gravity = Gravity.CENTER
+                            setPadding(dp(18), dp(13), dp(18), dp(13))
+                            setOnClickListener {
+                                selectedGroupFilter = filterKey
+                                refreshGroupFilter()
+                            }
+                        }
+                        filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(54)).apply {
+                            rightMargin = dp(8)
+                        })
+                    }
+                    addFilterChip("All", null)
+                    ordered.forEach { (filterKey, filterGroup) ->
+                        addFilterChip(filterGroup.getString("dutyTitle") ?: filterKey, filterKey)
+                    }
+                    list.addView(filterScroll, LinearLayout.LayoutParams(-1, -2))
+
                     ordered.forEachIndexed { index, (key, group) ->
                         val groupCard = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(10), dp(10), dp(10), dp(10)) }
+                        groupCards[key] = groupCard
                         groupCard.tag = key
                         groupCard.alpha = if (progress[key]?.getBoolean("completed") == true) 0.68f else 1f
                         groupCard.setOnLongClickListener {
@@ -1304,6 +1355,7 @@ class MainActivity : ComponentActivity() {
                         if (!groupEnabled && !completed) roster.addView(label("This duty is OFF. Student actions are hidden until Admin turns it ON.", 10f, Color.rgb(190, 35, 45), true))
                         val cardParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
                         list.addView(groupCard, cardParams)
+                        refreshGroupFilter()
 
                         if (!groupEnabled || completed) return@forEachIndexed
                         studentRosterListeners.add(group.reference.collection("students").addSnapshotListener { students, studentError ->
@@ -1329,7 +1381,10 @@ class MainActivity : ComponentActivity() {
                                     roster.addView(label("No students added to this group yet. Admin can add students or import existing schedules.", 11f, Color.rgb(69, 107, 87)))
                                 }
                                 activeStudents.forEach { student ->
-                                    val row = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(6), dp(5), dp(6), dp(5)); elevation = dp(1).toFloat() }
+                                    val row = card().apply {
+                                        setPadding(dp(16), dp(16), dp(16), dp(16))
+                                        elevation = dp(2).toFloat()
+                                    }
                                     val studentName = student.getString("studentName") ?: "Student"
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                     val dropStatus = student.getString("dropStatus") ?: "Waiting for drop-off"
@@ -1341,16 +1396,56 @@ class MainActivity : ComponentActivity() {
                                         else -> 0
                                     }
                                     val stageNames = listOf("Waiting", "Pickup Arrived", "Child Onboard", "En Route", "Arrived")
-                                    row.addView(label("STOP • " + student.getString("pickupAddress").orEmpty().ifBlank { group.getString("dutyTitle") ?: key }, 10f, Color.rgb(5, 120, 86), true))
-                                    row.addView(label(studentName, 20f, Color.rgb(18, 28, 22), true))
-                                    row.addView(label(student.getString("homeAddress").orEmpty().ifBlank { student.getString("pickupAddress").orEmpty() } + " → " + student.getString("schoolAddress").orEmpty().ifBlank { student.getString("dropAddress").orEmpty() }, 13f, Color.rgb(45, 58, 75), true))
-                                    row.addView(label("PICKUP  " + student.getString("pickupTime").orEmpty() + " • " + student.getString("pickupAddress").orEmpty(), 10f, Color.rgb(35, 48, 40), true))
-                                    row.addView(label("DROP  " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 10f, Color.rgb(35, 48, 40), true))
+                                    val cardHeader = LinearLayout(this).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        gravity = Gravity.CENTER_VERTICAL
+                                    }
+                                    val stopChip = TextView(this).apply {
+                                        text = "STOP #${activeStudents.indexOfFirst { it.id == student.id } + 1} • ${(group.getString("dutyTitle") ?: key).uppercase(Locale.getDefault())}"
+                                        textSize = 11f
+                                        typeface = Typeface.DEFAULT_BOLD
+                                        setTextColor(Color.rgb(6, 78, 59))
+                                        setPadding(dp(12), dp(8), dp(12), dp(8))
+                                        background = GradientDrawable().apply {
+                                            setColor(Color.rgb(209, 250, 229))
+                                            cornerRadius = dp(10).toFloat()
+                                        }
+                                    }
+                                    cardHeader.addView(stopChip, LinearLayout.LayoutParams(0, -2, 1f))
+                                    val timeChip = TextView(this).apply {
+                                        text = student.getString("pickupTime").orEmpty().ifBlank { "TIME NOT SET" }
+                                        textSize = 12f
+                                        typeface = Typeface.DEFAULT_BOLD
+                                        setTextColor(Color.rgb(120, 53, 15))
+                                        setPadding(dp(12), dp(8), dp(12), dp(8))
+                                        background = GradientDrawable().apply {
+                                            setColor(Color.rgb(254, 243, 199))
+                                            cornerRadius = dp(22).toFloat()
+                                        }
+                                    }
+                                    cardHeader.addView(timeChip)
+                                    row.addView(cardHeader)
+                                    row.addView(space(12))
+                                    row.addView(label(studentName, 22f, Color.rgb(15, 23, 42), true))
+                                    row.addView(space(2))
+                                    row.addView(label(
+                                        student.getString("homeAddress").orEmpty().ifBlank { student.getString("pickupAddress").orEmpty() } +
+                                            " → " + student.getString("schoolAddress").orEmpty().ifBlank { student.getString("dropAddress").orEmpty() },
+                                        14f, Color.rgb(51, 65, 85), true
+                                    ))
                                     val progressPanel = card().apply {
                                         setBackgroundColor(Color.rgb(236, 253, 245))
                                         setPadding(dp(10), dp(8), dp(10), dp(8))
                                     }
-                                    progressPanel.addView(label("Stage: " + stageNames[journeyStage] + "                                      " + (journeyStage + 1) + " / 5", 12f, Color.rgb(4, 63, 49), true))
+                                    val progressHeader = LinearLayout(this).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        gravity = Gravity.CENTER_VERTICAL
+                                    }
+                                    progressHeader.addView(label("Stage: " + stageNames[journeyStage], 13f, Color.rgb(4, 63, 49), true),
+                                        LinearLayout.LayoutParams(0, -2, 1f))
+                                    progressHeader.addView(label((journeyStage + 1).toString() + " / 5", 13f, Color.rgb(4, 63, 49), true))
+                                    progressPanel.addView(progressHeader)
+                                    progressPanel.addView(space(7))
                                     val stageBar = android.widget.LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                                     repeat(5) { stageIndex ->
                                         val segment = View(this@MainActivity).apply {
