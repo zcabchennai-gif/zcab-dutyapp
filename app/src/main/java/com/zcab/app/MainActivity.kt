@@ -1484,35 +1484,76 @@ class MainActivity : ComponentActivity() {
                                     }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     row.addView(attendance)
                                     row.addView(space(4))
-                                    val advance = dutyOutlineButton("»»   SLIDE → " + stageNames[(journeyStage + 1).coerceAtMost(4)]) {
-                                        if (journeyStage >= 4) {
-                                            toast("Journey already marked Arrived.")
-                                        } else {
-                                            val nextStage = journeyStage + 1
-                                            val updates = when (nextStage) {
-                                                1 -> mapOf("pickupStatus" to "Pickup arrived", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
-                                                2 -> mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
-                                                3 -> mapOf("pickupStatus" to "En Route", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
-                                                else -> mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
-                                            }
-                                            student.reference.update(updates).addOnSuccessListener {
-                                                val status = stageNames[nextStage]
-                                                logDutyHistory(key, "JOURNEY_STAGE", student.reference, status, if (nextStage == 4) "drop" else "pickup")
-                                                toast("$studentName • $status")
-                                                showDriverDutySchedules()
-                                            }.addOnFailureListener { e -> toast("Journey update failed: " + e.localizedMessage) }
-                                        }
-                                    }.apply {
-                                        textSize = 13f
-                                        setTextColor(Color.WHITE)
+                                    val slidePanel = LinearLayout(this).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        gravity = Gravity.CENTER_VERTICAL
+                                        setPadding(dp(10), dp(5), dp(10), dp(5))
                                         background = GradientDrawable().apply {
                                             setColor(Color.rgb(4, 120, 87))
                                             cornerRadius = dp(24).toFloat()
                                         }
-                                        minHeight = dp(62)
                                     }
-                                    advance.isEnabled = journeyStage < 4
-                                    row.addView(advance, LinearLayout.LayoutParams(-1, dp(62)))
+                                    val slideThumb = TextView(this).apply {
+                                        text = "»»"
+                                        textSize = 25f
+                                        gravity = Gravity.CENTER
+                                        setTextColor(Color.rgb(4, 120, 87))
+                                        setBackgroundColor(Color.WHITE)
+                                        background = GradientDrawable().apply {
+                                            setColor(Color.WHITE)
+                                            cornerRadius = dp(18).toFloat()
+                                        }
+                                        minWidth = dp(58)
+                                        minHeight = dp(58)
+                                    }
+                                    val slideSeek = android.widget.SeekBar(this).apply {
+                                        max = 100
+                                        progress = 0
+                                        isEnabled = journeyStage < 4
+                                        progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(167, 243, 208))
+                                        progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(20, 145, 110))
+                                        thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                                        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                                            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progressValue: Int, fromUser: Boolean) {}
+                                            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+                                            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {
+                                                if ((seekBar?.progress ?: 0) >= 90 && journeyStage < 4) {
+                                                    seekBar?.isEnabled = false
+                                                    val nextStage = journeyStage + 1
+                                                    val updates = when (nextStage) {
+                                                        1 -> mapOf("pickupStatus" to "Pickup arrived", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                        2 -> mapOf("pickupStatus" to "Child onboard", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                        3 -> mapOf("pickupStatus" to "En Route", "pickupUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                        else -> mapOf("dropStatus" to "Dropped off", "dropUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now())
+                                                    }
+                                                    student.reference.update(updates).addOnSuccessListener {
+                                                        val status = stageNames[nextStage]
+                                                        logDutyHistory(key, "JOURNEY_STAGE", student.reference, status, if (nextStage == 4) "drop" else "pickup")
+                                                        toast("$studentName • $status")
+                                                        showDriverDutySchedules()
+                                                    }.addOnFailureListener { e ->
+                                                        toast("Journey update failed: " + e.localizedMessage)
+                                                        seekBar?.isEnabled = true
+                                                        seekBar?.progress = 0
+                                                    }
+                                                } else {
+                                                    seekBar?.progress = 0
+                                                }
+                                            }
+                                        })
+                                    }
+                                    slidePanel.addView(slideThumb, LinearLayout.LayoutParams(dp(58), dp(58)))
+                                    val slideLabel = TextView(this).apply {
+                                        text = if (journeyStage >= 4) "Arrived ✓" else "Slide → Arrived"
+                                        textSize = 17f
+                                        typeface = Typeface.DEFAULT_BOLD
+                                        gravity = Gravity.CENTER
+                                        setTextColor(Color.WHITE)
+                                    }
+                                    slidePanel.addView(slideLabel, LinearLayout.LayoutParams(0, dp(58), 1f))
+                                    slidePanel.addView(slideSeek, LinearLayout.LayoutParams(dp(1), dp(1)))
+                                    if (journeyStage >= 4) slideSeek.isEnabled = false
+                                    row.addView(slidePanel, LinearLayout.LayoutParams(-1, dp(68)))
                                     roster.addView(row)
                                     roster.addView(space(3))
                                 }
