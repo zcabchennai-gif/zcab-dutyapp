@@ -1325,6 +1325,11 @@ class MainActivity : ComponentActivity() {
                             cornerRadius = dp(20).toFloat()
                         }
                     }
+                    val institutionScroll = android.widget.ScrollView(this).apply {
+                        isVerticalScrollBarEnabled = true
+                        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                        layoutParams = LinearLayout.LayoutParams(-1, dp(142))
+                    }
                     val pickerHeader = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
@@ -1337,11 +1342,6 @@ class MainActivity : ComponentActivity() {
                     pickerHeader.addView(space(4))
                     pickerHeader.addView(down, LinearLayout.LayoutParams(dp(42), dp(34)))
                     pickerCard.addView(pickerHeader)
-                    val institutionScroll = android.widget.ScrollView(this).apply {
-                        isVerticalScrollBarEnabled = true
-                        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-                        layoutParams = LinearLayout.LayoutParams(-1, dp(142))
-                    }
                     val institutionRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     institutionScroll.addView(institutionRows)
                     val institutionButtons = linkedMapOf<String, TextView>()
