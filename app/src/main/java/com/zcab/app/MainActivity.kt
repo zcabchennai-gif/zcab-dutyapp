@@ -1423,11 +1423,11 @@ class MainActivity : ComponentActivity() {
                                 true
                             }
                         }
-                        val completed = progress[key]?.getBoolean("completed") == true
+                        var completed = progress[key]?.getBoolean("completed") == true
                         val groupEnabled = group.getBoolean("enabled") == true
                         groupCard.addView(label(group.getString("dutyTitle") ?: key, 15f, gold, true))
                         groupCard.addView(label("HOLD & DRAG  •  DUTY ${index + 1}", 10f, Color.rgb(69, 107, 87), true))
-                        groupCard.addView(label(
+                        val groupStatusLabel = label(
                             when {
                                 completed -> "DUTY COMPLETED"
                                 groupEnabled -> "DUTY ON"
@@ -1436,10 +1436,12 @@ class MainActivity : ComponentActivity() {
                             11f,
                             if (completed) Color.rgb(69, 107, 87) else if (groupEnabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45),
                             true
-                        ))
-                        if (completed) {
-                            groupCard.addView(label("Completed duties are faded and moved below active duties.", 11f, Color.rgb(69, 107, 87)))
-                        } else if (!groupEnabled) {
+                        )
+                        groupCard.addView(groupStatusLabel)
+                        val completionHint = label("Completed duties are faded and moved below active duties.", 11f, Color.rgb(69, 107, 87))
+                        completionHint.visibility = if (completed) View.VISIBLE else View.GONE
+                        groupCard.addView(completionHint)
+                        if (!completed && !groupEnabled) {
                             groupCard.addView(label("This group is switched off by Admin. Contact Admin to enable it.", 11f, Color.rgb(69, 107, 87)))
                         }
 
@@ -1470,6 +1472,26 @@ class MainActivity : ComponentActivity() {
                                             student.getString("dropAddress").orEmpty().trim()
                                         ).joinToString("|")
                                     }
+                                // A saved completion flag is valid only while every currently active student
+                                // is actually dropped off. New/changed rosters must reopen the duty.
+                                val allDropped = activeStudents.isNotEmpty() && activeStudents.all { student ->
+                                    val status = student.getString("dropStatus")
+                                    status.equals("Arrived", true) || status.equals("Dropped off", true)
+                                }
+                                if (completed && !allDropped) {
+                                    completed = false
+                                    groupCard.alpha = 1f
+                                    groupStatusLabel.text = if (groupEnabled) "DUTY ON" else "DUTY OFF • Contact Admin to enable"
+                                    groupStatusLabel.setTextColor(if (groupEnabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
+                                    completionHint.visibility = View.GONE
+                                    progressCollection.document(key).set(mapOf(
+                                        "completed" to false,
+                                        "completedAt" to com.google.firebase.firestore.FieldValue.delete(),
+                                        "sortOrder" to (progress[key]?.getLong("sortOrder")?.toInt() ?: index),
+                                        "updatedAt" to Timestamp.now()
+                                    ), com.google.firebase.firestore.SetOptions.merge())
+                                        .addOnFailureListener { e -> toast("Stale duty completion reset failed: " + e.localizedMessage) }
+                                }
                                 roster.addView(label("${activeStudents.size}/10 STUDENTS", 10f, Color.rgb(69, 107, 87), true))
                                 if (activeStudents.isEmpty()) {
                                     roster.addView(label("No students added to this group yet. Admin can add students or import existing schedules.", 11f, Color.rgb(69, 107, 87)))
@@ -1796,11 +1818,6 @@ class MainActivity : ComponentActivity() {
                                     roster.addView(space(3))
                                 }
 
-                                val allDropped = activeStudents.isNotEmpty() &&
-                                    activeStudents.all { student ->
-                                        val status = student.getString("dropStatus")
-                                        status.equals("Arrived", true) || status.equals("Dropped off", true)
-                                    }
                                 if (!completed) {
                                     roster.addView(dutyOutlineButton(
                                         if (allDropped) "COMPLETE THIS DUTY" else "COMPLETE AFTER ALL STUDENTS DROPPED OFF"
