@@ -313,10 +313,23 @@ fun ZCabDutyDashboardScreen(
 
         when {
             isAdmin && selectedWorkspace == "ADMIN" -> {
+                SectionTitle("ADMIN WORKSPACE", "Driver duty control and school / college schedules")
+
+                // Counts use the duty groups already loaded for this admin session.
+                val adminGroupCount = assignedDutyGroups.size
+                val enabledShiftCount = assignedDutyGroups.count { it.enabled }
+                val disabledShiftCount = adminGroupCount - enabledShiftCount
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    WorkspaceSummaryCard("GROUPS", adminGroupCount.toString(), Modifier.weight(1f))
+                    WorkspaceSummaryCard("SHIFTS ON", enabledShiftCount.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
+                    WorkspaceSummaryCard("SHIFTS OFF", disabledShiftCount.toString(), Modifier.weight(1f))
+                }
+                ActionButton("MANAGE GROUPS & STUDENTS", onManageDutyGroups, Modifier.fillMaxWidth())
+                ActionButton("VIEW DUTY SCHEDULES", onOpenDutySchedules, Modifier.fillMaxWidth())
+
                 SectionTitle("ADMIN HOME", "Your complete fleet control centre")
 
-                // Admin performance snapshot: every number comes from existing Firebase-backed inputs.
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                // Admin performance snapshot: every number comes from existing Firebase-backed inputs.                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     MetricCard("PENDING", pending.toString(), "Accounts to review", Modifier.weight(1f))
                     MetricCard("CLOUD TRIPS", trips.size.toString(), "Journey records", Modifier.weight(1f))
                 }
@@ -616,6 +629,31 @@ private fun MetricCard(title: String, value: String, subtitle: String, modifier:
     }
 }
 
+@Composable
+private fun WorkspaceSummaryCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = ZCabBlack
+) {
+    Surface(
+        color = ZCabWhite,
+        shape = RoundedCornerShape(17.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+        shadowElevation = 1.dp,
+        modifier = modifier.heightIn(min = 104.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(value, color = valueColor, fontSize = 25.sp, fontWeight = FontWeight.Black)
+            Text(title, color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
 @Composable
 private fun InfoCard(title: String, message: String) {
     Surface(
