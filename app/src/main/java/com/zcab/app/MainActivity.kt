@@ -749,7 +749,8 @@ class MainActivity : ComponentActivity() {
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
-            val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
+            val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") { }
+            chooseDriver.setOnClickListener {
                 chooseDriver.isEnabled = false
                 chooseDriver.text = "LOADING APPROVED DRIVERS…"
                 toast("Loading approved drivers…")
