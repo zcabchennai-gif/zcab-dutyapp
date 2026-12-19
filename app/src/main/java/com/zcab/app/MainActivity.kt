@@ -483,12 +483,13 @@ class MainActivity : ComponentActivity() {
                     .mapNotNull { doc ->
                         val dutyKey = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
                         // Never show unrelated or legacy duties in the Driver workspace.
-                        if (dutyKey !in allowedDutyKeys || doc.getString("driverUid") != uid) return@mapNotNull null
+                        if (dutyKey !in allowedDutyKeys || (currentRole != "admin" && doc.getString("driverUid") != uid)) return@mapNotNull null
                         ZCabDutyGroupItem(
                             key = dutyKey,
                             title = doc.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: labels[dutyKey] ?: dutyKey,
                             subtitle = labels[dutyKey] ?: return@mapNotNull null,
-                            enabled = doc.getBoolean("enabled") == true
+                            enabled = doc.getBoolean("enabled") == true,
+                            driverUid = doc.getString("driverUid").orEmpty()
                         )
                     }.distinctBy { it.key }.sortedBy { it.title }
                 val currentKeys = assignedGroups.map { it.key }.toSet()
@@ -603,6 +604,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 ZCabDutyDashboardScreen(
                     userName = currentName,
+                    currentUserUid = auth.currentUser?.uid.orEmpty(),
                     driverId = currentDriverId.ifBlank { "—" },
                     userRole = currentRole,
                     isAdmin = currentRole == "admin",
@@ -611,7 +613,7 @@ class MainActivity : ComponentActivity() {
                     users = composeUsers,
                     trips = composeTrips,
                     assignedDutyGroups = composeAssignedDutyGroups,
-                    onRenderHomeDutyGroups = { container -> renderAssignedDutyGroups(container) },
+                    onRenderHomeDutyGroups = { container, driverWorkspace -> renderAssignedDutyGroups(container, onlyCurrentDriver = driverWorkspace) },
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
@@ -1223,7 +1225,7 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
-    private fun renderAssignedDutyGroups(container: LinearLayout) {
+    private fun renderAssignedDutyGroups(container: LinearLayout, onlyCurrentDriver: Boolean = currentRole != "admin") {
         studentRosterListeners.forEach { it.remove() }
         studentRosterListeners.clear()
         val uid = auth.currentUser?.uid ?: return
@@ -1238,19 +1240,19 @@ class MainActivity : ComponentActivity() {
             "ahi_academy_morning", "ahi_academy_afternoon"
         )
         val progressCollection = db.collection("driverDutyProgress").document(uid).collection("groups")
-        val groupQuery = if (currentRole == "admin") db.collection("dutyGroupControls").get()
+        val groupQuery = if (currentRole == "admin" && !onlyCurrentDriver) db.collection("dutyGroupControls").get()
             else db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
         groupQuery.addOnSuccessListener { groups ->
                 val assigned = groups.documents
                     .mapNotNull { doc ->
                         val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
-                        val belongsToAccount = currentRole == "admin" || doc.getString("driverUid") == uid
+                        val belongsToAccount = !onlyCurrentDriver && currentRole == "admin" || doc.getString("driverUid") == uid
                         if (key !in canonicalKeys || !belongsToAccount) null else key to doc
                     }
                     .distinctBy { it.first }
                 if (assigned.isEmpty()) {
                     list.removeAllViews()
-                    list.addView(empty("No duties have been assigned to your driver account by Admin yet."))
+                    list.addView(empty(if (onlyCurrentDriver) "No duties are assigned to this account yet. Ask Admin to assign a group using this same signed-in account." else "No duty groups have been created yet."))
                     return@addOnSuccessListener
                 }
 
