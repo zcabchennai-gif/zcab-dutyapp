@@ -679,6 +679,12 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "All groups & students"
         renderShell("ALL GROUPS & STUDENTS", "Manage institutions • student roster and daily operations.", true)
 
+        val homeAction = dutyOutlineButton("⌂  HOME") { renderHome() }.apply {
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        body.addView(homeAction, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
+
         val accountCard = card()
         accountCard.addView(label("ADMIN + DRIVER ACCESS", 13f, Color.rgb(4, 120, 87), true))
         val driverIdLabel = label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87))
