@@ -333,66 +333,81 @@ fun ZCabDutyDashboardScreen(
         when {
             isAdmin && selectedWorkspace == "ADMIN" -> {
                 SectionTitle("OWNER HOME", "Admin + Driver • one account")
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                    WorkspaceSummaryCard("GROUPS", assignedDutyGroups.size.toString(), Modifier.weight(1f))
-                    WorkspaceSummaryCard("SHIFTS ON", assignedDutyGroups.count { it.enabled }.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
-                    WorkspaceSummaryCard("PENDING", pending.toString(), Modifier.weight(1f))
-                }
-                Surface(color = ZCabWhite, shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("MY DAILY DUTY", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                                Text("Driver ID  •  ${driverId.ifBlank { "—" }}", color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                            }
-                            Surface(color = if (isDutyOn) ZCabGreenLight else Color(0xFFFFF1F2), shape = RoundedCornerShape(50)) {
-                                Text(if (isDutyOn) "ON DUTY" else "OFF DUTY", color = if (isDutyOn) ZCabGreen else ZCabRed,
-                                    fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                            }
+                // Keep the first screen short and understandable; open detailed duty settings only on request.
+                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("TODAY AT A GLANCE", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
+                            fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                            WorkspaceSummaryCard("DUTY GROUPS", assignedDutyGroups.size.toString(), Modifier.weight(1f))
+                            WorkspaceSummaryCard("ACTIVE", assignedDutyGroups.count { it.enabled }.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
+                            WorkspaceSummaryCard("PENDING", pending.toString(), Modifier.weight(1f))
                         }
-                        ActionButton("OPEN TODAY'S FULL DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth().height(50.dp))
+                        Text("Your account is both Admin and Driver. Choose one clear action below.",
+                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
+                    }
+                }
+                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("MY DRIVER DUTY", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
+                            fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        Text("Driver ID • ${driverId.ifBlank { "—" }}",
+                            color = if (isNightMode) Color(0xFFA9C4B8) else Color(0xFF1F3B31),
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(if (isDutyOn) "You are currently on duty." else "You are currently off duty.",
+                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton("START DUTY", { if (!isDutyOn) onToggleDuty(true) }, Modifier.weight(1f))
-                            OutlinedButton(onClick = { if (isDutyOn) onToggleDuty(false) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            OutlinedButton(onClick = { if (isDutyOn) onToggleDuty(false) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                 Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
                             }
                         }
+                        ActionButton("OPEN TODAY'S DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
                     }
                 }
-                // Integrated owner workspace: show the live Admin-wide institution selector and student roster
-                // directly on Home, while retaining the dashboard's duty controls and quick actions below.
-                Column(Modifier.fillMaxWidth().clickable {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onOpenAllGroupsStudents()
-                }) {
-                    SectionTitle("ALL GROUPS & STUDENTS", "Tap to open the editable student roster →")
-                }
-                AndroidView(
-                    factory = { context ->
-                        LinearLayout(context).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                            onRenderHomeDutyGroups(this, false)
+                SectionTitle("QUICK ACTIONS", "One tap • one page at a time")
+                ActionButton("+ ASSIGN DUTIES", onManageDutyGroups, Modifier.fillMaxWidth().height(54.dp))
+                ActionButton("ALL GROUPS & STUDENTS  →", onOpenAllGroupsStudents, Modifier.fillMaxWidth().height(50.dp))
+                ActionButton("OPEN DRIVER HOME  →", { selectedWorkspace = "DRIVER" }, Modifier.fillMaxWidth().height(50.dp))
+                ActionButton("LIVE TRACKING & TRIPS  →", onAllTrips, Modifier.fillMaxWidth().height(50.dp))
+                ActionButton("APPROVALS  •  $pending PENDING  →", onOpenUserApprovals, Modifier.fillMaxWidth().height(50.dp))
+                ActionButton("BOOKING REQUESTS  →", onOpenBookingApprovals, Modifier.fillMaxWidth().height(50.dp))
+                ActionButton("DUTY HISTORY  →", onOpenDutyHistory, Modifier.fillMaxWidth().height(50.dp))
+                var showDutyGroupPreview by rememberSaveable { mutableStateOf(false) }
+                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("DUTY ASSIGNMENT OVERVIEW", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
+                            fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text("${assignedDutyGroups.size} groups • ${assignedDutyGroups.count { it.enabled }} active shifts",
+                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
+                        OutlinedButton(onClick = { showDutyGroupPreview = !showDutyGroupPreview },
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showDutyGroupPreview) "HIDE DUTY DETAILS ▲" else "SHOW DUTY DETAILS ▼")
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
-                )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("ADMIN CONTROL", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                        Text("Quick access • no long dashboard sections", color = ZCabMuted, fontSize = 10.sp)
+                        if (showDutyGroupPreview) {
+                            AndroidView(
+                                factory = { context ->
+                                    LinearLayout(context).apply {
+                                        orientation = LinearLayout.VERTICAL
+                                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        onRenderHomeDutyGroups(this, false)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp)
+                            )
+                        }
                     }
-                    TextButton(onClick = onManageDutyGroups) { Text("+ ASSIGN DUTIES", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black) }
                 }
-                ActionGrid(listOf(
-                    ActionItem("Live tracking", "Active vehicles", "⌖", onAllTrips),
-                    ActionItem("Approvals", "$pending pending", "✓", onOpenUserApprovals),
-                    ActionItem("Bookings", "Review requests", "▤", onOpenBookingApprovals),
-                    ActionItem("All trips", "${trips.size} trip records", "↗", onAllTrips),
-                    ActionItem("Duty history", "Past schedules", "◷", onOpenDutyHistory)
-                ))
             }
 
             parentRole -> {
