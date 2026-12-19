@@ -7,11 +7,11 @@ plugins {
 
 android {
     namespace = "com.zcab.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.zcab.app"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 8
         versionName = "3.6.0"
     }
