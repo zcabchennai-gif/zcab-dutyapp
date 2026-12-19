@@ -23,7 +23,9 @@ service cloud.firestore {
     }
 
     function isActiveDriver(uid) {
-      return approvedUser(uid, ['driver']);
+      return approvedUser(uid, ['driver'])
+        || (approvedUser(uid, ['admin'])
+          && get(/databases/$(database)/documents/users/$(uid)).data.driverEnabled == true);
     }
 
     function activeAccount() {
