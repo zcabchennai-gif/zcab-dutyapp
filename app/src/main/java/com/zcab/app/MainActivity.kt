@@ -1308,59 +1308,90 @@ class MainActivity : ComponentActivity() {
                     )
                     list.removeAllViews()
 
-                    // Group filter chips: All plus one chip for each assigned institution/shift.
-                    var selectedGroupFilter: String? = null
+                    // Rounded vertical institution picker. Only the selected institution's shifts and roster are shown.
+                    val institutionOptions = listOf(
+                        "siet_college" to "SIET College",
+                        "anjuman_school" to "Anjuman School",
+                        "ahi_academy" to "AHI Academy for Women"
+                    )
+                    var selectedInstitution = "anjuman_school"
                     val groupCards = linkedMapOf<String, View>()
-                    val filterScroll = android.widget.HorizontalScrollView(this).apply {
-                        isHorizontalScrollBarEnabled = false
-                        clipToPadding = false
-                        setPadding(0, dp(2), 0, dp(8))
+                    val pickerCard = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), dp(8), dp(12), dp(8))
+                        background = GradientDrawable().apply {
+                            setColor(Color.WHITE)
+                            setStroke(dp(1), Color.rgb(209, 232, 218))
+                            cornerRadius = dp(20).toFloat()
+                        }
                     }
-                    val filterRow = LinearLayout(this).apply {
+                    val pickerHeader = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                     }
-                    filterScroll.addView(filterRow)
-                    fun refreshGroupFilter() {
+                    pickerHeader.addView(label("SELECT INSTITUTION", 10f, Color.rgb(69, 107, 87), true),
+                        LinearLayout.LayoutParams(0, -2, 1f))
+                    val up = dutyOutlineButton("▲") { institutionScroll.fullScroll(View.FOCUS_UP) }.apply { textSize = 10f }
+                    val down = dutyOutlineButton("▼") { institutionScroll.fullScroll(View.FOCUS_DOWN) }.apply { textSize = 10f }
+                    pickerHeader.addView(up, LinearLayout.LayoutParams(dp(42), dp(34)))
+                    pickerHeader.addView(space(4))
+                    pickerHeader.addView(down, LinearLayout.LayoutParams(dp(42), dp(34)))
+                    pickerCard.addView(pickerHeader)
+                    val institutionScroll = android.widget.ScrollView(this).apply {
+                        isVerticalScrollBarEnabled = true
+                        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                        layoutParams = LinearLayout.LayoutParams(-1, dp(142))
+                    }
+                    val institutionRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    institutionScroll.addView(institutionRows)
+                    val institutionButtons = linkedMapOf<String, TextView>()
+                    fun refreshInstitutionPicker() {
                         groupCards.forEach { (groupKey, view) ->
-                            view.visibility = if (selectedGroupFilter == null || selectedGroupFilter == groupKey) View.VISIBLE else View.GONE
+                            val institutionKey = when {
+                                groupKey.startsWith("siet_college") -> "siet_college"
+                                groupKey.startsWith("anjuman_school") -> "anjuman_school"
+                                groupKey.startsWith("ahi_academy") -> "ahi_academy"
+                                else -> ""
+                            }
+                            view.visibility = if (institutionKey == selectedInstitution) View.VISIBLE else View.GONE
                         }
-                        for (i in 0 until filterRow.childCount) {
-                            val chip = filterRow.getChildAt(i) as? TextView ?: continue
-                            val isSelected = if (i == 0) selectedGroupFilter == null else ordered.getOrNull(i - 1)?.first == selectedGroupFilter
-                            chip.setTextColor(if (isSelected) Color.WHITE else Color.rgb(6, 78, 59))
-                            chip.background = GradientDrawable().apply {
-                                setColor(if (isSelected) Color.rgb(4, 120, 87) else Color.WHITE)
-                                setStroke(dp(1), Color.rgb(110, 231, 183))
-                                cornerRadius = dp(28).toFloat()
+                        institutionButtons.forEach { (key, button) ->
+                            val selected = key == selectedInstitution
+                            button.setTextColor(if (selected) Color.WHITE else Color.rgb(6, 78, 59))
+                            button.background = GradientDrawable().apply {
+                                setColor(if (selected) Color.rgb(4, 120, 87) else Color.rgb(245, 250, 247))
+                                setStroke(dp(1), Color.rgb(209, 232, 218))
+                                cornerRadius = dp(16).toFloat()
                             }
                         }
                     }
-                    fun addFilterChip(title: String, filterKey: String?) {
-                        val chip = TextView(this).apply {
-                            text = title
-                            textSize = 13f
+                    institutionOptions.forEach { (key, title) ->
+                        val option = TextView(this).apply {
+                            text = (if (key == "anjuman_school") "▸  " else "     ") + title
+                            textSize = 14f
                             typeface = Typeface.DEFAULT_BOLD
-                            gravity = Gravity.CENTER
-                            setPadding(dp(18), dp(13), dp(18), dp(13))
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(dp(14), dp(13), dp(14), dp(13))
                             setOnClickListener {
-                                selectedGroupFilter = filterKey
-                                refreshGroupFilter()
+                                selectedInstitution = key
+                                institutionOptions.forEach { (otherKey, otherTitle) ->
+                                    institutionButtons[otherKey]?.text = (if (otherKey == key) "▸  " else "     ") + otherTitle
+                                }
+                                refreshInstitutionPicker()
                             }
                         }
-                        filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(54)).apply {
-                            rightMargin = dp(8)
+                        institutionButtons[key] = option
+                        institutionRows.addView(option, LinearLayout.LayoutParams(-1, dp(46)).apply {
+                            bottomMargin = dp(4)
                         })
                     }
-                    addFilterChip("All", null)
-                    ordered.forEach { (filterKey, filterGroup) ->
-                        addFilterChip(filterGroup.getString("dutyTitle") ?: filterKey, filterKey)
-                    }
-                    list.addView(filterScroll, LinearLayout.LayoutParams(-1, -2))
+                    pickerCard.addView(institutionScroll)
+                    list.addView(pickerCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
                     ordered.forEachIndexed { index, (key, group) ->
                         val groupCard = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(10), dp(10), dp(10), dp(10)) }
                         groupCards[key] = groupCard
+                        groupCard.visibility = View.GONE
                         groupCard.tag = key
                         groupCard.alpha = if (progress[key]?.getBoolean("completed") == true) 0.68f else 1f
                         groupCard.setOnLongClickListener {
@@ -1398,7 +1429,7 @@ class MainActivity : ComponentActivity() {
                         if (!groupEnabled && !completed) roster.addView(label("This duty is OFF. Student actions are hidden until Admin turns it ON.", 10f, Color.rgb(190, 35, 45), true))
                         val cardParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
                         list.addView(groupCard, cardParams)
-                        refreshGroupFilter()
+                        refreshInstitutionPicker()
 
                         // Keep real student records visible on Admin Home even when a shift is OFF or completed.
                         // Only interactive actions are disabled for inactive duties.
