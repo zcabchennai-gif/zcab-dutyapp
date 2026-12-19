@@ -276,9 +276,7 @@ fun ZCabDutyDashboardScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
-                        }
-
-        when {
+                        when {
                             isAdmin -> "YOUR FLEET, ONE PLACE"
                             parentRole -> "YOUR CHILD'S JOURNEY"
                             else -> "TODAY'S DUTY"
@@ -315,22 +313,18 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
+        }
+
         when {
             isAdmin && selectedWorkspace == "ADMIN" -> {
                 SectionTitle("OWNER HOME", "Admin + Driver • one account")
-
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                     WorkspaceSummaryCard("GROUPS", assignedDutyGroups.size.toString(), Modifier.weight(1f))
                     WorkspaceSummaryCard("SHIFTS ON", assignedDutyGroups.count { it.enabled }.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
                     WorkspaceSummaryCard("PENDING", pending.toString(), Modifier.weight(1f))
                 }
-
-                Surface(
-                    color = ZCabWhite,
-                    shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Surface(color = ZCabWhite, shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -338,30 +332,25 @@ fun ZCabDutyDashboardScreen(
                                 Text("Driver ID  •  ${driverId.ifBlank { "—" }}", color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
                             }
                             Surface(color = if (isDutyOn) ZCabGreenLight else Color(0xFFFFF1F2), shape = RoundedCornerShape(50)) {
-                                Text(if (isDutyOn) "ON DUTY" else "OFF DUTY",
-                                    color = if (isDutyOn) ZCabGreen else ZCabRed, fontSize = 9.sp,
-                                    fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                                Text(if (isDutyOn) "ON DUTY" else "OFF DUTY", color = if (isDutyOn) ZCabGreen else ZCabRed,
+                                    fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                             }
                         }
                         ActionButton("OPEN TODAY'S FULL DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth().height(50.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton("START DUTY", { if (!isDutyOn) onToggleDuty(true) }, Modifier.weight(1f))
-                            OutlinedButton(onClick = { if (isDutyOn) onToggleDuty(false) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            OutlinedButton(onClick = { if (isDutyOn) onToggleDuty(false) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                 Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
                 }
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("ADMIN CONTROL", color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
                         Text("Quick access • no long dashboard sections", color = ZCabMuted, fontSize = 10.sp)
                     }
-                    TextButton(onClick = onManageDutyGroups) {
-                        Text("+ ASSIGN DUTIES", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    }
+                    TextButton(onClick = onManageDutyGroups) { Text("+ ASSIGN DUTIES", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black) }
                 }
                 ActionGrid(listOf(
                     ActionItem("All groups & students", "Manage institutions", "▦", onManageDutyGroups),
@@ -526,7 +515,7 @@ fun ZCabDutyDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(item.first, color = if (index == 0) Color(0xFF064E3B) else Color.White,
-                                fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                fontSize = 22.sp, fontWeight = FontWeight.Black)
                             Text(item.second, color = if (index == 0) Color(0xFF064E3B) else Color.White,
                                 fontSize = 9.sp, fontWeight = FontWeight.Black)
                         }
@@ -594,8 +583,8 @@ private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
                     Text(item.symbol, color = ZCabGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             }
-            Text(item.title, color = ZCabBlack, fontSize = 12.sp, fontWeight = FontWeight.Black)
-            Text(item.subtitle, color = ZCabMuted, fontSize = 9.sp, lineHeight = 11.sp)
+            Text(item.title, color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(item.subtitle, color = ZCabMuted, fontSize = 10.sp, lineHeight = 13.sp)
         }
     }
 }
