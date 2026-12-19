@@ -313,23 +313,41 @@ fun ZCabDutyDashboardScreen(
 
         when {
             isAdmin && selectedWorkspace == "ADMIN" -> {
-                SectionTitle("ADMIN HOME", "All important controls are shown below")
+                SectionTitle("ADMIN HOME", "Your complete fleet control centre")
+
+                // Admin performance snapshot: every number comes from existing Firebase-backed inputs.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     MetricCard("PENDING", pending.toString(), "Accounts to review", Modifier.weight(1f))
                     MetricCard("CLOUD TRIPS", trips.size.toString(), "Journey records", Modifier.weight(1f))
                 }
-                SectionTitle("QUICK ACTIONS", "Tap once to open the task")
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    MetricCard("DRIVERS", users.count { it.role.equals("driver", true) }.toString(),
+                        "Approved driver accounts", Modifier.weight(1f))
+                    MetricCard("PARENTS", users.count { it.role.equals("parent", true) }.toString(),
+                        "Parent accounts", Modifier.weight(1f))
+                }
+
+                SectionTitle("FLEET CONTROL", "Open your key transport-management tasks")
                 ActionGrid(
                     listOf(
-                        ActionItem("Assign duties", "Drivers and groups", "▦", onManageDutyGroups),
-                        ActionItem("Account approvals", "$pending waiting", "✓", onOpenUserApprovals),
-                        ActionItem("Booking approvals", "Review requests", "▤", onOpenBookingApprovals),
-                        ActionItem("All cloud trips", "Monitor journeys", "⌖", onAllTrips),
-                        ActionItem("Duty history", "Past duty records", "◷", onOpenDutyHistory),
+                        ActionItem("Assign duties", "Drivers, groups and schedules", "▦", onManageDutyGroups),
+                        ActionItem("Account approvals", "$pending waiting for review", "✓", onOpenUserApprovals),
+                        ActionItem("Booking approvals", "School / college / office requests", "▤", onOpenBookingApprovals),
+                        ActionItem("All cloud trips", "Journey records and monitoring", "⌖", onAllTrips),
+                        ActionItem("Duty schedules", "Review planned shifts", "◷", onOpenDutySchedules),
+                        ActionItem("Duty history", "Past duty records", "▤", onOpenDutyHistory)
+                    )
+                )
+
+                SectionTitle("SUPPORT", "Contact options for transport operations")
+                ActionGrid(
+                    listOf(
                         ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin),
                         ActionItem("WhatsApp support", "Send a message", "◉", onWhatsAppAdmin)
                     )
                 )
+
                 SectionTitle("LATEST TRIPS", "Recent records from your fleet")
                 if (trips.isEmpty()) {
                     InfoCard("No trip records yet", "New assigned journeys will appear here.")
