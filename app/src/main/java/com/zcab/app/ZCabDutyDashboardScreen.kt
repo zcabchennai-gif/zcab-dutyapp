@@ -327,6 +327,17 @@ fun ZCabDutyDashboardScreen(
                 ActionButton("MANAGE GROUPS & STUDENTS", onManageDutyGroups, Modifier.fillMaxWidth())
                 ActionButton("VIEW DUTY SCHEDULES", onOpenDutySchedules, Modifier.fillMaxWidth())
 
+                SectionTitle("GROUPS & STUDENTS", "Manage assigned school and college groups directly from Admin Home")
+                AndroidView(
+                    factory = { context ->
+                        LinearLayout(context).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            onRenderHomeDutyGroups(this)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 SectionTitle("ADMIN HOME", "Your complete fleet control centre")
 
                 // Admin performance snapshot: every number comes from existing Firebase-backed inputs.
