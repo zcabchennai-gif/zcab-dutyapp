@@ -1079,7 +1079,10 @@ class MainActivity : ComponentActivity() {
         }
         body.addView(import, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(space(12))
-        body.addView(label("GROUP STUDENTS", 15f, gold, true))
+        val studentHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        studentHeader.addView(label("GROUP STUDENTS", 15f, gold, true), LinearLayout.LayoutParams(0, -2, 1f))
+        studentHeader.addView(dutyOutlineButton("REFRESH") { renderDutyGroup(groupKey, groupTitle) }, LinearLayout.LayoutParams(dp(92), dp(38)))
+        body.addView(studentHeader)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
         groupStudentsListener = students.addSnapshotListener { snap, error ->
@@ -1152,6 +1155,17 @@ class MainActivity : ComponentActivity() {
                 mapRow.addView(space(5))
                 mapRow.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(d.getString("dropMapUrl").orEmpty(), "drop") }, LinearLayout.LayoutParams(0, dp(44), 1f))
                 item.addView(mapRow)
+                item.addView(dutyOutlineButton("DELETE FROM THIS DUTY GROUP") {
+                    AlertDialog.Builder(this)
+                        .setTitle("Remove student from duty group?")
+                        .setMessage("This removes only this student's record from $groupTitle. It will not delete the parent account or records in other groups.")
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("REMOVE") { _, _ ->
+                            d.reference.delete()
+                                .addOnSuccessListener { logDutyHistory(groupKey, "STUDENT_REMOVED", d.reference, "Removed from this duty group"); toast("Student removed from this duty group.") }
+                                .addOnFailureListener { e -> toast("Student removal failed: " + e.localizedMessage) }
+                        }.show()
+                }, LinearLayout.LayoutParams(-1, dp(38)))
                 item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
                     val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
                     fun editField(hint: String, field: String): EditText {
