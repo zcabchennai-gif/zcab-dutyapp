@@ -1860,13 +1860,13 @@ class MainActivity : ComponentActivity() {
                                 // Student stop order: hold a student card and drop it at the desired position.
                                 roster.setOnDragListener { _, event ->
                                     when (event.action) {
-                                        android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.label == "zcab-student-id"
+                                        android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.label?.toString() == "zcab-student-id"
                                         android.view.DragEvent.ACTION_DRAG_LOCATION -> true
                                         android.view.DragEvent.ACTION_DROP -> {
                                             if (!groupEnabled || completed) return@setOnDragListener false
                                             val dragged = event.localState as? View ?: return@setOnDragListener false
-                                            val from = roster.indexOfChild(dragged)
                                             val studentRows = (0 until roster.childCount).map { roster.getChildAt(it) }.filter { it.tag is String }
+                                            val from = studentRows.indexOf(dragged)
                                             val toRow = studentRows.firstOrNull { event.y < it.top + it.height / 2f }
                                             val target = if (toRow == null) studentRows.lastIndex else studentRows.indexOf(toRow)
                                             if (from >= 0 && target >= 0 && from != target) {
@@ -1889,8 +1889,6 @@ class MainActivity : ComponentActivity() {
                                         android.view.DragEvent.ACTION_DRAG_ENDED -> true
                                         else -> true
                                     }
-                                }
-                                }
 
                                 finishDutySlot.removeAllViews()
                                 if (!completed) {
