@@ -483,12 +483,13 @@ class MainActivity : ComponentActivity() {
                     .mapNotNull { doc ->
                         val dutyKey = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
                         // Never show unrelated or legacy duties in the Driver workspace.
-                        if (dutyKey !in allowedDutyKeys || doc.getString("driverUid") != uid) return@mapNotNull null
+                        if (dutyKey !in allowedDutyKeys || (currentRole != "admin" && doc.getString("driverUid") != uid)) return@mapNotNull null
                         ZCabDutyGroupItem(
                             key = dutyKey,
                             title = doc.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: labels[dutyKey] ?: dutyKey,
                             subtitle = labels[dutyKey] ?: return@mapNotNull null,
-                            enabled = doc.getBoolean("enabled") == true
+                            enabled = doc.getBoolean("enabled") == true,
+                            driverUid = doc.getString("driverUid").orEmpty()
                         )
                     }.distinctBy { it.key }.sortedBy { it.title }
                 val currentKeys = assignedGroups.map { it.key }.toSet()
@@ -603,6 +604,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 ZCabDutyDashboardScreen(
                     userName = currentName,
+                    currentUserUid = auth.currentUser?.uid.orEmpty(),
                     driverId = currentDriverId.ifBlank { "—" },
                     userRole = currentRole,
                     isAdmin = currentRole == "admin",
@@ -611,7 +613,7 @@ class MainActivity : ComponentActivity() {
                     users = composeUsers,
                     trips = composeTrips,
                     assignedDutyGroups = composeAssignedDutyGroups,
-                    onRenderHomeDutyGroups = { container -> renderAssignedDutyGroups(container) },
+                    onRenderHomeDutyGroups = { container, driverWorkspace -> renderAssignedDutyGroups(container, onlyCurrentDriver = driverWorkspace) },
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
@@ -641,6 +643,7 @@ class MainActivity : ComponentActivity() {
                     onOpenBookingApprovals = { renderBookingApprovals() },
                     onOpenUserApprovals = { renderUserApprovals() },
                     onManageDutyGroups = { renderDutyManagement() },
+                    onOpenAllGroupsStudents = { renderAllGroupsAndStudents() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
                         renderShell("All cloud trips", "Admin trip monitoring and management.", true)
@@ -666,6 +669,46 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun renderAllGroupsAndStudents() {
+        if (currentRole != "admin") {
+            toast("Admin access required.")
+            return
+        }
+        currentWorkspace = "All groups & students"
+        renderShell("ALL GROUPS & STUDENTS", "Manage institutions • student roster and daily operations.", true)
+
+        val homeAction = dutyOutlineButton("⌂  HOME") { renderHome() }.apply {
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        body.addView(homeAction, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
+
+        val accountCard = card()
+        accountCard.addView(label("ADMIN + DRIVER ACCESS", 13f, Color.rgb(4, 120, 87), true))
+        val driverIdLabel = label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87))
+        accountCard.addView(driverIdLabel)
+        auth.currentUser?.uid?.let { uid ->
+            db.collection("users").document(uid).get().addOnSuccessListener { profile ->
+                driverIdLabel.text = "Driver ID: " + profile.getString("driverId").orEmpty().ifBlank { "Not assigned" }
+            }.addOnFailureListener {
+                driverIdLabel.text = "Driver ID: unavailable"
+            }
+        }
+        body.addView(accountCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+
+        val add = button("+ ADD / MANAGE INSTITUTION & DUTIES")
+        add.setOnClickListener { renderDutyManagement() }
+        body.addView(add, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(8))
+
+        // Reuse the existing Admin-wide Firestore roster renderer: all six institution shifts,
+        // live student records, attendance, parent contact, pickup/drop details and edit actions.
+        renderAssignedDutyGroups(body, onlyCurrentDriver = false)
+        body.addView(space(8))
+        body.addView(dutyOutlineButton("← BACK TO ADMIN HOME") { renderHome() },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun renderDutyManagement() {
@@ -706,15 +749,27 @@ class MainActivity : ComponentActivity() {
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
-            val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
-                db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
-                    // Only persisted, approved Driver accounts may be assigned. Firestore rules enforce the same gate.
+            val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") { }
+            chooseDriver.setOnClickListener {
+                chooseDriver.isEnabled = false
+                chooseDriver.text = "LOADING APPROVED DRIVERS…"
+                toast("Loading approved drivers…")
+                db.collection("users").whereIn("role", listOf("driver", "admin")).get().addOnSuccessListener { snap ->
+                    chooseDriver.isEnabled = true
+                    chooseDriver.text = "SELECT APPROVED DRIVER"
+                    // Drivers plus explicitly enabled Owner/Admin driver profile; never downgrade the Admin role.
                     val options = snap.documents
-                        .filter { it.exists() && it.getString("role") == "driver"
-                            && it.getBoolean("accountDisabled") != true
-                            && it.getBoolean("accountEnabled") != false }
+                        .filter { doc ->
+                            doc.exists()
+                                && doc.getBoolean("accountDisabled") != true
+                                && doc.getBoolean("accountEnabled") != false
+                                && (doc.getString("role") == "driver"
+                                    || (doc.getString("role") == "admin" && doc.getBoolean("driverEnabled") == true))
+                        }
                         .map { doc ->
-                            AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
+                            AccountOption(doc.id, doc.getString("displayName") ?: "",
+                                doc.getString("email") ?: "",
+                                doc.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver")
                         }.toMutableList()
                     if (options.isEmpty()) toast("No approved drivers found.")
                     else AlertDialog.Builder(this).setTitle("Assign driver to $title")
@@ -775,7 +830,11 @@ class MainActivity : ComponentActivity() {
                                 }
                                 .addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
                         }.show()
-                }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
+                }.addOnFailureListener { e ->
+                    chooseDriver.isEnabled = true
+                    chooseDriver.text = "SELECT APPROVED DRIVER"
+                    toast("Driver list failed: " + e.localizedMessage)
+                }
             }
             val driverActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             chooseDriver.text = "SELECT APPROVED DRIVER"
@@ -956,9 +1015,12 @@ class MainActivity : ComponentActivity() {
             }.show()
         }
         body.addView(assign, LinearLayout.LayoutParams(-1, dp(48)))
-        db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
+        db.collection("users").whereIn("role", listOf("driver", "admin")).get().addOnSuccessListener { snap ->
             driverOptions.clear()
-            snap.documents.filter { d -> d.exists() && d.getString("role") == "driver" && d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false }.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") }.also { driverOptions.addAll(it) }
+            snap.documents.filter { d ->
+                d.exists() && d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false &&
+                    (d.getString("role") == "driver" || (d.getString("role") == "admin" && d.getBoolean("driverEnabled") == true))
+            }.map { d -> AccountOption(d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", d.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver") }.also { driverOptions.addAll(it) }
             groupRef.get().addOnSuccessListener { doc ->
                 val uid = doc.getString("driverUid")
                 chosenDriver = driverOptions.firstOrNull { it.uid == uid }
@@ -1017,7 +1079,10 @@ class MainActivity : ComponentActivity() {
         }
         body.addView(import, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(space(12))
-        body.addView(label("GROUP STUDENTS", 15f, gold, true))
+        val studentHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        studentHeader.addView(label("GROUP STUDENTS", 15f, gold, true), LinearLayout.LayoutParams(0, -2, 1f))
+        studentHeader.addView(dutyOutlineButton("REFRESH") { renderDutyGroup(groupKey, groupTitle) }, LinearLayout.LayoutParams(dp(92), dp(38)))
+        body.addView(studentHeader)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(list)
         groupStudentsListener = students.addSnapshotListener { snap, error ->
@@ -1090,6 +1155,17 @@ class MainActivity : ComponentActivity() {
                 mapRow.addView(space(5))
                 mapRow.addView(dutyOutlineButton("DROP MAP") { openScheduleLocation(d.getString("dropMapUrl").orEmpty(), "drop") }, LinearLayout.LayoutParams(0, dp(44), 1f))
                 item.addView(mapRow)
+                item.addView(dutyOutlineButton("DELETE FROM THIS DUTY GROUP") {
+                    AlertDialog.Builder(this)
+                        .setTitle("Remove student from duty group?")
+                        .setMessage("This removes only this student's record from $groupTitle. It will not delete the parent account or records in other groups.")
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("REMOVE") { _, _ ->
+                            d.reference.delete()
+                                .addOnSuccessListener { logDutyHistory(groupKey, "STUDENT_REMOVED", d.reference, "Removed from this duty group"); toast("Student removed from this duty group.") }
+                                .addOnFailureListener { e -> toast("Student removal failed: " + e.localizedMessage) }
+                        }.show()
+                }, LinearLayout.LayoutParams(-1, dp(38)))
                 item.addView(dutyOutlineButton("EDIT STUDENT DETAILS") {
                     val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
                     fun editField(hint: String, field: String): EditText {
@@ -1217,13 +1293,13 @@ class MainActivity : ComponentActivity() {
         // Do not mix in separately-created dutySchedules or unrelated duties.
         currentWorkspace = "Assigned Driver Groups"
         renderShell("MY ASSIGNED DUTIES", "Only duty groups assigned to your driver account by Admin.", true)
-        renderAssignedDutyGroups(body)
+        renderAssignedDutyGroups(body, onlyCurrentDriver = true)
         body.addView(space(8))
         body.addView(dutyOutlineButton("← BACK TO DRIVER WORKSPACE") { renderHome() },
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
-    private fun renderAssignedDutyGroups(container: LinearLayout) {
+    private fun renderAssignedDutyGroups(container: LinearLayout, onlyCurrentDriver: Boolean = currentRole != "admin") {
         studentRosterListeners.forEach { it.remove() }
         studentRosterListeners.clear()
         val uid = auth.currentUser?.uid ?: return
@@ -1238,19 +1314,19 @@ class MainActivity : ComponentActivity() {
             "ahi_academy_morning", "ahi_academy_afternoon"
         )
         val progressCollection = db.collection("driverDutyProgress").document(uid).collection("groups")
-        val groupQuery = if (currentRole == "admin") db.collection("dutyGroupControls").get()
+        val groupQuery = if (currentRole == "admin" && !onlyCurrentDriver) db.collection("dutyGroupControls").get()
             else db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
         groupQuery.addOnSuccessListener { groups ->
                 val assigned = groups.documents
                     .mapNotNull { doc ->
                         val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
-                        val belongsToAccount = currentRole == "admin" || doc.getString("driverUid") == uid
+                        val belongsToAccount = !onlyCurrentDriver && currentRole == "admin" || doc.getString("driverUid") == uid
                         if (key !in canonicalKeys || !belongsToAccount) null else key to doc
                     }
                     .distinctBy { it.first }
                 if (assigned.isEmpty()) {
                     list.removeAllViews()
-                    list.addView(empty("No duties have been assigned to your driver account by Admin yet."))
+                    list.addView(empty(if (onlyCurrentDriver) "No duties are assigned to this account yet. Ask Admin to assign a group using this same signed-in account." else "No duty groups have been created yet."))
                     return@addOnSuccessListener
                 }
 
@@ -1265,59 +1341,90 @@ class MainActivity : ComponentActivity() {
                     )
                     list.removeAllViews()
 
-                    // Group filter chips: All plus one chip for each assigned institution/shift.
-                    var selectedGroupFilter: String? = null
+                    // Rounded vertical institution picker. Only the selected institution's shifts and roster are shown.
+                    val institutionOptions = listOf(
+                        "siet_college" to "SIET College",
+                        "anjuman_school" to "Anjuman School",
+                        "ahi_academy" to "AHI Academy for Women"
+                    )
+                    var selectedInstitution = "anjuman_school"
                     val groupCards = linkedMapOf<String, View>()
-                    val filterScroll = android.widget.HorizontalScrollView(this).apply {
-                        isHorizontalScrollBarEnabled = false
-                        clipToPadding = false
-                        setPadding(0, dp(2), 0, dp(8))
+                    val pickerCard = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), dp(8), dp(12), dp(8))
+                        background = GradientDrawable().apply {
+                            setColor(Color.WHITE)
+                            setStroke(dp(1), Color.rgb(209, 232, 218))
+                            cornerRadius = dp(20).toFloat()
+                        }
                     }
-                    val filterRow = LinearLayout(this).apply {
+                    val institutionScroll = android.widget.ScrollView(this).apply {
+                        isVerticalScrollBarEnabled = true
+                        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                        layoutParams = LinearLayout.LayoutParams(-1, dp(142))
+                    }
+                    val pickerHeader = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                     }
-                    filterScroll.addView(filterRow)
-                    fun refreshGroupFilter() {
+                    pickerHeader.addView(label("SELECT INSTITUTION", 10f, Color.rgb(69, 107, 87), true),
+                        LinearLayout.LayoutParams(0, -2, 1f))
+                    val up = dutyOutlineButton("▲") { institutionScroll.fullScroll(View.FOCUS_UP) }.apply { textSize = 10f }
+                    val down = dutyOutlineButton("▼") { institutionScroll.fullScroll(View.FOCUS_DOWN) }.apply { textSize = 10f }
+                    pickerHeader.addView(up, LinearLayout.LayoutParams(dp(42), dp(34)))
+                    pickerHeader.addView(space(4))
+                    pickerHeader.addView(down, LinearLayout.LayoutParams(dp(42), dp(34)))
+                    pickerCard.addView(pickerHeader)
+                    val institutionRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    institutionScroll.addView(institutionRows)
+                    val institutionButtons = linkedMapOf<String, TextView>()
+                    fun refreshInstitutionPicker() {
                         groupCards.forEach { (groupKey, view) ->
-                            view.visibility = if (selectedGroupFilter == null || selectedGroupFilter == groupKey) View.VISIBLE else View.GONE
+                            val institutionKey = when {
+                                groupKey.startsWith("siet_college") -> "siet_college"
+                                groupKey.startsWith("anjuman_school") -> "anjuman_school"
+                                groupKey.startsWith("ahi_academy") -> "ahi_academy"
+                                else -> ""
+                            }
+                            view.visibility = if (institutionKey == selectedInstitution) View.VISIBLE else View.GONE
                         }
-                        for (i in 0 until filterRow.childCount) {
-                            val chip = filterRow.getChildAt(i) as? TextView ?: continue
-                            val isSelected = if (i == 0) selectedGroupFilter == null else ordered.getOrNull(i - 1)?.first == selectedGroupFilter
-                            chip.setTextColor(if (isSelected) Color.WHITE else Color.rgb(6, 78, 59))
-                            chip.background = GradientDrawable().apply {
-                                setColor(if (isSelected) Color.rgb(4, 120, 87) else Color.WHITE)
-                                setStroke(dp(1), Color.rgb(110, 231, 183))
-                                cornerRadius = dp(28).toFloat()
+                        institutionButtons.forEach { (key, button) ->
+                            val selected = key == selectedInstitution
+                            button.setTextColor(if (selected) Color.WHITE else Color.rgb(6, 78, 59))
+                            button.background = GradientDrawable().apply {
+                                setColor(if (selected) Color.rgb(4, 120, 87) else Color.rgb(245, 250, 247))
+                                setStroke(dp(1), Color.rgb(209, 232, 218))
+                                cornerRadius = dp(16).toFloat()
                             }
                         }
                     }
-                    fun addFilterChip(title: String, filterKey: String?) {
-                        val chip = TextView(this).apply {
-                            text = title
-                            textSize = 13f
+                    institutionOptions.forEach { (key, title) ->
+                        val option = TextView(this).apply {
+                            text = (if (key == "anjuman_school") "▸  " else "     ") + title
+                            textSize = 14f
                             typeface = Typeface.DEFAULT_BOLD
-                            gravity = Gravity.CENTER
-                            setPadding(dp(18), dp(13), dp(18), dp(13))
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(dp(14), dp(13), dp(14), dp(13))
                             setOnClickListener {
-                                selectedGroupFilter = filterKey
-                                refreshGroupFilter()
+                                selectedInstitution = key
+                                institutionOptions.forEach { (otherKey, otherTitle) ->
+                                    institutionButtons[otherKey]?.text = (if (otherKey == key) "▸  " else "     ") + otherTitle
+                                }
+                                refreshInstitutionPicker()
                             }
                         }
-                        filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(54)).apply {
-                            rightMargin = dp(8)
+                        institutionButtons[key] = option
+                        institutionRows.addView(option, LinearLayout.LayoutParams(-1, dp(46)).apply {
+                            bottomMargin = dp(4)
                         })
                     }
-                    addFilterChip("All", null)
-                    ordered.forEach { (filterKey, filterGroup) ->
-                        addFilterChip(filterGroup.getString("dutyTitle") ?: filterKey, filterKey)
-                    }
-                    list.addView(filterScroll, LinearLayout.LayoutParams(-1, -2))
+                    pickerCard.addView(institutionScroll)
+                    list.addView(pickerCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
                     ordered.forEachIndexed { index, (key, group) ->
                         val groupCard = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(10), dp(10), dp(10), dp(10)) }
                         groupCards[key] = groupCard
+                        groupCard.visibility = View.GONE
                         groupCard.tag = key
                         groupCard.alpha = if (progress[key]?.getBoolean("completed") == true) 0.68f else 1f
                         groupCard.setOnLongClickListener {
@@ -1330,11 +1437,22 @@ class MainActivity : ComponentActivity() {
                                 true
                             }
                         }
-                        val completed = progress[key]?.getBoolean("completed") == true
+                        var completed = progress[key]?.getBoolean("completed") == true
                         val groupEnabled = group.getBoolean("enabled") == true
-                        groupCard.addView(label(group.getString("dutyTitle") ?: key, 15f, gold, true))
+                        val finishDutySlot = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                        }
+                        val groupHeadingRow = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                        }
+                        groupHeadingRow.addView(label(group.getString("dutyTitle") ?: key, 15f, gold, true),
+                            LinearLayout.LayoutParams(0, -2, 1f))
+                        groupHeadingRow.addView(finishDutySlot, LinearLayout.LayoutParams(0, -2, 1f))
+                        groupCard.addView(groupHeadingRow)
                         groupCard.addView(label("HOLD & DRAG  •  DUTY ${index + 1}", 10f, Color.rgb(69, 107, 87), true))
-                        groupCard.addView(label(
+                        val groupStatusLabel = label(
                             when {
                                 completed -> "DUTY COMPLETED"
                                 groupEnabled -> "DUTY ON"
@@ -1343,10 +1461,12 @@ class MainActivity : ComponentActivity() {
                             11f,
                             if (completed) Color.rgb(69, 107, 87) else if (groupEnabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45),
                             true
-                        ))
-                        if (completed) {
-                            groupCard.addView(label("Completed duties are faded and moved below active duties.", 11f, Color.rgb(69, 107, 87)))
-                        } else if (!groupEnabled) {
+                        )
+                        groupCard.addView(groupStatusLabel)
+                        val completionHint = label("Completed duties are faded and moved below active duties.", 11f, Color.rgb(69, 107, 87))
+                        completionHint.visibility = if (completed) View.VISIBLE else View.GONE
+                        groupCard.addView(completionHint)
+                        if (!completed && !groupEnabled) {
                             groupCard.addView(label("This group is switched off by Admin. Contact Admin to enable it.", 11f, Color.rgb(69, 107, 87)))
                         }
 
@@ -1355,9 +1475,10 @@ class MainActivity : ComponentActivity() {
                         if (!groupEnabled && !completed) roster.addView(label("This duty is OFF. Student actions are hidden until Admin turns it ON.", 10f, Color.rgb(190, 35, 45), true))
                         val cardParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
                         list.addView(groupCard, cardParams)
-                        refreshGroupFilter()
+                        refreshInstitutionPicker()
 
-                        if (!groupEnabled || completed) return@forEachIndexed
+                        // Keep real student records visible on Admin Home even when a shift is OFF or completed.
+                        // Only interactive actions are disabled for inactive duties.
                         studentRosterListeners.add(group.reference.collection("students").addSnapshotListener { students, studentError ->
                             if (studentError != null) {
                                 roster.removeAllViews()
@@ -1376,6 +1497,26 @@ class MainActivity : ComponentActivity() {
                                             student.getString("dropAddress").orEmpty().trim()
                                         ).joinToString("|")
                                     }
+                                // A saved completion flag is valid only while every currently active student
+                                // is actually dropped off. New/changed rosters must reopen the duty.
+                                val allDropped = activeStudents.isNotEmpty() && activeStudents.all { student ->
+                                    val status = student.getString("dropStatus")
+                                    status.equals("Arrived", true) || status.equals("Dropped off", true)
+                                }
+                                if (completed && !allDropped) {
+                                    completed = false
+                                    groupCard.alpha = 1f
+                                    groupStatusLabel.text = if (groupEnabled) "DUTY ON" else "DUTY OFF • Contact Admin to enable"
+                                    groupStatusLabel.setTextColor(if (groupEnabled) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
+                                    completionHint.visibility = View.GONE
+                                    progressCollection.document(key).set(mapOf(
+                                        "completed" to false,
+                                        "completedAt" to com.google.firebase.firestore.FieldValue.delete(),
+                                        "sortOrder" to (progress[key]?.getLong("sortOrder")?.toInt() ?: index),
+                                        "updatedAt" to Timestamp.now()
+                                    ), com.google.firebase.firestore.SetOptions.merge())
+                                        .addOnFailureListener { e -> toast("Stale duty completion reset failed: " + e.localizedMessage) }
+                                }
                                 roster.addView(label("${activeStudents.size}/10 STUDENTS", 10f, Color.rgb(69, 107, 87), true))
                                 if (activeStudents.isEmpty()) {
                                     roster.addView(label("No students added to this group yet. Admin can add students or import existing schedules.", 11f, Color.rgb(69, 107, 87)))
@@ -1426,12 +1567,59 @@ class MainActivity : ComponentActivity() {
                                     cardHeader.addView(timeChip)
                                     row.addView(cardHeader)
                                     row.addView(space(12))
-                                    row.addView(label(studentName, 22f, Color.rgb(15, 23, 42), true))
-                                    row.addView(space(2))
+                                    val studentTitleRow = LinearLayout(this).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        gravity = Gravity.CENTER_VERTICAL
+                                    }
+                                    studentTitleRow.addView(label(studentName, 20f, Color.rgb(15, 23, 42), true),
+                                        LinearLayout.LayoutParams(0, -2, 1f))
+                                    studentTitleRow.addView(dutyOutlineButton("✎ EDIT") {
+                                        val editLayout = LinearLayout(this).apply {
+                                            orientation = LinearLayout.VERTICAL
+                                            setPadding(dp(8), dp(4), dp(8), dp(4))
+                                        }
+                                        val editName = input("Student name").apply { setText(studentName) }
+                                        val editParent = input("Parent / guardian name").apply { setText(student.getString("parentName").orEmpty()) }
+                                        val editPhone = input("Parent phone").apply { setText(student.getString("parentPhone").orEmpty()) }
+                                        val editPickup = input("Pickup address").apply { setText(student.getString("pickupAddress").orEmpty()) }
+                                        val editDrop = input("Drop address").apply { setText(student.getString("dropAddress").orEmpty()) }
+                                        listOf(editName, editParent, editPhone, editPickup, editDrop).forEach { editLayout.addView(it); editLayout.addView(space(5)) }
+                                        AlertDialog.Builder(this).setTitle("Edit $studentName").setView(editLayout)
+                                            .setNegativeButton("Cancel", null)
+                                            .setPositiveButton("Save") { _, _ ->
+                                                val newName = editName.text.toString().trim()
+                                                if (newName.isBlank()) toast("Student name is required.")
+                                                else student.reference.update(mapOf(
+                                                    "studentName" to newName,
+                                                    "parentName" to editParent.text.toString().trim(),
+                                                    "parentPhone" to editPhone.text.toString().trim(),
+                                                    "pickupAddress" to editPickup.text.toString().trim(),
+                                                    "dropAddress" to editDrop.text.toString().trim(),
+                                                    "updatedAt" to Timestamp.now()
+                                                )).addOnSuccessListener { toast("Student details updated.") }
+                                                    .addOnFailureListener { e -> toast("Student update failed: " + e.localizedMessage) }
+                                            }.show()
+                                    }.apply { textSize = 9f }, LinearLayout.LayoutParams(dp(72), dp(34)))
+                                    row.addView(studentTitleRow)
+                                    val parentName = student.getString("parentName").orEmpty()
+                                    val parentPhone = student.getString("parentPhone").orEmpty()
                                     row.addView(label(
-                                        student.getString("homeAddress").orEmpty().ifBlank { student.getString("pickupAddress").orEmpty() } +
-                                            " → " + student.getString("schoolAddress").orEmpty().ifBlank { student.getString("dropAddress").orEmpty() },
-                                        14f, Color.rgb(51, 65, 85), true
+                                        if (parentName.isBlank() && parentPhone.isBlank()) "⚠ Missing parent details"
+                                        else "Parent: " + parentName.ifBlank { "Not added" } + " • " + parentPhone.ifBlank { "No phone" },
+                                        12f,
+                                        if (parentPhone.isBlank()) Color.rgb(180, 83, 9) else Color.rgb(51, 65, 85),
+                                        true
+                                    ))
+                                    row.addView(space(4))
+                                    row.addView(label(
+                                        "Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Time not set" } +
+                                            " • " + student.getString("pickupAddress").orEmpty().ifBlank { "Location not set" },
+                                        13f, Color.rgb(51, 65, 85), true
+                                    ))
+                                    row.addView(label(
+                                        "Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Time not set" } +
+                                            " • " + student.getString("dropAddress").orEmpty().ifBlank { "Location not set" },
+                                        13f, Color.rgb(51, 65, 85), true
                                     ))
                                     val progressPanel = card().apply {
                                         setBackgroundColor(Color.rgb(236, 253, 245))
@@ -1553,7 +1741,8 @@ class MainActivity : ComponentActivity() {
                                         isChecked = currentAttendance.equals("Present", true)
                                         setTextColor(if (isChecked) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                                     }
-                                    presentSwitch.setOnCheckedChangeListener { _, isPresent ->
+                                    lateinit var attendanceChangeListener: android.widget.CompoundButton.OnCheckedChangeListener
+                                    attendanceChangeListener = android.widget.CompoundButton.OnCheckedChangeListener { _, isPresent ->
                                         presentSwitch.isEnabled = false
                                         val status = if (isPresent) "Present" else "Absent"
                                         student.reference.update(mapOf(
@@ -1571,10 +1760,11 @@ class MainActivity : ComponentActivity() {
                                             presentSwitch.isChecked = !isPresent
                                             presentSwitch.setTextColor(if (!isPresent) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                                             presentSwitch.isEnabled = true
-                                            presentSwitch.setOnCheckedChangeListener { _, next -> presentSwitch.isChecked = next }
+                                            presentSwitch.setOnCheckedChangeListener(attendanceChangeListener)
                                             toast("Attendance update failed: " + e.localizedMessage)
                                         }
                                     }
+                                    presentSwitch.setOnCheckedChangeListener(attendanceChangeListener)
                                     attendance.addView(presentSwitch, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     attendance.addView(dutyOutlineButton("LEAVE") {
                                         student.reference.update(mapOf(
@@ -1644,35 +1834,63 @@ class MainActivity : ComponentActivity() {
                                     slidePanel.addView(slideLabel, android.widget.FrameLayout.LayoutParams(-1, dp(68)))
                                     if (journeyStage >= 4) slideSeek.isEnabled = false
                                     row.addView(slidePanel, LinearLayout.LayoutParams(-1, dp(68)))
+                                    if (!groupEnabled || completed) {
+                                        row.alpha = 0.62f
+                                        setViewTreeEnabled(row, false)
+                                        row.addView(label(if (completed) "Duty completed • student actions are read-only" else "Duty OFF • student actions are disabled until enabled", 10f, Color.rgb(180, 83, 9), true))
+                                    }
                                     roster.addView(row)
                                     roster.addView(space(3))
                                 }
 
-                                val allDropped = activeStudents.isNotEmpty() &&
-                                    activeStudents.all { student ->
-                                        val status = student.getString("dropStatus")
-                                        status.equals("Arrived", true) || status.equals("Dropped off", true)
-                                    }
+                                finishDutySlot.removeAllViews()
                                 if (!completed) {
-                                    roster.addView(dutyOutlineButton(
-                                        if (allDropped) "COMPLETE THIS DUTY" else "COMPLETE AFTER ALL STUDENTS DROPPED OFF"
+                                    finishDutySlot.addView(dutyOutlineButton(
+                                        if (allDropped) "FINISH DUTY" else "FINISH DUTY • DROP ALL"
                                     ) {
                                         if (!allDropped) {
                                             toast("Complete each student's drop-off first.")
                                         } else {
-                                            progressCollection.document(key).set(mapOf(
-                                                "completed" to true,
-                                                "completedAt" to Timestamp.now(),
-                                                "sortOrder" to index,
-                                                "updatedAt" to Timestamp.now()
-                                            ), com.google.firebase.firestore.SetOptions.merge())
-                                                .addOnSuccessListener {
-                                                    logDutyHistory(key, "DUTY_COMPLETED", status = "All students dropped off; duty completed")
-                                                    toast("Duty completed: " + (group.getString("dutyTitle") ?: key)); showDriverDutySchedules()
-                                                }
-                                                .addOnFailureListener { e -> toast("Could not complete duty: " + e.localizedMessage) }
+                                            AlertDialog.Builder(this)
+                                                .setTitle("Finish this duty?")
+                                                .setMessage("All active students are marked dropped off. Confirm completion of this group duty.")
+                                                .setNegativeButton("CANCEL", null)
+                                                .setPositiveButton("FINISH DUTY") { _, _ ->
+                                                    progressCollection.document(key).set(mapOf(
+                                                        "completed" to true,
+                                                        "completedAt" to Timestamp.now(),
+                                                        "sortOrder" to index,
+                                                        "updatedAt" to Timestamp.now()
+                                                    ), com.google.firebase.firestore.SetOptions.merge())
+                                                        .addOnSuccessListener {
+                                                            logDutyHistory(key, "DUTY_COMPLETED", status = "All students dropped off; duty completed")
+                                                            toast("Duty completed: " + (group.getString("dutyTitle") ?: key)); showDriverDutySchedules()
+                                                        }
+                                                        .addOnFailureListener { e -> toast("Could not complete duty: " + e.localizedMessage) }
+                                                }.show()
                                         }
                                     }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(38)))
+                                } else if (currentRole == "admin") {
+                                    finishDutySlot.addView(dutyOutlineButton("REOPEN DUTY") {
+                                        AlertDialog.Builder(this)
+                                            .setTitle("Reopen completed duty?")
+                                            .setMessage("This restores student controls while preserving the existing roster and parent links.")
+                                            .setNegativeButton("CANCEL", null)
+                                            .setPositiveButton("REOPEN") { _, _ ->
+                                                progressCollection.document(key).set(mapOf(
+                                                    "completed" to false,
+                                                    "completedAt" to com.google.firebase.firestore.FieldValue.delete(),
+                                                    "sortOrder" to index,
+                                                    "updatedAt" to Timestamp.now()
+                                                ), com.google.firebase.firestore.SetOptions.merge())
+                                                    .addOnSuccessListener {
+                                                        logDutyHistory(key, "DUTY_REOPENED", status = "Admin reopened completed duty")
+                                                        toast("Duty reopened.")
+                                                        renderHome()
+                                                    }
+                                                    .addOnFailureListener { e -> toast("Could not reopen duty: " + e.localizedMessage) }
+                                            }.show()
+                                    }, LinearLayout.LayoutParams(-1, dp(38)))
                                 }
                         })
                     }
@@ -1718,6 +1936,13 @@ class MainActivity : ComponentActivity() {
                 list.removeAllViews()
                 list.addView(empty("Unable to load Admin-assigned duties: " + e.localizedMessage))
             }
+    }
+
+    private fun setViewTreeEnabled(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) setViewTreeEnabled(view.getChildAt(index), enabled)
+        }
     }
 
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
@@ -2941,7 +3166,8 @@ class MainActivity : ComponentActivity() {
                     if (changedAt == 0L) return@forEach
                     val child = doc.getString("studentName") ?: "Your child"
                     val event = when {
-                        drop.equals("Dropped off", true) -> "school/destination reached"
+                        drop.equals("Arrived", true) || drop.equals("Dropped off", true) -> "school/destination reached"
+                        pickup.equals("En Route", true) -> "child is en route to destination"
                         pickup.equals("Child onboard", true) -> "child onboard"
                         pickup.equals("Pickup arrived", true) -> "driver arrived at pickup"
                         else -> return@forEach

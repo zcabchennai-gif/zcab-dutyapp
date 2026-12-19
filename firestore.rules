@@ -23,7 +23,9 @@ service cloud.firestore {
     }
 
     function isActiveDriver(uid) {
-      return approvedUser(uid, ['driver']);
+      return approvedUser(uid, ['driver'])
+        || (approvedUser(uid, ['admin'])
+          && get(/databases/$(database)/documents/users/$(uid)).data.driverEnabled == true);
     }
 
     function activeAccount() {
@@ -207,13 +209,14 @@ service cloud.firestore {
         && request.auth.uid == driverUid
         && isActiveDriver(driverUid)
         && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == driverUid
-        && request.resource.data.keys().hasOnly(['completed', 'completedAt', 'sortOrder', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['completed', 'completedAt', 'assignedAt', 'sortOrder', 'updatedAt'])
         && request.resource.data.keys().hasAll(['completed', 'sortOrder', 'updatedAt'])
         && request.resource.data.completed is bool
         && request.resource.data.sortOrder is int
         && request.resource.data.sortOrder >= 0
         && request.resource.data.updatedAt is timestamp
-        && (!request.resource.data.keys().hasAny(['completedAt']) || request.resource.data.completedAt is timestamp);
+        && (!request.resource.data.keys().hasAny(['completedAt']) || request.resource.data.completedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['assignedAt']) || request.resource.data.assignedAt is timestamp);
       allow delete: if isAdmin();
     }
 

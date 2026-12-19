@@ -1,5 +1,5 @@
 name: Z-CAB V9 Phase A Android APK
-run-name: Z-CAB V9.4 APK • ${{ github.ref_name }}
+run-name: Z-CAB V9.8 APK • ${{ github.ref_name }}
 
 on:
   push:
@@ -17,6 +17,7 @@ on:
       - feature/zcab-v9-2-one-page-home
       - feature/zcab-v9-3-all-in-one-home
       - feature/zcab-v9-4-scrollable-assigned-groups-admin-home
+      - feature/zcab-v9-5-admin-glass-home
   pull_request:
     branches:
       - main
@@ -45,12 +46,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Run Phase A unit tests (Asia/Kolkata)
         env:
@@ -65,9 +66,9 @@ jobs:
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/zcab-apk-badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee /tmp/zcab-apk-badging.txt
           grep -F "package: name='com.zcab.app'" /tmp/zcab-apk-badging.txt
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           echo "## V9 Phase A APK verification" >> "$GITHUB_STEP_SUMMARY"
           echo "- APK exists and is non-empty." >> "$GITHUB_STEP_SUMMARY"
           echo "- Package ID: com.zcab.app" >> "$GITHUB_STEP_SUMMARY"
@@ -76,7 +77,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: zcab-v9-phase-a-debug-apk
+          name: zcab-v9-8-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
