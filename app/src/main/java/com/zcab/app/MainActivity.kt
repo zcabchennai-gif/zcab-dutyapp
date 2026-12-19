@@ -1870,6 +1870,27 @@ class MainActivity : ComponentActivity() {
                                                 }.show()
                                         }
                                     }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(38)))
+                                } else if (currentRole == "admin") {
+                                    finishDutySlot.addView(dutyOutlineButton("REOPEN DUTY") {
+                                        AlertDialog.Builder(this)
+                                            .setTitle("Reopen completed duty?")
+                                            .setMessage("This restores student controls while preserving the existing roster and parent links.")
+                                            .setNegativeButton("CANCEL", null)
+                                            .setPositiveButton("REOPEN") { _, _ ->
+                                                progressCollection.document(key).set(mapOf(
+                                                    "completed" to false,
+                                                    "completedAt" to com.google.firebase.firestore.FieldValue.delete(),
+                                                    "sortOrder" to index,
+                                                    "updatedAt" to Timestamp.now()
+                                                ), com.google.firebase.firestore.SetOptions.merge())
+                                                    .addOnSuccessListener {
+                                                        logDutyHistory(key, "DUTY_REOPENED", status = "Admin reopened completed duty")
+                                                        toast("Duty reopened.")
+                                                        renderHome()
+                                                    }
+                                                    .addOnFailureListener { e -> toast("Could not reopen duty: " + e.localizedMessage) }
+                                            }.show()
+                                    }, LinearLayout.LayoutParams(-1, dp(38)))
                                 }
                         })
                     }
