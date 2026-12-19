@@ -1496,7 +1496,11 @@ class MainActivity : ComponentActivity() {
                                             student.getString("pickupAddress").orEmpty().trim(),
                                             student.getString("dropAddress").orEmpty().trim()
                                         ).joinToString("|")
-                                    }
+                                    }.sortedWith(compareBy<com.google.firebase.firestore.DocumentSnapshot>(
+                                        { it.getLong("sortOrder") ?: Long.MAX_VALUE },
+                                        { it.getString("pickupTime") ?: "" },
+                                        { it.getString("studentName") ?: "" }
+                                    ))
                                 // A saved completion flag is valid only while every currently active student
                                 // is actually dropped off. New/changed rosters must reopen the duty.
                                 val allDropped = activeStudents.isNotEmpty() && activeStudents.all { student ->
@@ -1525,6 +1529,17 @@ class MainActivity : ComponentActivity() {
                                     val row = card().apply {
                                         setPadding(dp(16), dp(16), dp(16), dp(16))
                                         elevation = dp(2).toFloat()
+                                        tag = student.id
+                                        setOnLongClickListener {
+                                            if (!groupEnabled || completed) {
+                                                toast("Only active duties can be reordered.")
+                                                true
+                                            } else {
+                                                val clip = android.content.ClipData.newPlainText("zcab-student-id", student.id)
+                                                it.startDragAndDrop(clip, View.DragShadowBuilder(it), it, 0)
+                                                true
+                                            }
+                                        }
                                     }
                                     val studentName = student.getString("studentName") ?: "Student"
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
@@ -1839,8 +1854,42 @@ class MainActivity : ComponentActivity() {
                                         setViewTreeEnabled(row, false)
                                         row.addView(label(if (completed) "Duty completed • student actions are read-only" else "Duty OFF • student actions are disabled until enabled", 10f, Color.rgb(180, 83, 9), true))
                                     }
-                                    roster.addView(row)
+                                    roster.addView(row, LinearLayout.LayoutParams(-1, -2))
                                     roster.addView(space(3))
+                                }
+                                // Student stop order: hold a student card and drop it at the desired position.
+                                roster.setOnDragListener { _, event ->
+                                    when (event.action) {
+                                        android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.label == "zcab-student-id"
+                                        android.view.DragEvent.ACTION_DRAG_LOCATION -> true
+                                        android.view.DragEvent.ACTION_DROP -> {
+                                            if (!groupEnabled || completed) return@setOnDragListener false
+                                            val dragged = event.localState as? View ?: return@setOnDragListener false
+                                            val from = roster.indexOfChild(dragged)
+                                            val studentRows = (0 until roster.childCount).map { roster.getChildAt(it) }.filter { it.tag is String }
+                                            val toRow = studentRows.firstOrNull { event.y < it.top + it.height / 2f }
+                                            val target = if (toRow == null) studentRows.lastIndex else studentRows.indexOf(toRow)
+                                            if (from >= 0 && target >= 0 && from != target) {
+                                                val moving = studentRows[from]
+                                                roster.removeView(moving)
+                                                val refreshedRows = (0 until roster.childCount).map { roster.getChildAt(it) }.filter { it.tag is String }
+                                                val insertAt = if (target >= refreshedRows.size) roster.childCount else roster.indexOfChild(refreshedRows[target])
+                                                roster.addView(moving, insertAt)
+                                                val batch = db.batch()
+                                                val reordered = (0 until roster.childCount).map { roster.getChildAt(it) }.filter { it.tag is String }
+                                                reordered.forEachIndexed { order, view ->
+                                                    val studentId = view.tag as String
+                                                    batch.update(group.reference.collection("students").document(studentId),
+                                                        mapOf("sortOrder" to order, "updatedAt" to Timestamp.now()))
+                                                }
+                                                batch.commit().addOnFailureListener { e -> toast("Student stop order could not be saved: " + e.localizedMessage) }
+                                            }
+                                            true
+                                        }
+                                        android.view.DragEvent.ACTION_DRAG_ENDED -> true
+                                        else -> true
+                                    }
+                                }
                                 }
 
                                 finishDutySlot.removeAllViews()
