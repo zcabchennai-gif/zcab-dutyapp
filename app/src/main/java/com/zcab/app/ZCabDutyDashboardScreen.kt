@@ -67,11 +67,12 @@ data class ZCabTripItem(
     val update: String
 )
 
-data class ZCabDutyGroupItem(val key: String, val title: String, val subtitle: String, val enabled: Boolean)
+data class ZCabDutyGroupItem(val key: String, val title: String, val subtitle: String, val enabled: Boolean, val driverUid: String = "")
 
 @Composable
 fun ZCabDutyDashboardScreen(
     userName: String,
+    currentUserUid: String,
     driverId: String,
     userRole: String,
     isAdmin: Boolean,
@@ -80,7 +81,7 @@ fun ZCabDutyDashboardScreen(
     users: List<ZCabUserItem>,
     trips: List<ZCabTripItem>,
     assignedDutyGroups: List<ZCabDutyGroupItem>,
-    onRenderHomeDutyGroups: (LinearLayout) -> Unit,
+    onRenderHomeDutyGroups: (LinearLayout, Boolean) -> Unit,
     onToggleDuty: (Boolean) -> Unit,
     onOpenMap: () -> Unit,
     onOpenDriverMap: () -> Unit,
@@ -332,7 +333,7 @@ fun ZCabDutyDashboardScreen(
                     factory = { context ->
                         LinearLayout(context).apply {
                             orientation = android.widget.LinearLayout.VERTICAL
-                            onRenderHomeDutyGroups(this)
+                            onRenderHomeDutyGroups(this, false)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -474,7 +475,7 @@ fun ZCabDutyDashboardScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricCard("ASSIGNED GROUPS", assignedDutyGroups.size.toString(), "Your duty groups", Modifier.weight(1f))
+                    MetricCard("ASSIGNED GROUPS", assignedDutyGroups.count { it.driverUid == currentUserUid }.toString(), "Assigned to this account", Modifier.weight(1f))
                     MetricCard("DUTY STATUS", if (isDutyOn) "ON" else "OFF", "GPS follows duty state", Modifier.weight(1f))
                 }
                 SectionTitle("DRIVER QUICK ACTIONS", "Big buttons for everyday work")
@@ -492,7 +493,7 @@ fun ZCabDutyDashboardScreen(
                     factory = { context ->
                         LinearLayout(context).apply {
                             orientation = android.widget.LinearLayout.VERTICAL
-                            onRenderHomeDutyGroups(this)
+                            onRenderHomeDutyGroups(this, true)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
