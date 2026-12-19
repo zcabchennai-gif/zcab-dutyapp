@@ -643,6 +643,7 @@ class MainActivity : ComponentActivity() {
                     onOpenBookingApprovals = { renderBookingApprovals() },
                     onOpenUserApprovals = { renderUserApprovals() },
                     onManageDutyGroups = { renderDutyManagement() },
+                    onOpenAllGroupsStudents = { renderAllGroupsAndStudents() },
                     onAllTrips = {
                         currentWorkspace = "Admin"
                         renderShell("All cloud trips", "Admin trip monitoring and management.", true)
@@ -668,6 +669,40 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun renderAllGroupsAndStudents() {
+        if (currentRole != "admin") {
+            toast("Admin access required.")
+            return
+        }
+        currentWorkspace = "All groups & students"
+        renderShell("ALL GROUPS & STUDENTS", "Manage institutions • student roster and daily operations.", true)
+
+        val accountCard = card()
+        accountCard.addView(label("ADMIN + DRIVER ACCESS", 13f, Color.rgb(4, 120, 87), true))
+        val myDriverId = auth.currentUser?.uid?.let { uid ->
+            db.collection("users").document(uid).get().addOnSuccessListener { profile ->
+                val id = profile.getString("driverId").orEmpty().ifBlank { "Not assigned" }
+                // The account identity is shown immediately; the live profile value fills in when loaded.
+                accountCard.removeViewAt(1.coerceAtMost(accountCard.childCount - 1))
+                accountCard.addView(label("Driver ID: $id", 12f, Color.rgb(69, 107, 87)))
+            }
+        }
+        accountCard.addView(label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87)))
+        body.addView(accountCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+
+        val add = button("+ ADD / MANAGE INSTITUTION & DUTIES")
+        add.setOnClickListener { renderDutyManagement() }
+        body.addView(add, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(8))
+
+        // Reuse the existing Admin-wide Firestore roster renderer: all six institution shifts,
+        // live student records, attendance, parent contact, pickup/drop details and edit actions.
+        renderAssignedDutyGroups(body, onlyCurrentDriver = false)
+        body.addView(space(8))
+        body.addView(dutyOutlineButton("← BACK TO ADMIN HOME") { renderHome() },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun renderDutyManagement() {
