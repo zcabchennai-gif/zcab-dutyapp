@@ -1889,6 +1889,7 @@ class MainActivity : ComponentActivity() {
                                         android.view.DragEvent.ACTION_DRAG_ENDED -> true
                                         else -> true
                                     }
+                                }
 
                                 finishDutySlot.removeAllViews()
                                 if (!completed) {
