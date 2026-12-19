@@ -360,15 +360,28 @@ fun ZCabDutyDashboardScreen(
                         }
                     }
                 }
+                // Integrated owner workspace: show the live Admin-wide institution selector and student roster
+                // directly on Home, while retaining the dashboard's duty controls and quick actions below.
+                SectionTitle("ALL GROUPS & STUDENTS", "Manage institutions • student roster and daily operations")
+                AndroidView(
+                    factory = { context ->
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            onRenderHomeDutyGroups(this, false)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp)
+                )
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("ADMIN CONTROL", color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        Text("ADMIN CONTROL", color = if (isNightMode) Color(0xFFF1F5F9) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
                         Text("Quick access • no long dashboard sections", color = ZCabMuted, fontSize = 10.sp)
                     }
                     TextButton(onClick = onManageDutyGroups) { Text("+ ASSIGN DUTIES", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black) }
                 }
                 ActionGrid(listOf(
-                    ActionItem("All groups & students", "Manage institutions", "▦", onOpenAllGroupsStudents),
                     ActionItem("Live tracking", "Active vehicles", "⌖", onAllTrips),
                     ActionItem("Approvals", "$pending pending", "✓", onOpenUserApprovals),
                     ActionItem("Bookings", "Review requests", "▤", onOpenBookingApprovals),
