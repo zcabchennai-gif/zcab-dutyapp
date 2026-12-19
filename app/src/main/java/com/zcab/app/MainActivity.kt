@@ -1005,9 +1005,12 @@ class MainActivity : ComponentActivity() {
             }.show()
         }
         body.addView(assign, LinearLayout.LayoutParams(-1, dp(48)))
-        db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
+        db.collection("users").whereIn("role", listOf("driver", "admin")).get().addOnSuccessListener { snap ->
             driverOptions.clear()
-            snap.documents.filter { d -> d.exists() && d.getString("role") == "driver" && d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false }.map { d -> AccountOption(d.getString("uid") ?: d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", "driver") }.also { driverOptions.addAll(it) }
+            snap.documents.filter { d ->
+                d.exists() && d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false &&
+                    (d.getString("role") == "driver" || (d.getString("role") == "admin" && d.getBoolean("driverEnabled") == true))
+            }.map { d -> AccountOption(d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", d.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver") }.also { driverOptions.addAll(it) }
             groupRef.get().addOnSuccessListener { doc ->
                 val uid = doc.getString("driverUid")
                 chosenDriver = driverOptions.firstOrNull { it.uid == uid }
@@ -1681,7 +1684,7 @@ class MainActivity : ComponentActivity() {
                                         isChecked = currentAttendance.equals("Present", true)
                                         setTextColor(if (isChecked) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                                     }
-                                    presentSwitch.setOnCheckedChangeListener { _, isPresent ->
+                                    val attendanceChangeListener = android.widget.CompoundButton.OnCheckedChangeListener { _, isPresent ->
                                         presentSwitch.isEnabled = false
                                         val status = if (isPresent) "Present" else "Absent"
                                         student.reference.update(mapOf(
@@ -1699,10 +1702,11 @@ class MainActivity : ComponentActivity() {
                                             presentSwitch.isChecked = !isPresent
                                             presentSwitch.setTextColor(if (!isPresent) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                                             presentSwitch.isEnabled = true
-                                            presentSwitch.setOnCheckedChangeListener { _, next -> presentSwitch.isChecked = next }
+                                            presentSwitch.setOnCheckedChangeListener(attendanceChangeListener)
                                             toast("Attendance update failed: " + e.localizedMessage)
                                         }
                                     }
+                                    presentSwitch.setOnCheckedChangeListener(attendanceChangeListener)
                                     attendance.addView(presentSwitch, LinearLayout.LayoutParams(0, dp(28), 1f))
                                     attendance.addView(dutyOutlineButton("LEAVE") {
                                         student.reference.update(mapOf(
