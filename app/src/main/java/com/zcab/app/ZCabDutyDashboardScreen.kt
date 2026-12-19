@@ -329,7 +329,8 @@ fun ZCabDutyDashboardScreen(
 
                 SectionTitle("ADMIN HOME", "Your complete fleet control centre")
 
-                // Admin performance snapshot: every number comes from existing Firebase-backed inputs.                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                // Admin performance snapshot: every number comes from existing Firebase-backed inputs.
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     MetricCard("PENDING", pending.toString(), "Accounts to review", Modifier.weight(1f))
                     MetricCard("CLOUD TRIPS", trips.size.toString(), "Journey records", Modifier.weight(1f))
                 }
