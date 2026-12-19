@@ -1439,7 +1439,18 @@ class MainActivity : ComponentActivity() {
                         }
                         var completed = progress[key]?.getBoolean("completed") == true
                         val groupEnabled = group.getBoolean("enabled") == true
-                        groupCard.addView(label(group.getString("dutyTitle") ?: key, 15f, gold, true))
+                        val finishDutySlot = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                        }
+                        val groupHeadingRow = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                        }
+                        groupHeadingRow.addView(label(group.getString("dutyTitle") ?: key, 15f, gold, true),
+                            LinearLayout.LayoutParams(0, -2, 1f))
+                        groupHeadingRow.addView(finishDutySlot, LinearLayout.LayoutParams(0, -2, 1f))
+                        groupCard.addView(groupHeadingRow)
                         groupCard.addView(label("HOLD & DRAG  •  DUTY ${index + 1}", 10f, Color.rgb(69, 107, 87), true))
                         val groupStatusLabel = label(
                             when {
@@ -1832,24 +1843,31 @@ class MainActivity : ComponentActivity() {
                                     roster.addView(space(3))
                                 }
 
+                                finishDutySlot.removeAllViews()
                                 if (!completed) {
-                                    roster.addView(dutyOutlineButton(
-                                        if (allDropped) "COMPLETE THIS DUTY" else "COMPLETE AFTER ALL STUDENTS DROPPED OFF"
+                                    finishDutySlot.addView(dutyOutlineButton(
+                                        if (allDropped) "FINISH DUTY" else "FINISH DUTY • DROP ALL"
                                     ) {
                                         if (!allDropped) {
                                             toast("Complete each student's drop-off first.")
                                         } else {
-                                            progressCollection.document(key).set(mapOf(
-                                                "completed" to true,
-                                                "completedAt" to Timestamp.now(),
-                                                "sortOrder" to index,
-                                                "updatedAt" to Timestamp.now()
-                                            ), com.google.firebase.firestore.SetOptions.merge())
-                                                .addOnSuccessListener {
-                                                    logDutyHistory(key, "DUTY_COMPLETED", status = "All students dropped off; duty completed")
-                                                    toast("Duty completed: " + (group.getString("dutyTitle") ?: key)); showDriverDutySchedules()
-                                                }
-                                                .addOnFailureListener { e -> toast("Could not complete duty: " + e.localizedMessage) }
+                                            AlertDialog.Builder(this)
+                                                .setTitle("Finish this duty?")
+                                                .setMessage("All active students are marked dropped off. Confirm completion of this group duty.")
+                                                .setNegativeButton("CANCEL", null)
+                                                .setPositiveButton("FINISH DUTY") { _, _ ->
+                                                    progressCollection.document(key).set(mapOf(
+                                                        "completed" to true,
+                                                        "completedAt" to Timestamp.now(),
+                                                        "sortOrder" to index,
+                                                        "updatedAt" to Timestamp.now()
+                                                    ), com.google.firebase.firestore.SetOptions.merge())
+                                                        .addOnSuccessListener {
+                                                            logDutyHistory(key, "DUTY_COMPLETED", status = "All students dropped off; duty completed")
+                                                            toast("Duty completed: " + (group.getString("dutyTitle") ?: key)); showDriverDutySchedules()
+                                                        }
+                                                        .addOnFailureListener { e -> toast("Could not complete duty: " + e.localizedMessage) }
+                                                }.show()
                                         }
                                     }.apply { isEnabled = allDropped }, LinearLayout.LayoutParams(-1, dp(38)))
                                 }
@@ -3127,7 +3145,8 @@ class MainActivity : ComponentActivity() {
                     if (changedAt == 0L) return@forEach
                     val child = doc.getString("studentName") ?: "Your child"
                     val event = when {
-                        drop.equals("Dropped off", true) -> "school/destination reached"
+                        drop.equals("Arrived", true) || drop.equals("Dropped off", true) -> "school/destination reached"
+                        pickup.equals("En Route", true) -> "child is en route to destination"
                         pickup.equals("Child onboard", true) -> "child onboard"
                         pickup.equals("Pickup arrived", true) -> "driver arrived at pickup"
                         else -> return@forEach
