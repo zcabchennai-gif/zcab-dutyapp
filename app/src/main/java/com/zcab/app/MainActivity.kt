@@ -750,7 +750,12 @@ class MainActivity : ComponentActivity() {
             val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
+                chooseDriver.isEnabled = false
+                chooseDriver.text = "LOADING APPROVED DRIVERS…"
+                toast("Loading approved drivers…")
                 db.collection("users").whereIn("role", listOf("driver", "admin")).get().addOnSuccessListener { snap ->
+                    chooseDriver.isEnabled = true
+                    chooseDriver.text = "SELECT APPROVED DRIVER"
                     // Drivers plus explicitly enabled Owner/Admin driver profile; never downgrade the Admin role.
                     val options = snap.documents
                         .filter { doc ->
@@ -824,7 +829,11 @@ class MainActivity : ComponentActivity() {
                                 }
                                 .addOnFailureListener { e -> toast("Driver assignment failed: " + e.localizedMessage) }
                         }.show()
-                }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
+                }.addOnFailureListener { e ->
+                    chooseDriver.isEnabled = true
+                    chooseDriver.text = "SELECT APPROVED DRIVER"
+                    toast("Driver list failed: " + e.localizedMessage)
+                }
             }
             val driverActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             chooseDriver.text = "SELECT APPROVED DRIVER"
@@ -1269,7 +1278,7 @@ class MainActivity : ComponentActivity() {
         // Do not mix in separately-created dutySchedules or unrelated duties.
         currentWorkspace = "Assigned Driver Groups"
         renderShell("MY ASSIGNED DUTIES", "Only duty groups assigned to your driver account by Admin.", true)
-        renderAssignedDutyGroups(body)
+        renderAssignedDutyGroups(body, onlyCurrentDriver = true)
         body.addView(space(8))
         body.addView(dutyOutlineButton("← BACK TO DRIVER WORKSPACE") { renderHome() },
             LinearLayout.LayoutParams(-1, dp(48)))
