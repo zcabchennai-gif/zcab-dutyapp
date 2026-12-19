@@ -681,15 +681,15 @@ class MainActivity : ComponentActivity() {
 
         val accountCard = card()
         accountCard.addView(label("ADMIN + DRIVER ACCESS", 13f, Color.rgb(4, 120, 87), true))
-        val myDriverId = auth.currentUser?.uid?.let { uid ->
+        val driverIdLabel = label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87))
+        accountCard.addView(driverIdLabel)
+        auth.currentUser?.uid?.let { uid ->
             db.collection("users").document(uid).get().addOnSuccessListener { profile ->
-                val id = profile.getString("driverId").orEmpty().ifBlank { "Not assigned" }
-                // The account identity is shown immediately; the live profile value fills in when loaded.
-                accountCard.removeViewAt(1.coerceAtMost(accountCard.childCount - 1))
-                accountCard.addView(label("Driver ID: $id", 12f, Color.rgb(69, 107, 87)))
+                driverIdLabel.text = "Driver ID: " + profile.getString("driverId").orEmpty().ifBlank { "Not assigned" }
+            }.addOnFailureListener {
+                driverIdLabel.text = "Driver ID: unavailable"
             }
         }
-        accountCard.addView(label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87)))
         body.addView(accountCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         val add = button("+ ADD / MANAGE INSTITUTION & DUTIES")
