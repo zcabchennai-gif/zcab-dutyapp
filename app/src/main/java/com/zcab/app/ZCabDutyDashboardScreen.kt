@@ -182,6 +182,20 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
+        if (isAdmin && selectedWorkspace == "ADMIN") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (isNightMode) "DARK MODE" else "LIGHT MODE",
+                    color = if (isNightMode) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(6.dp))
+                Switch(checked = isNightMode, onCheckedChange = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleNightMode(it)
+                }, modifier = Modifier.height(28.dp),
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ZCabGreenBright,
+                        uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD6A84B)))
+            }
+        }
+
         if (!isAdmin || selectedWorkspace != "ADMIN") {
         // Compact day and availability status pills
         Row(
@@ -528,8 +542,8 @@ fun ZCabDutyDashboardScreen(
         HorizontalDivider(color = ZCabBorder)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Z-CAB • SECURE ACCOUNT", color = ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                Text(planLabel, color = ZCabMuted, fontSize = 9.sp)
+                Text("Z-CAB • SECURE ACCOUNT", color = if (isNightMode) Color(0xFFF1F5F9) else ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                Text(planLabel, color = if (isNightMode) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 9.sp)
             }
             TextButton(onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -591,9 +605,10 @@ private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
 
 @Composable
 private fun SectionTitle(title: String, subtitle: String) {
+    val night = LocalZCabNightMode.current
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
-        Text(subtitle, color = ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = if (night) Color(0xFFF1F5F9) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Text(subtitle, color = if (night) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
