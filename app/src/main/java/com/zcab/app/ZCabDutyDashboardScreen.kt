@@ -362,7 +362,12 @@ fun ZCabDutyDashboardScreen(
                 }
                 // Integrated owner workspace: show the live Admin-wide institution selector and student roster
                 // directly on Home, while retaining the dashboard's duty controls and quick actions below.
-                SectionTitle("ALL GROUPS & STUDENTS", "Manage institutions • student roster and daily operations")
+                Column(Modifier.fillMaxWidth().clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOpenAllGroupsStudents()
+                }) {
+                    SectionTitle("ALL GROUPS & STUDENTS", "Tap to open the editable student roster →")
+                }
                 AndroidView(
                     factory = { context ->
                         LinearLayout(context).apply {
@@ -525,7 +530,8 @@ fun ZCabDutyDashboardScreen(
                         homeScope.launch { homeScrollState.animateScrollTo(0) }
                     }),
                     Triple("▤", "STUDENT DUTY", {
-                        homeScope.launch { homeScrollState.animateScrollTo(homeScrollState.maxValue) }
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOpenAllGroupsStudents()
                     })
                 )
                 navItems.forEachIndexed { index, item ->
@@ -621,8 +627,8 @@ private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
 private fun SectionTitle(title: String, subtitle: String) {
     val night = LocalZCabNightMode.current
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = if (night) Color(0xFFF1F5F9) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
-        Text(subtitle, color = if (night) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = if (night) Color(0xFFE6F2EC) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Text(subtitle, color = if (night) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
