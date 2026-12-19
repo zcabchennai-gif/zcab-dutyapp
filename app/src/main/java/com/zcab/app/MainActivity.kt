@@ -1357,7 +1357,8 @@ class MainActivity : ComponentActivity() {
                         list.addView(groupCard, cardParams)
                         refreshGroupFilter()
 
-                        if (!groupEnabled || completed) return@forEachIndexed
+                        // Keep real student records visible on Admin Home even when a shift is OFF or completed.
+                        // Only interactive actions are disabled for inactive duties.
                         studentRosterListeners.add(group.reference.collection("students").addSnapshotListener { students, studentError ->
                             if (studentError != null) {
                                 roster.removeAllViews()
@@ -1426,12 +1427,59 @@ class MainActivity : ComponentActivity() {
                                     cardHeader.addView(timeChip)
                                     row.addView(cardHeader)
                                     row.addView(space(12))
-                                    row.addView(label(studentName, 22f, Color.rgb(15, 23, 42), true))
-                                    row.addView(space(2))
+                                    val studentTitleRow = LinearLayout(this).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        gravity = Gravity.CENTER_VERTICAL
+                                    }
+                                    studentTitleRow.addView(label(studentName, 20f, Color.rgb(15, 23, 42), true),
+                                        LinearLayout.LayoutParams(0, -2, 1f))
+                                    studentTitleRow.addView(dutyOutlineButton("✎ EDIT") {
+                                        val editLayout = LinearLayout(this).apply {
+                                            orientation = LinearLayout.VERTICAL
+                                            setPadding(dp(8), dp(4), dp(8), dp(4))
+                                        }
+                                        val editName = input("Student name").apply { setText(studentName) }
+                                        val editParent = input("Parent / guardian name").apply { setText(student.getString("parentName").orEmpty()) }
+                                        val editPhone = input("Parent phone").apply { setText(student.getString("parentPhone").orEmpty()) }
+                                        val editPickup = input("Pickup address").apply { setText(student.getString("pickupAddress").orEmpty()) }
+                                        val editDrop = input("Drop address").apply { setText(student.getString("dropAddress").orEmpty()) }
+                                        listOf(editName, editParent, editPhone, editPickup, editDrop).forEach { editLayout.addView(it); editLayout.addView(space(5)) }
+                                        AlertDialog.Builder(this).setTitle("Edit $studentName").setView(editLayout)
+                                            .setNegativeButton("Cancel", null)
+                                            .setPositiveButton("Save") { _, _ ->
+                                                val newName = editName.text.toString().trim()
+                                                if (newName.isBlank()) toast("Student name is required.")
+                                                else student.reference.update(mapOf(
+                                                    "studentName" to newName,
+                                                    "parentName" to editParent.text.toString().trim(),
+                                                    "parentPhone" to editPhone.text.toString().trim(),
+                                                    "pickupAddress" to editPickup.text.toString().trim(),
+                                                    "dropAddress" to editDrop.text.toString().trim(),
+                                                    "updatedAt" to Timestamp.now()
+                                                )).addOnSuccessListener { toast("Student details updated.") }
+                                                    .addOnFailureListener { e -> toast("Student update failed: " + e.localizedMessage) }
+                                            }.show()
+                                    }.apply { textSize = 9f }, LinearLayout.LayoutParams(dp(72), dp(34)))
+                                    row.addView(studentTitleRow)
+                                    val parentName = student.getString("parentName").orEmpty()
+                                    val parentPhone = student.getString("parentPhone").orEmpty()
                                     row.addView(label(
-                                        student.getString("homeAddress").orEmpty().ifBlank { student.getString("pickupAddress").orEmpty() } +
-                                            " → " + student.getString("schoolAddress").orEmpty().ifBlank { student.getString("dropAddress").orEmpty() },
-                                        14f, Color.rgb(51, 65, 85), true
+                                        if (parentName.isBlank() && parentPhone.isBlank()) "⚠ Missing parent details"
+                                        else "Parent: " + parentName.ifBlank { "Not added" } + " • " + parentPhone.ifBlank { "No phone" },
+                                        12f,
+                                        if (parentPhone.isBlank()) Color.rgb(180, 83, 9) else Color.rgb(51, 65, 85),
+                                        true
+                                    ))
+                                    row.addView(space(4))
+                                    row.addView(label(
+                                        "Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Time not set" } +
+                                            " • " + student.getString("pickupAddress").orEmpty().ifBlank { "Location not set" },
+                                        13f, Color.rgb(51, 65, 85), true
+                                    ))
+                                    row.addView(label(
+                                        "Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Time not set" } +
+                                            " • " + student.getString("dropAddress").orEmpty().ifBlank { "Location not set" },
+                                        13f, Color.rgb(51, 65, 85), true
                                     ))
                                     val progressPanel = card().apply {
                                         setBackgroundColor(Color.rgb(236, 253, 245))
@@ -1644,6 +1692,11 @@ class MainActivity : ComponentActivity() {
                                     slidePanel.addView(slideLabel, android.widget.FrameLayout.LayoutParams(-1, dp(68)))
                                     if (journeyStage >= 4) slideSeek.isEnabled = false
                                     row.addView(slidePanel, LinearLayout.LayoutParams(-1, dp(68)))
+                                    if (!groupEnabled || completed) {
+                                        row.alpha = 0.62f
+                                        setViewTreeEnabled(row, false)
+                                        row.addView(label(if (completed) "Duty completed • student actions are read-only" else "Duty OFF • student actions are disabled until enabled", 10f, Color.rgb(180, 83, 9), true))
+                                    }
                                     roster.addView(row)
                                     roster.addView(space(3))
                                 }
@@ -1718,6 +1771,13 @@ class MainActivity : ComponentActivity() {
                 list.removeAllViews()
                 list.addView(empty("Unable to load Admin-assigned duties: " + e.localizedMessage))
             }
+    }
+
+    private fun setViewTreeEnabled(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) setViewTreeEnabled(view.getChildAt(index), enabled)
+        }
     }
 
     private fun dutyOutlineButton(textValue: String, onAction: () -> Unit): Button {
