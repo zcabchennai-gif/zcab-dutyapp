@@ -314,33 +314,31 @@ fun ZCabDutyDashboardScreen(
 
         when {
             isAdmin && selectedWorkspace == "ADMIN" -> {
-                SectionTitle("OWNER HOME", "Your daily driving and complete Z-CAB control")
+                SectionTitle("OWNER HOME", "Your daily duties and Z-CAB controls")
 
-                // Owner overview: compact numbers first, then the owner's own driver duties.
-                val adminGroupCount = assignedDutyGroups.size
-                val enabledShiftCount = assignedDutyGroups.count { it.enabled }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    WorkspaceSummaryCard("ALL GROUPS", adminGroupCount.toString(), Modifier.weight(1f))
-                    WorkspaceSummaryCard("SHIFTS ON", enabledShiftCount.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
+                    WorkspaceSummaryCard("ALL GROUPS", assignedDutyGroups.size.toString(), Modifier.weight(1f))
+                    WorkspaceSummaryCard("SHIFTS ON", assignedDutyGroups.count { it.enabled }.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
                     WorkspaceSummaryCard("PENDING", pending.toString(), Modifier.weight(1f))
                 }
 
-                SectionTitle("MY DAILY DUTIES", "Your own work as a driver — same login and same account")
-                Surface(color = ZCabWhite, shape = RoundedCornerShape(18.dp),
+                // One-tap daily schedule: opens the existing schedule screen.
+                Surface(color = ZCabWhite, shape = RoundedCornerShape(20.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
                     modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("DRIVER ID", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                Text(driverId.ifBlank { "Not linked yet" }, color = ZCabBlack, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                                Text("MY DAILY DUTY", color = ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                Text("Driver ID: ${driverId.ifBlank { "—" }}", color = ZCabBlack, fontSize = 16.sp, fontWeight = FontWeight.Black)
                             }
                             Surface(color = if (isDutyOn) ZCabGreenLight else Color(0xFFFFF1F2), shape = RoundedCornerShape(50)) {
                                 Text(if (isDutyOn) "ON DUTY" else "OFF DUTY",
                                     color = if (isDutyOn) ZCabGreen else ZCabRed, fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                                    fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                             }
                         }
+                        ActionButton("OPEN TODAY'S DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton("START DUTY", { if (!isDutyOn) onToggleDuty(true) }, Modifier.weight(1f))
                             OutlinedButton(onClick = { if (isDutyOn) onToggleDuty(false) },
@@ -348,40 +346,18 @@ fun ZCabDutyDashboardScreen(
                                 Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
                             }
                         }
-                        ActionButton("OPEN MY DRIVER WORKSPACE", {
-                            selectedWorkspace = "DRIVER"
-                            homeScope.launch { homeScrollState.animateScrollTo(0) }
-                        }, Modifier.fillMaxWidth())
                     }
                 }
-                SectionTitle("MY ASSIGNED GROUPS", "Only duties assigned to your own driver account")
-                AndroidView(
-                    factory = { context ->
-                        LinearLayout(context).apply {
-                            orientation = android.widget.LinearLayout.VERTICAL
-                            onRenderHomeDutyGroups(this, true)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
 
-                SectionTitle("ADMIN CONTROL CENTRE", "Manage every school, college and driver")
+                SectionTitle("ADMIN CONTROL", "One tap to manage your transport operation")
                 ActionButton("＋  ASSIGN GROUP DUTIES", onManageDutyGroups, Modifier.fillMaxWidth())
-                ActionButton("MANAGE ALL GROUPS & STUDENTS", onManageDutyGroups, Modifier.fillMaxWidth())
-                ActionGrid(
-                    listOf(
-                        ActionItem("Duty schedules", "Morning and afternoon shifts", "◷", onOpenDutySchedules),
-                        ActionItem("Live tracking", "Monitor active vehicles", "⌖", onAllTrips),
-                        ActionItem("Account approvals", "$pending accounts waiting", "✓", onOpenUserApprovals),
-                        ActionItem("Booking approvals", "Review transport requests", "▤", onOpenBookingApprovals),
-                        ActionItem("All trips", "${trips.size} cloud trip records", "↗", onAllTrips),
-                        ActionItem("Duty history", "Review completed duties", "▤", onOpenDutyHistory)
-                    )
-                )
-                SectionTitle("SUPPORT", "Help with transport operations")
                 ActionGrid(listOf(
-                    ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin),
-                    ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
+                    ActionItem("All groups & students", "Manage every institution", "▦", onManageDutyGroups),
+                    ActionItem("Live tracking", "Monitor active vehicles", "⌖", onAllTrips),
+                    ActionItem("Account approvals", "$pending accounts waiting", "✓", onOpenUserApprovals),
+                    ActionItem("Booking approvals", "Review transport requests", "▤", onOpenBookingApprovals),
+                    ActionItem("All trips", "${trips.size} cloud trip records", "↗", onAllTrips),
+                    ActionItem("Duty history", "Completed duty records", "◷", onOpenDutyHistory)
                 ))
             }
 
@@ -490,16 +466,8 @@ fun ZCabDutyDashboardScreen(
                         ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
                     )
                 )
-                SectionTitle("STUDENT DUTY CARDS", "Your assigned groups and student lists appear directly on Driver Home")
-                AndroidView(
-                    factory = { context ->
-                        LinearLayout(context).apply {
-                            orientation = android.widget.LinearLayout.VERTICAL
-                            onRenderHomeDutyGroups(this, true)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                SectionTitle("TODAY'S DUTY", "Open your complete pickup and drop schedule in one tap")
+                ActionButton("OPEN MY DAILY DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
                 ActionButton(
                     "⌃  HOME • BACK TO TOP",
                     { homeScope.launch { homeScrollState.animateScrollTo(0) } },
