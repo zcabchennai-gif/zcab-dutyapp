@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFFF4FBF6)
+private val ZCabPageBg = Color(0xFFF4F8F6)
 private val ZCabWhite = Color(0xFFFFFFFF)
 private val ZCabGreen = Color(0xFF047857)
 private val ZCabGreenBright = Color(0xFF10B981)
@@ -192,8 +192,8 @@ fun ZCabDutyDashboardScreen(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onToggleNightMode(it)
                 }, modifier = Modifier.height(28.dp),
-                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ZCabGreenBright,
-                        uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD6A84B)))
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF06704A),
+                        uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF8C9B95), uncheckedBorderColor = Color(0xFF4F5E58)))
             }
         }
 
@@ -222,8 +222,8 @@ fun ZCabDutyDashboardScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onToggleNightMode(it)
                     }, modifier = Modifier.height(27.dp),
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ZCabGreenBright,
-                            uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD6A84B)))
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF06704A),
+                            uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF8C9B95), uncheckedBorderColor = Color(0xFF4F5E58)))
                 }
             }
             Surface(
