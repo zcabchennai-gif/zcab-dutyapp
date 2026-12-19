@@ -314,73 +314,75 @@ fun ZCabDutyDashboardScreen(
 
         when {
             isAdmin && selectedWorkspace == "ADMIN" -> {
-                SectionTitle("ADMIN WORKSPACE", "Driver duty control and school / college schedules")
+                SectionTitle("OWNER HOME", "Your daily driving and complete Z-CAB control")
 
-                // Counts use the duty groups already loaded for this admin session.
+                // Owner overview: compact numbers first, then the owner's own driver duties.
                 val adminGroupCount = assignedDutyGroups.size
                 val enabledShiftCount = assignedDutyGroups.count { it.enabled }
-                val disabledShiftCount = adminGroupCount - enabledShiftCount
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    WorkspaceSummaryCard("GROUPS", adminGroupCount.toString(), Modifier.weight(1f))
+                    WorkspaceSummaryCard("ALL GROUPS", adminGroupCount.toString(), Modifier.weight(1f))
                     WorkspaceSummaryCard("SHIFTS ON", enabledShiftCount.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
-                    WorkspaceSummaryCard("SHIFTS OFF", disabledShiftCount.toString(), Modifier.weight(1f))
+                    WorkspaceSummaryCard("PENDING", pending.toString(), Modifier.weight(1f))
                 }
-                ActionButton("MANAGE GROUPS & STUDENTS", onManageDutyGroups, Modifier.fillMaxWidth())
-                ActionButton("VIEW DUTY SCHEDULES", onOpenDutySchedules, Modifier.fillMaxWidth())
 
-                SectionTitle("GROUPS & STUDENTS", "Manage assigned school and college groups directly from Admin Home")
+                SectionTitle("MY DAILY DUTIES", "Your own work as a driver — same login and same account")
+                Surface(color = ZCabWhite, shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("DRIVER ID", color = ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                Text(driverId.ifBlank { "Not linked yet" }, color = ZCabBlack, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                            }
+                            Surface(color = if (isDutyOn) ZCabGreenLight else Color(0xFFFFF1F2), shape = RoundedCornerShape(50)) {
+                                Text(if (isDutyOn) "ON DUTY" else "OFF DUTY",
+                                    color = if (isDutyOn) ZCabGreen else ZCabRed, fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ActionButton("START DUTY", { if (!isDutyOn) onToggleDuty(true) }, Modifier.weight(1f))
+                            OutlinedButton(onClick = { if (isDutyOn) onToggleDuty(false) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        ActionButton("OPEN MY DRIVER WORKSPACE", {
+                            selectedWorkspace = "DRIVER"
+                            homeScope.launch { homeScrollState.animateScrollTo(0) }
+                        }, Modifier.fillMaxWidth())
+                    }
+                }
+                SectionTitle("MY ASSIGNED GROUPS", "Only duties assigned to your own driver account")
                 AndroidView(
                     factory = { context ->
                         LinearLayout(context).apply {
                             orientation = android.widget.LinearLayout.VERTICAL
-                            onRenderHomeDutyGroups(this, false)
+                            onRenderHomeDutyGroups(this, true)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                SectionTitle("ADMIN HOME", "Your complete fleet control centre")
-
-                // Admin performance snapshot: every number comes from existing Firebase-backed inputs.
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricCard("PENDING", pending.toString(), "Accounts to review", Modifier.weight(1f))
-                    MetricCard("CLOUD TRIPS", trips.size.toString(), "Journey records", Modifier.weight(1f))
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricCard("DRIVERS", users.count { it.role.equals("driver", true) }.toString(),
-                        "Approved driver accounts", Modifier.weight(1f))
-                    MetricCard("PARENTS", users.count { it.role.equals("parent", true) }.toString(),
-                        "Parent accounts", Modifier.weight(1f))
-                }
-
-                SectionTitle("FLEET CONTROL", "Open your key transport-management tasks")
+                SectionTitle("ADMIN CONTROL CENTRE", "Manage every school, college and driver")
+                ActionButton("＋  ASSIGN GROUP DUTIES", onManageDutyGroups, Modifier.fillMaxWidth())
+                ActionButton("MANAGE ALL GROUPS & STUDENTS", onManageDutyGroups, Modifier.fillMaxWidth())
                 ActionGrid(
                     listOf(
-                        ActionItem("Assign duties", "Drivers, groups and schedules", "▦", onManageDutyGroups),
-                        ActionItem("Account approvals", "$pending waiting for review", "✓", onOpenUserApprovals),
-                        ActionItem("Booking approvals", "School / college / office requests", "▤", onOpenBookingApprovals),
-                        ActionItem("All cloud trips", "Journey records and monitoring", "⌖", onAllTrips),
-                        ActionItem("Duty schedules", "Review planned shifts", "◷", onOpenDutySchedules),
-                        ActionItem("Duty history", "Past duty records", "▤", onOpenDutyHistory)
+                        ActionItem("Duty schedules", "Morning and afternoon shifts", "◷", onOpenDutySchedules),
+                        ActionItem("Live tracking", "Monitor active vehicles", "⌖", onAllTrips),
+                        ActionItem("Account approvals", "$pending accounts waiting", "✓", onOpenUserApprovals),
+                        ActionItem("Booking approvals", "Review transport requests", "▤", onOpenBookingApprovals),
+                        ActionItem("All trips", "${trips.size} cloud trip records", "↗", onAllTrips),
+                        ActionItem("Duty history", "Review completed duties", "▤", onOpenDutyHistory)
                     )
                 )
-
-                SectionTitle("SUPPORT", "Contact options for transport operations")
-                ActionGrid(
-                    listOf(
-                        ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin),
-                        ActionItem("WhatsApp support", "Send a message", "◉", onWhatsAppAdmin)
-                    )
-                )
-
-                SectionTitle("LATEST TRIPS", "Recent records from your fleet")
-                if (trips.isEmpty()) {
-                    InfoCard("No trip records yet", "New assigned journeys will appear here.")
-                } else {
-                    trips.take(5).forEach { TripSummary(it) }
-                }
-                ActionButton("OPEN ALL TRIPS", onAllTrips, Modifier.fillMaxWidth())
+                SectionTitle("SUPPORT", "Help with transport operations")
+                ActionGrid(listOf(
+                    ActionItem("Call support", "Speak to Z-CAB", "☎", onCallAdmin),
+                    ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
+                ))
             }
 
             parentRole -> {
