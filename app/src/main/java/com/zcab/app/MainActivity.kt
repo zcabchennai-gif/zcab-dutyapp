@@ -709,14 +709,20 @@ class MainActivity : ComponentActivity() {
             val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
             val chooseDriver = dutyOutlineButton("SELECT APPROVED DRIVER") {
-                db.collection("users").whereEqualTo("role", "driver").get().addOnSuccessListener { snap ->
-                    // Only persisted, approved Driver accounts may be assigned. Firestore rules enforce the same gate.
+                db.collection("users").whereIn("role", listOf("driver", "admin")).get().addOnSuccessListener { snap ->
+                    // Drivers plus explicitly enabled Owner/Admin driver profile; never downgrade the Admin role.
                     val options = snap.documents
-                        .filter { it.exists() && it.getString("role") == "driver"
-                            && it.getBoolean("accountDisabled") != true
-                            && it.getBoolean("accountEnabled") != false }
+                        .filter { doc ->
+                            doc.exists()
+                                && doc.getBoolean("accountDisabled") != true
+                                && doc.getBoolean("accountEnabled") != false
+                                && (doc.getString("role") == "driver"
+                                    || (doc.getString("role") == "admin" && doc.getBoolean("driverEnabled") == true))
+                        }
                         .map { doc ->
-                            AccountOption(doc.getString("uid") ?: doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "", "driver")
+                            AccountOption(doc.id, doc.getString("displayName") ?: "",
+                                doc.getString("email") ?: "",
+                                doc.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver")
                         }.toMutableList()
                     if (options.isEmpty()) toast("No approved drivers found.")
                     else AlertDialog.Builder(this).setTitle("Assign driver to $title")
