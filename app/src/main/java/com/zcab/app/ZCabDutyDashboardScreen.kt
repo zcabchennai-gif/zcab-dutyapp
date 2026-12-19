@@ -373,7 +373,20 @@ fun ZCabDutyDashboardScreen(
                     }
                 }
                 SectionTitle("QUICK ACTIONS", "One tap • one page at a time")
-                ActionButton("+ ASSIGN DUTIES", onManageDutyGroups, Modifier.fillMaxWidth().height(54.dp))
+                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("HOW TO ASSIGN A DUTY", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
+                            fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        Text("1  Choose the school or college", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
+                        Text("2  Select Morning or Afternoon", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
+                        Text("3  Select the approved driver and students", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
+                        Text("4  Check the details and save the duty", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
+                        ActionButton("+ ASSIGN DUTIES", onManageDutyGroups, Modifier.fillMaxWidth().height(54.dp))
+                    }
+                }
                 ActionButton("ALL GROUPS & STUDENTS  →", onOpenAllGroupsStudents, Modifier.fillMaxWidth().height(50.dp))
                 ActionButton("OPEN DRIVER HOME  →", { selectedWorkspace = "DRIVER" }, Modifier.fillMaxWidth().height(50.dp))
                 ActionButton("LIVE TRACKING & TRIPS  →", onAllTrips, Modifier.fillMaxWidth().height(50.dp))
