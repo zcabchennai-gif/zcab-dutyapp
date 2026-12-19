@@ -115,7 +115,7 @@ fun ZCabDutyDashboardScreen(
 
     Column(
         Modifier.fillMaxSize()
-            .background(if (isNightMode) Color(0xFF0B1511) else ZCabPageBg)
+            .background(if (isNightMode) Color(0xFF0A1410) else ZCabPageBg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(homeScrollState)
@@ -124,7 +124,7 @@ fun ZCabDutyDashboardScreen(
     ) {
         // Brand and account identity
         Surface(
-            color = if (isNightMode) Color(0xFF17251E) else ZCabWhite,
+            color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
             shape = RoundedCornerShape(22.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
             shadowElevation = 3.dp,
@@ -142,7 +142,7 @@ fun ZCabDutyDashboardScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Z-CAB", color = if (isNightMode) Color.White else ZCabBlack, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("ALL-IN-ONE HOME  •  SCHOOL  •  COLLEGE  •  TRANSPORT", color = if (isNightMode) Color(0xFFB7C9BF) else ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("ALL-IN-ONE HOME  •  SCHOOL  •  COLLEGE  •  TRANSPORT", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Hello, $userName", color = if (isNightMode) Color.White else ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
@@ -153,7 +153,7 @@ fun ZCabDutyDashboardScreen(
         }
 
         // Workspace navigation: an Admin account also has a Driver workspace on the same UID.
-        Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0F3F8),
+        Surface(color = if (isNightMode) Color(0xFF13231D) else Color(0xFFF0F3F8),
             shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("DRIVER", "ADMIN", "PARENT").forEach { tab ->
@@ -186,7 +186,7 @@ fun ZCabDutyDashboardScreen(
         if (isAdmin && selectedWorkspace == "ADMIN") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (isNightMode) "DARK MODE" else "LIGHT MODE",
-                    color = if (isNightMode) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(6.dp))
                 Switch(checked = isNightMode, onCheckedChange = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -376,7 +376,7 @@ fun ZCabDutyDashboardScreen(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("ADMIN CONTROL", color = if (isNightMode) Color(0xFFF1F5F9) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        Text("ADMIN CONTROL", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
                         Text("Quick access • no long dashboard sections", color = ZCabMuted, fontSize = 10.sp)
                     }
                     TextButton(onClick = onManageDutyGroups) { Text("+ ASSIGN DUTIES", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black) }
