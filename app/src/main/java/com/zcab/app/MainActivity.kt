@@ -1684,7 +1684,8 @@ class MainActivity : ComponentActivity() {
                                         isChecked = currentAttendance.equals("Present", true)
                                         setTextColor(if (isChecked) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                                     }
-                                    val attendanceChangeListener = android.widget.CompoundButton.OnCheckedChangeListener { _, isPresent ->
+                                    lateinit var attendanceChangeListener: android.widget.CompoundButton.OnCheckedChangeListener
+                                    attendanceChangeListener = android.widget.CompoundButton.OnCheckedChangeListener { _, isPresent ->
                                         presentSwitch.isEnabled = false
                                         val status = if (isPresent) "Present" else "Absent"
                                         student.reference.update(mapOf(
