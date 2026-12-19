@@ -155,29 +155,46 @@ fun ZCabDutyDashboardScreen(
         // Workspace navigation: an Admin account also has a Driver workspace on the same UID.
         Surface(color = if (isNightMode) Color(0xFF13231D) else Color(0xFFF0F3F8),
             shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("DRIVER", "ADMIN", "PARENT").forEach { tab ->
-                    val available = when (tab) {
+            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                listOf("DRIVER", "ADMIN", "PARENT").filter { tab ->
+                    when (tab) {
                         "ADMIN" -> isAdmin
                         "DRIVER" -> isAdmin || (!parentRole && !isAdmin)
                         else -> parentRole
                     }
+                }.forEach { tab ->
                     val active = selectedWorkspace == tab
                     Surface(
                         color = if (active) ZCabGreen else Color.Transparent,
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.weight(1f).clickable(enabled = available) {
+                        modifier = Modifier.weight(1f).clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             selectedWorkspace = tab
                         }
                     ) {
                         Text(
                             tab.replaceFirstChar { it.titlecase() },
-                            color = if (active) Color.White else if (available && isNightMode) Color(0xFFB7C9BF) else if (available) Color(0xFF475569) else Color(0xFF94A3B8),
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 12.dp)
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
                         )
+                    }
+                }
+                if (isAdmin) {
+                    Surface(
+                        color = ZCabGreen,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1.35f).clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onManageDutyGroups()
+                        }
+                    ) {
+                        Text("+ ASSIGN DUTIES", color = Color.White, fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 13.dp))
                     }
                 }
             }
