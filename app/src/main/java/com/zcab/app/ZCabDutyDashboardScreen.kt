@@ -92,6 +92,7 @@ fun ZCabDutyDashboardScreen(
     onOpenBookingApprovals: () -> Unit,
     onOpenUserApprovals: () -> Unit,
     onManageDutyGroups: () -> Unit,
+    onOpenAllGroupsStudents: () -> Unit,
     onAllTrips: () -> Unit,
     onOpenDutyHistory: () -> Unit,
     onCallAdmin: () -> Unit,
@@ -367,7 +368,7 @@ fun ZCabDutyDashboardScreen(
                     TextButton(onClick = onManageDutyGroups) { Text("+ ASSIGN DUTIES", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black) }
                 }
                 ActionGrid(listOf(
-                    ActionItem("All groups & students", "Manage institutions", "▦", onManageDutyGroups),
+                    ActionItem("All groups & students", "Manage institutions", "▦", onOpenAllGroupsStudents),
                     ActionItem("Live tracking", "Active vehicles", "⌖", onAllTrips),
                     ActionItem("Approvals", "$pending pending", "✓", onOpenUserApprovals),
                     ActionItem("Bookings", "Review requests", "▤", onOpenBookingApprovals),
