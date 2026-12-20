@@ -2249,12 +2249,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openScheduleLocation(url: String, leg: String) {
-        if (url.isBlank()) {
-            toast("Admin has not added a location URL for this schedule.")
+        val destination = url.trim()
+        if (destination.isBlank()) {
+            toast("Admin has not added a location for this schedule.")
             return
         }
         try {
-            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            // Saved values may be a Google Maps URL, geo URI, or a plain address.
+            val uri = when {
+                destination.startsWith("https://", true) || destination.startsWith("http://", true) ->
+                    android.net.Uri.parse(destination)
+                destination.startsWith("geo:", true) ->
+                    android.net.Uri.parse(destination)
+                else ->
+                    android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=" +
+                        java.net.URLEncoder.encode(destination, "UTF-8"))
+            }
+            val intent = Intent(Intent.ACTION_VIEW, uri)
             intent.setPackage("com.google.android.apps.maps")
             if (intent.resolveActivity(packageManager) == null) {
                 intent.setPackage(null)
