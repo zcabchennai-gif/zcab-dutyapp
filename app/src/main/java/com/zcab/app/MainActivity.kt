@@ -2278,7 +2278,9 @@ class MainActivity : ComponentActivity() {
                                             .setMessage("This restores student controls while preserving the existing roster and parent links.")
                                             .setNegativeButton("CANCEL", null)
                                             .setPositiveButton("REOPEN") { _, _ ->
-                                                progressCollection.document(key).set(mapOf(
+                                                db.collection("driverDutyProgress")
+                                                    .document(group.getString("driverUid")?.takeIf { it.isNotBlank() } ?: uid)
+                                                    .collection("groups").document(key).set(mapOf(
                                                     "completed" to false,
                                                     "completedAt" to com.google.firebase.firestore.FieldValue.delete(),
                                                     "sortOrder" to index,
