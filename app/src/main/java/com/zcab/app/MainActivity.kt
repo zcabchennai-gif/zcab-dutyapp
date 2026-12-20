@@ -1423,7 +1423,7 @@ class MainActivity : ComponentActivity() {
         val searchBox = EditText(this).apply {
             hint = "Search group, school, shift or driver…"
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setBackground(GradientDrawable().apply { setColor(Color.WHITE); setStroke(dp(1), Color.rgb(203, 213, 225)); cornerRadius = dp(12).toFloat() })
         }
