@@ -29,6 +29,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
     private lateinit var body: LinearLayout
+    private var desktopMode = false
     private var currentWorkspace: String? = null
     private var currentRole = "pending"
     private var currentName = ""
@@ -86,6 +88,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         composeNightMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("night_mode", false)
+        desktopMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("desktop_mode", false)
+        applyDesktopMode()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.rgb(245, 255, 249)),
             navigationBarStyle = SystemBarStyle.dark(background)
@@ -437,6 +441,18 @@ class MainActivity : ComponentActivity() {
         brand.addView(label("DUTY MANAGEMENT", 11f, ink, true))
         heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         if (auth.currentUser != null && title != "Approval pending") {
+            heading.addView(dutyOutlineButton(if (desktopMode) "MOBILE VIEW" else "DESKTOP VIEW") {
+                desktopMode = !desktopMode
+                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("desktop_mode", desktopMode).apply()
+                applyDesktopMode()
+                when (currentWorkspace) {
+                    "Dashboard" -> renderHome()
+                    "Duty Management" -> renderDutyManagement()
+                    "All Groups & Students" -> renderAllGroupsAndStudents()
+                    else -> renderHome()
+                }
+            })
+            heading.addView(space(6))
             heading.addView(dutyOutlineButton("⌂ HOME") { renderHome() })
             heading.addView(space(6))
         }
@@ -452,12 +468,18 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(91, 125, 105)))
         setContentView(root)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         // The shell uses a pale mint/white surface; request dark status-bar glyphs for contrast.
         window.statusBarColor = Color.rgb(245, 255, 249)
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
         body.addView(label(title, 25f, ink, true))
         body.addView(label(subtitle, 14f, Color.rgb(55, 78, 68)))
         body.addView(space(18))
+    }
+
+    private fun applyDesktopMode() {
+        requestedOrientation = if (desktopMode) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     private fun listenAssignedDutyGroups() {
