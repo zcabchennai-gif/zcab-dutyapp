@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.app.AlertDialog
 import android.app.Dialog
+import android.app.TimePickerDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
@@ -1201,6 +1202,61 @@ class MainActivity : ComponentActivity() {
             }
             groupCard.addView(space(5))
             groupCard.addView(label("SHIFT • " + subtitle.uppercase(), 12f, Color.rgb(20, 145, 62), true))
+            // Dedicated editable TIME column for this duty shift. Unknown schedules stay visibly unset.
+            val timeColumn = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                background = rounded(Color.rgb(239, 250, 244), Color.rgb(167, 243, 208), 10)
+            }
+            timeColumn.addView(label("TIME", 9f, Color.rgb(69, 107, 87), true))
+            val timeValue = dutyOutlineButton("LOADING…") { }
+            timeValue.setOnClickListener {
+                val stored = timeValue.tag as? String ?: ""
+                val fallback = when (key) {
+                    "anjuman_school_morning" -> "07:30"
+                    "anjuman_school_afternoon" -> "15:15"
+                    else -> "08:00"
+                }
+                val parsed = runCatching {
+                    SimpleDateFormat("HH:mm", Locale.getDefault()).parse(stored.ifBlank { fallback })
+                }.getOrNull()
+                val initial = java.util.Calendar.getInstance().apply { if (parsed != null) time = parsed }
+                TimePickerDialog(this, { _, hour, minute ->
+                    val value = String.format(Locale.US, "%02d:%02d", hour, minute)
+                    val display = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
+                        SimpleDateFormat("HH:mm", Locale.US).parse(value)!!
+                    )
+                    timeValue.tag = value
+                    timeValue.text = display
+                    groupRef.set(mapOf(
+                        "scheduleTime" to value,
+                        "updatedBy" to (auth.currentUser?.uid ?: ""),
+                        "updatedAt" to Timestamp.now()
+                    ), com.google.firebase.firestore.SetOptions.merge())
+                        .addOnSuccessListener { toast("$title time saved: $display") }
+                        .addOnFailureListener { e ->
+                            toast("Time save failed: " + e.localizedMessage)
+                            timeValue.text = "SET TIME"
+                        }
+                }, initial.get(java.util.Calendar.HOUR_OF_DAY), initial.get(java.util.Calendar.MINUTE), false).show()
+            }
+            timeColumn.addView(timeValue, LinearLayout.LayoutParams(-1, dp(40)))
+            groupCard.addView(timeColumn, LinearLayout.LayoutParams(-1, dp(64)))
+            val defaultGroupTime = when (key) {
+                "anjuman_school_morning" -> "07:30"
+                "anjuman_school_afternoon" -> "15:15"
+                else -> ""
+            }
+            groupRef.get().addOnSuccessListener { scheduleDoc ->
+                val savedTime = scheduleDoc.getString("scheduleTime").orEmpty().ifBlank { defaultGroupTime }
+                timeValue.tag = savedTime
+                timeValue.text = if (savedTime.isBlank()) "SET TIME" else runCatching {
+                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
+                        SimpleDateFormat("HH:mm", Locale.getDefault()).parse(savedTime)!!
+                    )
+                }.getOrDefault(savedTime)
+            }.addOnFailureListener { timeValue.text = "SET TIME" }
             val driverStatus = label("Assigned driver: Loading…", 12f, Color.rgb(230, 245, 235))
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
