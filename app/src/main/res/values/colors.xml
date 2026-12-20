@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="zcab_splash_background">#FFFFFF</color>
+    <color name="zcab_icon_background">#FFFFFF</color>
 </resources>
