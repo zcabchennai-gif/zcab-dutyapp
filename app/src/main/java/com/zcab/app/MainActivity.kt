@@ -1489,54 +1489,6 @@ class MainActivity : ComponentActivity() {
         }.addOnFailureListener { e -> toast("Dashboard summary sync failed: " + e.localizedMessage) }
 
         val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        shortcuts.addView(dutyOutlineButton("+ ADD NEW SCHOOL / COLLEGE") {
-            val nameInput = EditText(this).apply {
-                hint = "Enter school or college name"
-                setSingleLine(true)
-            }
-            AlertDialog.Builder(this)
-                .setTitle("Add new school / college")
-                .setMessage("Both Morning and Afternoon duty groups will be created.")
-                .setView(nameInput)
-                .setNegativeButton("CANCEL", null)
-                .setPositiveButton("CREATE BOTH") { _, _ ->
-                    val institutionName = nameInput.text.toString().trim()
-                    if (institutionName.isBlank()) {
-                        toast("Please enter the school or college name.")
-                    } else {
-                        val safeKey = institutionName.lowercase(Locale.ROOT)
-                            .replace(Regex("[^a-z0-9]+"), "_").trim('_').take(36)
-                        if (safeKey.isBlank()) {
-                            toast("Please enter a valid name.")
-                        } else {
-                            val now = Timestamp.now()
-                            val batch = db.batch()
-                            listOf("morning" to "Morning", "afternoon" to "Afternoon").forEach { (suffix, shift) ->
-                                val newKey = "custom_${safeKey}_${suffix}"
-                                val newRef = db.collection("dutyGroupControls").document(newKey)
-                                batch.set(newRef, mapOf(
-                                    "dutyKey" to newKey,
-                                    "dutyTitle" to (institutionName.uppercase(Locale.getDefault()) + " GROUP"),
-                                    "institutionName" to institutionName,
-                                    "customInstitution" to true,
-                                    "shiftName" to shift,
-                                    "scheduleDays" to "EVERY_DAY",
-                                    "enabled" to true,
-                                    "createdBy" to (auth.currentUser?.uid ?: ""),
-                                    "createdAt" to now,
-                                    "updatedBy" to (auth.currentUser?.uid ?: ""),
-                                    "updatedAt" to now
-                                ), com.google.firebase.firestore.SetOptions.merge())
-                            }
-                            batch.commit().addOnSuccessListener {
-                                toast("$institutionName added with Morning + Afternoon duties.")
-                                renderDutyManagement()
-                            }.addOnFailureListener { e -> toast("Could not add school/college: " + e.localizedMessage) }
-                        }
-                    }
-                }.show()
-        }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        shortcuts.addView(space(5))
         shortcuts.addView(dutyOutlineButton("+ ADD DRIVER") { renderUserApprovals() },
             LinearLayout.LayoutParams(0, dp(42), 1f))
         shortcuts.addView(space(5))
@@ -1587,6 +1539,54 @@ class MainActivity : ComponentActivity() {
         val assignmentPanel = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
         assignmentPanel.addView(label("ONE-CLICK DUTY ASSIGNMENT", 15f, Color.rgb(4, 120, 87), true))
         assignmentPanel.addView(label("Select your approved driver once. Then assign both shifts together.", 11f, Color.rgb(69, 107, 87)))
+        assignmentPanel.addView(dutyOutlineButton("+ ADD NEW SCHOOL / COLLEGE") {
+            val nameInput = EditText(this).apply {
+                hint = "Enter school or college name"
+                setSingleLine(true)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Add new school / college")
+                .setMessage("Both Morning and Afternoon duty groups will be created.")
+                .setView(nameInput)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CREATE BOTH") { _, _ ->
+                    val institutionName = nameInput.text.toString().trim()
+                    if (institutionName.isBlank()) {
+                        toast("Please enter the school or college name.")
+                    } else {
+                        val safeKey = institutionName.lowercase(Locale.ROOT)
+                            .replace(Regex("[^a-z0-9]+"), "_").trim('_').take(36)
+                        if (safeKey.isBlank()) {
+                            toast("Please enter a valid name.")
+                        } else {
+                            val now = Timestamp.now()
+                            val batch = db.batch()
+                            listOf("morning" to "Morning", "afternoon" to "Afternoon").forEach { (suffix, shift) ->
+                                val newKey = "custom_${safeKey}_${suffix}"
+                                val newRef = db.collection("dutyGroupControls").document(newKey)
+                                batch.set(newRef, mapOf(
+                                    "dutyKey" to newKey,
+                                    "dutyTitle" to (institutionName.uppercase(Locale.getDefault()) + " GROUP"),
+                                    "institutionName" to institutionName,
+                                    "customInstitution" to true,
+                                    "shiftName" to shift,
+                                    "scheduleDays" to "EVERY_DAY",
+                                    "enabled" to true,
+                                    "createdBy" to (auth.currentUser?.uid ?: ""),
+                                    "createdAt" to now,
+                                    "updatedBy" to (auth.currentUser?.uid ?: ""),
+                                    "updatedAt" to now
+                                ), com.google.firebase.firestore.SetOptions.merge())
+                            }
+                            batch.commit().addOnSuccessListener {
+                                toast("$institutionName added with Morning + Afternoon duties.")
+                                renderDutyManagement()
+                            }.addOnFailureListener { e -> toast("Could not add school/college: " + e.localizedMessage) }
+                        }
+                    }
+                }.show()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        assignmentPanel.addView(space(6))
         var oneClickDriver: AccountOption? = null
         val selectedDriverLabel = label("Driver not selected", 12f, Color.rgb(69, 107, 87), true)
         assignmentPanel.addView(dutyOutlineButton("SELECT APPROVED DRIVER") {
