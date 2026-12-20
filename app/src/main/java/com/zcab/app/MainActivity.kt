@@ -1078,6 +1078,40 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    private fun assignInstitutionDutyShifts(title: String, dutyKeys: List<String>, driver: AccountOption) {
+        val actorUid = auth.currentUser?.uid ?: run { toast("Please sign in again."); return }
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        val now = Timestamp.now()
+        val batch = db.batch()
+        dutyKeys.forEach { key ->
+            val shift = if (key.endsWith("_morning")) "Morning" else "Afternoon"
+            val scheduleTime = when (key) {
+                "anjuman_school_morning" -> "07:30"
+                "anjuman_school_afternoon" -> "15:15"
+                else -> ""
+            }
+            val groupRef = db.collection("dutyGroupControls").document(key)
+            val assignment = hashMapOf<String, Any>(
+                "dutyKey" to key, "dutyTitle" to (if (key.startsWith("anjuman_school")) "Anjuman School Group" else if (key.startsWith("siet_college")) "SIET College Group" else "AHI Academy Group"),
+                "driverUid" to driver.uid, "driverName" to driver.display(), "enabled" to true,
+                "shiftName" to shift, "scheduleDays" to "EVERY_DAY", "groupTripActive" to false,
+                "groupTripUpdatedAt" to now, "updatedBy" to actorUid, "updatedAt" to now
+            )
+            if (scheduleTime.isNotBlank()) assignment["scheduleTime"] = scheduleTime
+            batch.set(groupRef, assignment, com.google.firebase.firestore.SetOptions.merge())
+            batch.set(db.collection("driverDutyProgress").document(driver.uid).collection("groups").document(key),
+                mapOf("completed" to false, "assignedAt" to now, "updatedAt" to now), com.google.firebase.firestore.SetOptions.merge())
+        }
+        batch.commit().addOnSuccessListener {
+            dutyKeys.forEach { key -> logDutyHistory(key, "DRIVER_ASSIGNED", status = "Assigned to " + driver.display()) }
+            val shifts = if (dutyKeys.size == 2) "Morning + Afternoon" else if (dutyKeys.first().endsWith("_morning")) "Morning" else "Afternoon"
+            toast(title + " " + shifts + " duties assigned to " + driver.display())
+            renderDutyManagement()
+        }.addOnFailureListener { e ->
+            toast("Assignment failed: " + (e.localizedMessage ?: "Please try again."))
+        }
+    }
+
     private fun renderDutyManagement() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Management"
@@ -1349,7 +1383,10 @@ class MainActivity : ComponentActivity() {
         dashboard.addView(exportActions)
 
         val assignmentPanel = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
-        assignmentPanel.addView(label("DRIVER ASSIGNMENT", 13f, Color.rgb(15, 23, 42), true))
+        assignmentPanel.addView(label("ONE-CLICK DUTY ASSIGNMENT", 15f, Color.rgb(4, 120, 87), true))
+        assignmentPanel.addView(label("Select your approved driver once. Then assign both shifts together.", 11f, Color.rgb(69, 107, 87)))
+        var oneClickDriver: AccountOption? = null
+        val selectedDriverLabel = label("Driver not selected", 12f, Color.rgb(69, 107, 87), true)
         assignmentPanel.addView(dutyOutlineButton("SELECT APPROVED DRIVER") {
             db.collection("users").whereIn("role", listOf("driver", "admin")).get()
                 .addOnSuccessListener { snap ->
@@ -1360,25 +1397,48 @@ class MainActivity : ComponentActivity() {
                     if (options.isEmpty()) toast("No approved drivers found.")
                     else AlertDialog.Builder(this).setTitle("Select approved driver")
                         .setItems(options.map { it.display() + " • " + it.email }.toTypedArray()) { _, which ->
-                            val driver = options[which]
-                            AlertDialog.Builder(this).setTitle("Assign " + driver.display())
-                                .setMessage("Choose the individual school / college shift cards below and use SELECT APPROVED DRIVER on each card. This avoids accidentally assigning all six duties.")
-                                .setPositiveButton("OK", null).show()
+                            oneClickDriver = options[which]
+                            selectedDriverLabel.text = "Selected driver: " + options[which].display()
+                            toast("Driver selected. Choose a school or college below.")
                         }.show()
                 }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
-        }, LinearLayout.LayoutParams(-1, dp(44)))
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        assignmentPanel.addView(selectedDriverLabel)
+        val oneClickGroups = listOf(
+            Triple("anjuman_school", "ANJUMAN SCHOOL", listOf("anjuman_school_morning", "anjuman_school_afternoon")),
+            Triple("siet_college", "SIET COLLEGE", listOf("siet_college_morning", "siet_college_afternoon")),
+            Triple("ahi_academy", "AHI ACADEMY", listOf("ahi_academy_morning", "ahi_academy_afternoon"))
+        )
+        oneClickGroups.forEach { (_, title, keys) ->
+            assignmentPanel.addView(space(7))
+            assignmentPanel.addView(label(title, 13f, Color.rgb(6, 78, 59), true))
+            assignmentPanel.addView(dutyOutlineButton("ASSIGN BOTH DUTIES") {
+                val driver = oneClickDriver
+                if (driver == null) toast("First select your approved driver.")
+                else AlertDialog.Builder(this).setTitle("Assign both shifts?")
+                    .setMessage("Assign Morning and Afternoon duties for " + title + " to " + driver.display() + "?")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("ASSIGN BOTH") { _, _ -> assignInstitutionDutyShifts(title, keys, driver) }.show()
+            }, LinearLayout.LayoutParams(-1, dp(46)))
+            val shiftActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            shiftActions.addView(dutyOutlineButton("MORNING ONLY") {
+                val driver = oneClickDriver
+                if (driver == null) toast("First select your approved driver.") else assignInstitutionDutyShifts(title, listOf(keys[0]), driver)
+            }, LinearLayout.LayoutParams(0, dp(42), 1f))
+            shiftActions.addView(space(5))
+            shiftActions.addView(dutyOutlineButton("AFTERNOON ONLY") {
+                val driver = oneClickDriver
+                if (driver == null) toast("First select your approved driver.") else assignInstitutionDutyShifts(title, listOf(keys[1]), driver)
+            }, LinearLayout.LayoutParams(0, dp(42), 1f))
+            assignmentPanel.addView(shiftActions)
+        }
         val assignmentActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        assignmentActions.addView(dutyOutlineButton("UNASSIGN") { renderAllGroupsAndStudents() },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
+        assignmentActions.addView(dutyOutlineButton("GROUP STUDENTS") { renderAllGroupsAndStudents() }, LinearLayout.LayoutParams(0, dp(42), 1f))
         assignmentActions.addView(space(5))
-        assignmentActions.addView(dutyOutlineButton("GROUP STUDENTS") { renderAllGroupsAndStudents() },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        assignmentActions.addView(space(5))
-        assignmentActions.addView(dutyOutlineButton("REFRESH") { renderDutyManagement() },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        assignmentPanel.addView(space(6))
+        assignmentActions.addView(dutyOutlineButton("REFRESH") { renderDutyManagement() }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        assignmentPanel.addView(space(8))
         assignmentPanel.addView(assignmentActions)
-        assignmentPanel.addView(label("Select and assign each of the six shifts separately. Existing student records and schedules are preserved.", 10f, Color.rgb(69, 107, 87)))
+        assignmentPanel.addView(label("One driver selection is reused for all institutions. Existing student records are kept.", 10f, Color.rgb(69, 107, 87)))
 
         body.addView(dashboard)
         body.addView(space(8))
