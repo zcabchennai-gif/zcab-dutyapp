@@ -1425,7 +1425,7 @@ class MainActivity : ComponentActivity() {
             textSize = 14f
             singleLine = true
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackground(dutyBackground(Color.WHITE, Color.rgb(203, 213, 225), 12))
+            setBackground(GradientDrawable().apply { setColor(Color.WHITE); setStroke(dp(1), Color.rgb(203, 213, 225)); cornerRadius = dp(12).toFloat() })
         }
         listTools.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
         val filterBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
