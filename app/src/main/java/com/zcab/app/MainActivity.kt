@@ -505,7 +505,25 @@ class MainActivity : ComponentActivity() {
         root.addView(heading); root.addView(space(20))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(16)) }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(this@MainActivity.background); addView(body) }
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val pullToRefresh = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this).apply {
+            setColorSchemeColors(gold)
+            setProgressBackgroundColorSchemeColor(Color.WHITE)
+            setOnRefreshListener {
+                when (currentWorkspace) {
+                    "Duty Management" -> renderDutyManagement()
+                    "All groups & students", "All Groups & Students" -> renderAllGroupsAndStudents()
+                    "Dashboard" -> renderHome()
+                    "Driver" -> renderDriver()
+                    "Parent" -> renderParent()
+                    "User Approvals" -> renderUserApprovals()
+                    "Booking Approvals" -> renderBookingApprovals()
+                    "Duty History" -> renderDutyHistory()
+                    else -> renderHome()
+                }
+            }
+            addView(scroll, ViewGroup.LayoutParams(-1, -1))
+        }
+        root.addView(pullToRefresh, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(91, 125, 105)))
         setContentView(root)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
@@ -1177,10 +1195,20 @@ class MainActivity : ComponentActivity() {
 
     private fun renderDutyManagement() {
         if (currentRole != "admin") { toast("Admin access required."); return }
+        db.collection("dutyGroupControls").whereEqualTo("customInstitution", true).get()
+            .addOnSuccessListener { snapshot -> renderDutyManagement(snapshot.documents) }
+            .addOnFailureListener { e ->
+                toast("New school/college list could not load: " + e.localizedMessage)
+                renderDutyManagement(emptyList())
+            }
+    }
+
+    private fun renderDutyManagement(customGroupDocs: List<com.google.firebase.firestore.DocumentSnapshot>) {
+        if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Management"
         renderShell("ADMIN WORKSPACE", "Driver duty control and school / college schedules.", true)
 
-        val groups = listOf(
+        val groups = mutableListOf(
             Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30"),
             Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Afternoon drop-off • 3:15"),
             Triple("siet_college_morning", "SIET-COLLEGE GROUP", "Morning pickup"),
@@ -1188,6 +1216,14 @@ class MainActivity : ComponentActivity() {
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
             Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift")
         )
+        customGroupDocs.sortedBy { it.id }.forEach { doc ->
+            val institution = doc.getString("institutionName").orEmpty().ifBlank { doc.getString("dutyTitle").orEmpty() }
+            val shift = doc.getString("shiftName").orEmpty()
+            if (institution.isNotBlank() && (shift.equals("Morning", true) || shift.equals("Afternoon", true))) {
+                val subtitle = if (shift.equals("Morning", true)) "Morning pickup" else "Afternoon shift"
+                groups.add(Triple(doc.id, institution.uppercase(Locale.getDefault()) + " GROUP", subtitle))
+            }
+        }
         // Assignments are intentionally individual; bulk-assigning every duty is disabled.
         // Show one institution card, with separate morning/afternoon controls inside it.
         // Keep each morning/afternoon duty as its own selectable card, matching the supplied Admin reference.
@@ -1453,8 +1489,52 @@ class MainActivity : ComponentActivity() {
         }.addOnFailureListener { e -> toast("Dashboard summary sync failed: " + e.localizedMessage) }
 
         val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        shortcuts.addView(dutyOutlineButton("+ ADD GROUP") {
-            toast("The six configured school / college shifts are listed below. Add a new group through the schedule setup.")
+        shortcuts.addView(dutyOutlineButton("+ ADD NEW SCHOOL / COLLEGE") {
+            val nameInput = EditText(this).apply {
+                hint = "Enter school or college name"
+                setSingleLine(true)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Add new school / college")
+                .setMessage("Both Morning and Afternoon duty groups will be created.")
+                .setView(nameInput)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CREATE BOTH") { _, _ ->
+                    val institutionName = nameInput.text.toString().trim()
+                    if (institutionName.isBlank()) {
+                        toast("Please enter the school or college name.")
+                    } else {
+                        val safeKey = institutionName.lowercase(Locale.ROOT)
+                            .replace(Regex("[^a-z0-9]+"), "_").trim('_').take(36)
+                        if (safeKey.isBlank()) {
+                            toast("Please enter a valid name.")
+                        } else {
+                            val now = Timestamp.now()
+                            val batch = db.batch()
+                            listOf("morning" to "Morning", "afternoon" to "Afternoon").forEach { (suffix, shift) ->
+                                val newKey = "custom_${safeKey}_${suffix}"
+                                val newRef = db.collection("dutyGroupControls").document(newKey)
+                                batch.set(newRef, mapOf(
+                                    "dutyKey" to newKey,
+                                    "dutyTitle" to (institutionName.uppercase(Locale.getDefault()) + " GROUP"),
+                                    "institutionName" to institutionName,
+                                    "customInstitution" to true,
+                                    "shiftName" to shift,
+                                    "scheduleDays" to "EVERY_DAY",
+                                    "enabled" to true,
+                                    "createdBy" to (auth.currentUser?.uid ?: ""),
+                                    "createdAt" to now,
+                                    "updatedBy" to (auth.currentUser?.uid ?: ""),
+                                    "updatedAt" to now
+                                ), com.google.firebase.firestore.SetOptions.merge())
+                            }
+                            batch.commit().addOnSuccessListener {
+                                toast("$institutionName added with Morning + Afternoon duties.")
+                                renderDutyManagement()
+                            }.addOnFailureListener { e -> toast("Could not add school/college: " + e.localizedMessage) }
+                        }
+                    }
+                }.show()
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         shortcuts.addView(space(5))
         shortcuts.addView(dutyOutlineButton("+ ADD DRIVER") { renderUserApprovals() },
