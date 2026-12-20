@@ -1092,11 +1092,15 @@ class MainActivity : ComponentActivity() {
         )
         // Assignments are intentionally individual; bulk-assigning every duty is disabled.
         // Show one institution card, with separate morning/afternoon controls inside it.
+        // Keep each morning/afternoon duty as its own selectable card, matching the supplied Admin reference.
         val institutionCards = linkedMapOf<String, LinearLayout>()
         groups.forEach { (key, title, subtitle) ->
             val groupRef = db.collection("dutyGroupControls").document(key)
-            val groupCard = institutionCards.getOrPut(title) {
-                card().apply { addView(label(title, 17f, gold, true)) }
+            val groupCard = institutionCards.getOrPut(key) {
+                card().apply {
+                    addView(label(title, 16f, gold, true))
+                    addView(label(key.replace('_', ' ').uppercase(Locale.getDefault()), 10f, Color.rgb(69, 107, 87), true))
+                }
             }
             groupCard.addView(space(5))
             groupCard.addView(label("SHIFT • " + subtitle.uppercase(), 12f, Color.rgb(20, 145, 62), true))
@@ -1251,9 +1255,27 @@ class MainActivity : ComponentActivity() {
         // leaving the Admin Workspace with its header and footer but an empty body.
         body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
         body.addView(label("Admin + Driver • All schedules and student journeys", 12f, Color.rgb(55, 78, 68)))
-        institutionCards.values.forEach { groupCard ->
-            body.addView(space(10))
-            body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
+        val groupCards = institutionCards.values.toList()
+        val useTwoColumns = resources.configuration.screenWidthDp >= 600
+        if (useTwoColumns) {
+            groupCards.chunked(2).forEach { rowCards ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.TOP
+                }
+                rowCards.forEachIndexed { index, groupCard ->
+                    if (index > 0) row.addView(space(8))
+                    row.addView(groupCard, LinearLayout.LayoutParams(0, -2, 1f))
+                }
+                if (rowCards.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                body.addView(space(8))
+                body.addView(row, LinearLayout.LayoutParams(-1, -2))
+            }
+        } else {
+            groupCards.forEach { groupCard ->
+                body.addView(space(10))
+                body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
+            }
         }
         body.addView(space(12))
         body.addView(dutyOutlineButton("+ ADD / MANAGE STUDENTS") { renderAllGroupsAndStudents() },
@@ -1273,18 +1295,15 @@ class MainActivity : ComponentActivity() {
         // Do not mix in separately-created dutySchedules or unrelated duties.
         currentWorkspace = "Assigned Driver Groups"
         renderShell(
-            if (currentRole == "admin") "ADMIN + DRIVER DUTIES" else "MY ASSIGNED DUTIES",
-            if (currentRole == "admin") "Admin + Driver • All schedules and student journeys"
-            else "Only duty groups assigned to your driver account by Admin.",
+            "MY ASSIGNED DUTIES",
+            "Only duty groups assigned to your signed-in driver UID.",
             true
         )
         body.addView(dutyOutlineButton("⌂  HOME") { renderHome() },
             LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
-        if (currentRole == "admin") {
-            body.addView(label("ADMIN + DRIVER • ALL Z-CAB DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
-            body.addView(label("All schedules and student journeys", 11f, Color.rgb(69, 107, 87)))
-            body.addView(space(6))
-        }
+        body.addView(label("DRIVER WORKSPACE • YOUR ASSIGNED GROUPS ONLY", 15f, Color.rgb(22, 132, 76), true))
+        body.addView(label("Filtered by the current signed-in Firebase UID.", 11f, Color.rgb(69, 107, 87)))
+        body.addView(space(6))
         renderAssignedDutyGroups(body, onlyCurrentDriver = true)
         body.addView(space(8))
         body.addView(dutyOutlineButton("← BACK TO DRIVER WORKSPACE") { renderHome() },
@@ -1295,8 +1314,15 @@ class MainActivity : ComponentActivity() {
         studentRosterListeners.forEach { it.remove() }
         studentRosterListeners.clear()
         val uid = auth.currentUser?.uid ?: return
-        container.addView(label(if (currentRole == "admin") "ALL Z-CAB DUTY GROUPS" else "MY ASSIGNED DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
-        container.addView(label(if (currentRole == "admin") "Admin + Driver • All schedules and student journeys" else "Only Admin-assigned duties appear here. Hold and drag to reorder.", 11f, Color.rgb(69, 107, 87)))
+        container.addView(label(
+            if (onlyCurrentDriver) "MY ASSIGNED DUTY GROUPS" else "ALL Z-CAB DUTY GROUPS",
+            15f, Color.rgb(22, 132, 76), true
+        ))
+        container.addView(label(
+            if (onlyCurrentDriver) "Only groups assigned to this account's Firebase UID."
+            else "Admin fleet view • all schedules and student journeys.",
+            11f, Color.rgb(69, 107, 87)
+        ))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
 
@@ -1306,13 +1332,21 @@ class MainActivity : ComponentActivity() {
             "ahi_academy_morning", "ahi_academy_afternoon"
         )
         val progressCollection = db.collection("driverDutyProgress").document(uid).collection("groups")
-        val groupQuery = if (currentRole == "admin" && !onlyCurrentDriver) db.collection("dutyGroupControls").get()
-            else db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+        // Admin management reads the fleet; Driver workspace always queries and verifies this UID.
+        val groupQuery = if (currentRole == "admin" && !onlyCurrentDriver) {
+            db.collection("dutyGroupControls").get()
+        } else {
+            db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+        }
         groupQuery.addOnSuccessListener { groups ->
                 val assigned = groups.documents
                     .mapNotNull { doc ->
                         val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
-                        val belongsToAccount = !onlyCurrentDriver && currentRole == "admin" || doc.getString("driverUid") == uid
+                        val belongsToAccount = if (onlyCurrentDriver) {
+                            doc.getString("driverUid") == uid
+                        } else {
+                            currentRole == "admin"
+                        }
                         if (key !in canonicalKeys || !belongsToAccount) null else key to doc
                     }
                     .distinctBy { it.first }
