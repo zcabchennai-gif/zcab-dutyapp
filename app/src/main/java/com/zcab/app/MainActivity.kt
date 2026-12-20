@@ -1673,19 +1673,31 @@ class MainActivity : ComponentActivity() {
                 val relevant = snapshot.documents.filter { doc -> groups.any { it.first == doc.id } }
                 val unassigned = groups.filter { group -> relevant.firstOrNull { it.id == group.first }?.getString("driverUid").isNullOrBlank() }
                 val disabled = relevant.filter { it.getBoolean("enabled") != true }
-                val lineBreak = System.lineSeparator()
-                val message = buildString {
-                    append("Groups: ${groups.size}").append(lineBreak)
-                    append("Unassigned: ${unassigned.size}").append(lineBreak)
-                    append("Duty switched off: ${disabled.size}").append(lineBreak).append(lineBreak)
+                val overviewContent = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(24), dp(8), dp(24), dp(8))
+                    addView(label("Groups: ${groups.size}", 15f, Color.WHITE, false))
+                    addView(space(8))
+                    addView(label("Unassigned: ${unassigned.size}", 15f, Color.WHITE, false))
+                    addView(space(8))
+                    addView(label("Duty switched off: ${disabled.size}", 15f, Color.WHITE, false))
                     if (unassigned.isNotEmpty()) {
-                        append("Unassigned shifts:").append(lineBreak)
-                        append(unassigned.joinToString(lineBreak) { it.third })
+                        addView(space(12))
+                        addView(label("Unassigned shifts", 14f, Color.WHITE, true))
+                        unassigned.forEach { item ->
+                            addView(label(item.third, 13f, Color.WHITE, false))
+                        }
                     } else {
-                        append("All duty shifts have an assigned driver.")
+                        addView(space(12))
+                        addView(label("All duty shifts have an assigned driver.", 14f, Color.WHITE, false))
                     }
                 }
-                AlertDialog.Builder(this).setTitle("Duty assignment overview").setMessage(message).setPositiveButton("OK", null).show()
+                AlertDialog.Builder(this)
+                    .setTitle("Duty assignment overview")
+                    .setView(overviewContent)
+                    .setPositiveButton("OK", null)
+                    .show()
+
             }.addOnFailureListener { e -> toast("Overview failed: " + e.localizedMessage) }
         }
         quickViews.addView(space(6))
