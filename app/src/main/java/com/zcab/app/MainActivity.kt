@@ -1386,6 +1386,88 @@ class MainActivity : ComponentActivity() {
         body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
         body.addView(label("Admin + Driver • All schedules and student journeys", 12f, Color.rgb(55, 78, 68)))
         val groupCards = institutionCards.values.toList()
+        // Demo-reference quick views and searchable live group list.
+        val quickViews = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val quickRowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val morningQuick = dutyOutlineButton("● MANAGE STUDENTS • MORNING PICK-UP") {
+            renderDutyGroup("anjuman_school_morning", "Anjuman School • Morning pick-up")
+        }
+        val dropQuick = dutyOutlineButton("● MANAGE STUDENTS • DROP-OFF") {
+            renderDutyGroup("anjuman_school_afternoon", "Anjuman School • Afternoon drop-off")
+        }
+        quickRowOne.addView(morningQuick, LinearLayout.LayoutParams(0, dp(48), 1f))
+        quickRowOne.addView(space(6))
+        quickRowOne.addView(dropQuick, LinearLayout.LayoutParams(0, dp(48), 1f))
+        quickViews.addView(quickRowOne)
+        val overviewButton = dutyOutlineButton("DUTY ASSIGNMENT OVERVIEW • VIEW ALERTS") {
+            db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
+                val relevant = snapshot.documents.filter { doc -> groups.any { it.first == doc.id } }
+                val unassigned = groups.filter { group -> relevant.firstOrNull { it.id == group.first }?.getString("driverUid").isNullOrBlank() }
+                val disabled = relevant.filter { it.getBoolean("enabled") != true }
+                val message = buildString {
+                    append("Groups: ${groups.size}\\n")
+                    append("Unassigned: ${unassigned.size}\\n")
+                    append("Duty switched off: ${disabled.size}\\n\\n")
+                    if (unassigned.isNotEmpty()) append("Unassigned shifts:\\n" + unassigned.joinToString("\\n") { it.third })
+                    else append("All six shifts have an assigned driver.")
+                }
+                AlertDialog.Builder(this).setTitle("Duty assignment overview").setMessage(message).setPositiveButton("OK", null).show()
+            }.addOnFailureListener { e -> toast("Overview failed: " + e.localizedMessage) }
+        }
+        quickViews.addView(space(6))
+        quickViews.addView(overviewButton, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(quickViews)
+        body.addView(space(8))
+
+        val listTools = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
+        val searchBox = EditText(this).apply {
+            hint = "Search group, school, shift or driver…"
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackground(dutyBackground(Color.WHITE, Color.rgb(203, 213, 225), 12))
+        }
+        listTools.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
+        val filterBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        var activeFilter = "ALL"
+        val filterButtons = mutableListOf<Button>()
+        fun refreshGroupVisibility() {
+            val query = searchBox.text?.toString()?.trim()?.lowercase(Locale.getDefault()).orEmpty()
+            institutionCards.forEach { (key, groupCard) ->
+                val group = groups.firstOrNull { it.first == key }
+                val matchesText = query.isBlank() || listOfNotNull(key, group?.second, group?.third).any { it.lowercase(Locale.getDefault()).contains(query) }
+                val assigned = groupCard.tag as? Boolean
+                val matchesFilter = activeFilter == "ALL" || (activeFilter == "ASSIGNED" && assigned == true) || (activeFilter == "UNASSIGNED" && assigned == false)
+                groupCard.visibility = if (matchesText && matchesFilter) View.VISIBLE else View.GONE
+            }
+        }
+        listOf("ALL", "ASSIGNED", "UNASSIGNED").forEach { filter ->
+            val button = dutyOutlineButton(filter) {
+                activeFilter = filter
+                filterButtons.forEach { it.alpha = if (it.text.toString() == filter) 1f else 0.55f }
+                refreshGroupVisibility()
+            }
+            button.alpha = if (filter == "ALL") 1f else 0.55f
+            filterButtons.add(button)
+            filterBar.addView(button, LinearLayout.LayoutParams(0, dp(40), 1f))
+            filterBar.addView(space(4))
+        }
+        listTools.addView(space(6))
+        listTools.addView(filterBar)
+        body.addView(listTools)
+        db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
+            groups.forEach { (key, _, _) ->
+                val doc = snapshot.documents.firstOrNull { it.id == key }
+                institutionCards[key]?.tag = !doc?.getString("driverUid").isNullOrBlank()
+            }
+            refreshGroupVisibility()
+        }.addOnFailureListener { e -> toast("Group filters could not sync: " + e.localizedMessage) }
+        searchBox.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshGroupVisibility() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
         val useTwoColumns = resources.configuration.screenWidthDp >= 600
         if (useTwoColumns) {
             groupCards.chunked(2).forEach { rowCards ->
