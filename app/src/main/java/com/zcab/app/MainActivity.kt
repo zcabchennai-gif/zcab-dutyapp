@@ -448,6 +448,9 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(91, 125, 105)))
         setContentView(root)
+        // The shell uses a pale mint/white surface; request dark status-bar glyphs for contrast.
+        window.statusBarColor = Color.rgb(245, 255, 249)
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
         body.addView(label(title, 25f, ink, true))
         body.addView(label(subtitle, 14f, Color.rgb(55, 78, 68)))
         body.addView(space(18))
@@ -1238,6 +1241,22 @@ class MainActivity : ComponentActivity() {
             groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(48)))
 
         }
+
+        // Attach the six institution/shift cards to the visible ScrollView body.
+        // Previously these cards were only stored in institutionCards and never rendered,
+        // leaving the Admin Workspace with its header and footer but an empty body.
+        body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
+        body.addView(label("Live schedules • approved driver assignment • group ON/OFF", 12f, Color.rgb(55, 78, 68)))
+        institutionCards.values.forEach { groupCard ->
+            body.addView(space(10))
+            body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
+        }
+        body.addView(space(12))
+        body.addView(dutyOutlineButton("+ ADD / MANAGE STUDENTS") { renderAllGroupsAndStudents() },
+            LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(8))
+        body.addView(dutyOutlineButton("REFRESH WORKSPACE") { renderDutyManagement() },
+            LinearLayout.LayoutParams(-1, dp(44)))
     }
 
     private fun showDriverDutySchedules() {
