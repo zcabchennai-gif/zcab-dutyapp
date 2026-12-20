@@ -1207,7 +1207,11 @@ class MainActivity : ComponentActivity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(7), dp(10), dp(7))
-                background = rounded(Color.rgb(239, 250, 244), Color.rgb(167, 243, 208), 10)
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(239, 250, 244))
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), Color.rgb(167, 243, 208))
+                }
             }
             timeColumn.addView(label("TIME", 9f, Color.rgb(69, 107, 87), true))
             val timeValue = dutyOutlineButton("LOADING…") { }
