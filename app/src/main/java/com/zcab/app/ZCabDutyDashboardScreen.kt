@@ -389,56 +389,8 @@ fun ZCabDutyDashboardScreen(
                         ActionButton("OPEN TODAY'S DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
                     }
                 }
-                SectionTitle("QUICK ACTIONS", "One tap • one page at a time")
-                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
-                    shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("HOW TO ASSIGN A DUTY", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
-                            fontSize = 15.sp, fontWeight = FontWeight.Black)
-                        Text("1  Choose the school or college", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
-                        Text("2  Select Morning or Afternoon", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
-                        Text("3  Select the approved driver and students", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
-                        Text("4  Check the details and save the duty", color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
-                        ActionButton("+ ASSIGN DUTIES", onManageDutyGroups, Modifier.fillMaxWidth().height(54.dp))
-                    }
-                }
-                ActionButton("ALL GROUPS & STUDENTS  →", onOpenAllGroupsStudents, Modifier.fillMaxWidth().height(50.dp))
-                ActionButton("OPEN DRIVER HOME  →", { selectedWorkspace = "DRIVER" }, Modifier.fillMaxWidth().height(50.dp))
-                ActionButton("LIVE TRACKING & TRIPS  →", onAllTrips, Modifier.fillMaxWidth().height(50.dp))
-                ActionButton("APPROVALS  •  $pending PENDING  →", onOpenUserApprovals, Modifier.fillMaxWidth().height(50.dp))
-                ActionButton("BOOKING REQUESTS  →", onOpenBookingApprovals, Modifier.fillMaxWidth().height(50.dp))
-                ActionButton("DUTY HISTORY  →", onOpenDutyHistory, Modifier.fillMaxWidth().height(50.dp))
-                var showDutyGroupPreview by rememberSaveable { mutableStateOf(false) }
-                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("DUTY ASSIGNMENT OVERVIEW", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
-                            fontSize = 14.sp, fontWeight = FontWeight.Black)
-                        Text("${assignedDutyGroups.size} groups • ${assignedDutyGroups.count { it.enabled }} active shifts",
-                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
-                        OutlinedButton(onClick = { showDutyGroupPreview = !showDutyGroupPreview },
-                            modifier = Modifier.fillMaxWidth()) {
-                            Text(if (showDutyGroupPreview) "HIDE DUTY DETAILS ▲" else "SHOW DUTY DETAILS ▼")
-                        }
-                        if (showDutyGroupPreview) {
-                            AndroidView(
-                                factory = { context ->
-                                    LinearLayout(context).apply {
-                                        orientation = LinearLayout.VERTICAL
-                                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        onRenderHomeDutyGroups(this, false)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp)
-                            )
-                        }
-                    }
-                }
-            }
+                // Admin Quick Actions panel removed: these destinations remain available
+                // from their dedicated Admin workspace screens and the top HOME navigation.
 
             parentRole -> {
                 SectionTitle("PARENT HOME", "Everything about your transport in one place")
