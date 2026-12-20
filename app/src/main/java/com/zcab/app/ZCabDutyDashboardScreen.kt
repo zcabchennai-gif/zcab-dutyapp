@@ -98,6 +98,7 @@ fun ZCabDutyDashboardScreen(
     onOpenDutyHistory: () -> Unit,
     onCallAdmin: () -> Unit,
     onWhatsAppAdmin: () -> Unit,
+    onOpenAbout: () -> Unit,
     onSignOut: () -> Unit,
     isNightMode: Boolean,
     onToggleNightMode: (Boolean) -> Unit
@@ -598,6 +599,10 @@ fun ZCabDutyDashboardScreen(
                 Text("Z-CAB • SECURE ACCOUNT", color = if (isNightMode) Color(0xFFF1F5F9) else ZCabBlack, fontSize = 10.sp, fontWeight = FontWeight.Black)
                 Text(planLabel, color = if (isNightMode) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 9.sp)
             }
+            TextButton(onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onOpenAbout()
+            }) { Text("ABOUT", color = if (isNightMode) Color(0xFFB7C9BF) else ZCabGreen, fontWeight = FontWeight.Bold) }
             TextButton(onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onSignOut()
