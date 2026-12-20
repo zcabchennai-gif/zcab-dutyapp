@@ -426,9 +426,9 @@ class MainActivity : ComponentActivity() {
             windowInsets
         }
         val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
                 cornerRadius = dp(18).toFloat()
@@ -436,32 +436,59 @@ class MainActivity : ComponentActivity() {
             }
             elevation = dp(2).toFloat()
         }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(label("Z-CAB", 32f, gold, true))
+        // Keep the Z-CAB wordmark together on one line; place navigation below it
+        // so portrait-width phones never squeeze or split the brand text.
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.START
+        }
+        brand.addView(label("Z-CAB", 30f, gold, true))
         brand.addView(label("DUTY MANAGEMENT", 11f, ink, true))
-        heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(brand, LinearLayout.LayoutParams(-1, -2))
         if (auth.currentUser != null && title != "Approval pending") {
-            heading.addView(dutyOutlineButton(if (desktopMode) "MOBILE VIEW" else "DESKTOP VIEW") {
+            heading.addView(space(8))
+            val navigation = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val viewButton = dutyOutlineButton(if (desktopMode) "MOBILE" else "DESKTOP") {
                 desktopMode = !desktopMode
                 getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("desktop_mode", desktopMode).apply()
                 applyDesktopMode()
                 when (currentWorkspace) {
                     "Dashboard" -> renderHome()
                     "Duty Management" -> renderDutyManagement()
+                    "All groups & students" -> renderAllGroupsAndStudents()
                     "All Groups & Students" -> renderAllGroupsAndStudents()
+                    "Duty Group" -> renderHome()
+                    "Admin" -> renderAdmin()
+                    "Assigned Driver Groups" -> renderAssignedDutyGroups(body)
+                    "Student Groups" -> renderStudentGroupsDirectory()
+                    "Booking" -> renderBooking()
+                    "User Approvals" -> renderUserApprovals()
+                    "Booking Approvals" -> renderBookingApprovals()
+                    "About" -> renderAbout()
+                    "App Permissions" -> renderAppPermissions()
+                    "Duty History" -> renderDutyHistory()
+                    "Parent" -> renderParent()
+                    "Driver" -> renderDriver()
                     else -> renderHome()
                 }
-            })
-            heading.addView(space(6))
-            heading.addView(dutyOutlineButton("⌂ HOME") { renderHome() })
-            heading.addView(space(6))
+            }
+            navigation.addView(viewButton, LinearLayout.LayoutParams(0, dp(44), 1f))
+            navigation.addView(space(6))
+            navigation.addView(dutyOutlineButton("⌂ HOME") { renderHome() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            navigation.addView(space(6))
+            navigation.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            if (showBack) {
+                navigation.addView(space(6))
+                navigation.addView(dutyOutlineButton("← BACK") { renderHome() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            } else {
+                navigation.addView(space(6))
+                navigation.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            }
+            heading.addView(navigation, LinearLayout.LayoutParams(-1, -2))
         }
-        if (auth.currentUser != null && title != "Approval pending") {
-            heading.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
-            heading.addView(space(6))
-        }
-        if (showBack) heading.addView(dutyOutlineButton("← BACK") { renderHome() })
-        else if (auth.currentUser != null && title != "Approval pending") heading.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } })
         root.addView(heading); root.addView(space(20))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(16)) }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(this@MainActivity.background); addView(body) }
