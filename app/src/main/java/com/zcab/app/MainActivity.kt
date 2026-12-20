@@ -1674,11 +1674,11 @@ class MainActivity : ComponentActivity() {
                 val unassigned = groups.filter { group -> relevant.firstOrNull { it.id == group.first }?.getString("driverUid").isNullOrBlank() }
                 val disabled = relevant.filter { it.getBoolean("enabled") != true }
                 val message = buildString {
-                    append("Groups: ${groups.size}\\n")
-                    append("Unassigned: ${unassigned.size}\\n")
-                    append("Duty switched off: ${disabled.size}\\n\\n")
-                    if (unassigned.isNotEmpty()) append("Unassigned shifts:\\n" + unassigned.joinToString("\\n") { it.third })
-                    else append("All six shifts have an assigned driver.")
+                    append("Groups: ${groups.size}\n")
+                    append("Unassigned: ${unassigned.size}\n")
+                    append("Duty switched off: ${disabled.size}\n\n")
+                    if (unassigned.isNotEmpty()) append("Unassigned shifts:\n" + unassigned.joinToString("\n") { it.third })
+                    else append("All duty shifts have an assigned driver.")
                 }
                 AlertDialog.Builder(this).setTitle("Duty assignment overview").setMessage(message).setPositiveButton("OK", null).show()
             }.addOnFailureListener { e -> toast("Overview failed: " + e.localizedMessage) }
