@@ -1307,6 +1307,45 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(0, dp(42), 1f))
         dashboard.addView(space(7))
         dashboard.addView(shortcuts)
+        val exportActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        exportActions.addView(dutyOutlineButton("CSV EXPORT") {
+            db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
+                val csv = buildString {
+                    append("Duty Key,Group,Driver,Enabled\\n")
+                    groups.forEach { (key, title, subtitle) ->
+                        val doc = snapshot.documents.firstOrNull { it.id == key }
+                        val values = listOf(key, title + " - " + subtitle, doc?.getString("driverName").orEmpty(), (doc?.getBoolean("enabled") == true).toString())
+                        append(values.joinToString(",") { "\"" + it.replace("\"", "\"\"") + "\"" })
+                        append("\\n")
+                    }
+                }
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/csv"
+                    putExtra(Intent.EXTRA_SUBJECT, "Z-CAB duty groups")
+                    putExtra(Intent.EXTRA_TEXT, csv)
+                }
+                startActivity(Intent.createChooser(share, "Export Z-CAB duty groups"))
+            }.addOnFailureListener { e -> toast("CSV export failed: " + e.localizedMessage) }
+        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        exportActions.addView(space(6))
+        exportActions.addView(dutyOutlineButton("PRINT") {
+            db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
+                val rows = groups.joinToString("") { (key, title, subtitle) ->
+                    val doc = snapshot.documents.firstOrNull { it.id == key }
+                    "<tr><td>$title</td><td>$subtitle</td><td>${doc?.getString("driverName") ?: "Unassigned"}</td><td>${if (doc?.getBoolean("enabled") == true) "ON" else "OFF"}</td></tr>"
+                }
+                val printView = WebView(this)
+                printView.loadDataWithBaseURL(null, "<html><body><h2>Z-CAB Admin Workspace</h2><p>All six duty groups</p><table border='1' cellspacing='0' cellpadding='8'><tr><th>Group</th><th>Shift</th><th>Driver</th><th>Status</th></tr>$rows</table></body></html>", "text/html", "UTF-8", null)
+                printView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        val manager = getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager
+                        manager.print("Z-CAB Admin Workspace", view.createPrintDocumentAdapter("Z-CAB Admin Workspace"), android.print.PrintAttributes.Builder().build())
+                    }
+                }
+            }.addOnFailureListener { e -> toast("Print data could not load: " + e.localizedMessage) }
+        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        dashboard.addView(space(6))
+        dashboard.addView(exportActions)
 
         val assignmentPanel = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
         assignmentPanel.addView(label("DRIVER ASSIGNMENT", 13f, Color.rgb(15, 23, 42), true))
