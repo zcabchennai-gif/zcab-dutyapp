@@ -437,6 +437,10 @@ class MainActivity : ComponentActivity() {
         brand.addView(label("DUTY MANAGEMENT", 11f, ink, true))
         heading.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         if (auth.currentUser != null && title != "Approval pending") {
+            heading.addView(dutyOutlineButton("⌂ HOME") { renderHome() })
+            heading.addView(space(6))
+        }
+        if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
             heading.addView(space(6))
         }
@@ -1246,7 +1250,7 @@ class MainActivity : ComponentActivity() {
         // Previously these cards were only stored in institutionCards and never rendered,
         // leaving the Admin Workspace with its header and footer but an empty body.
         body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
-        body.addView(label("Live schedules • approved driver assignment • group ON/OFF", 12f, Color.rgb(55, 78, 68)))
+        body.addView(label("Admin + Driver • All schedules and student journeys", 12f, Color.rgb(55, 78, 68)))
         institutionCards.values.forEach { groupCard ->
             body.addView(space(10))
             body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
