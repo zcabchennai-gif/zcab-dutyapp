@@ -418,11 +418,13 @@ class MainActivity : ComponentActivity() {
         // three-button navigation, including devices with display cutouts.
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
             val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomInset = maxOf(systemBars.bottom, ime.bottom)
             view.setPadding(
                 dp(22) + systemBars.left,
                 dp(20) + systemBars.top,
                 dp(22) + systemBars.right,
-                dp(12) + systemBars.bottom
+                dp(12) + bottomInset
             )
             windowInsets
         }
@@ -805,7 +807,18 @@ class MainActivity : ComponentActivity() {
         groupStudentsListener = null
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Group"
-        renderShell(groupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
+        val fallbackGroupTitle = groupTitle.takeIf {
+            it.isNotBlank() && !it.equals("GROUP duty --", ignoreCase = true) &&
+                !it.equals("GROUP DUTY --", ignoreCase = true) && !it.contains(" --")
+        } ?: run {
+            val shift = if (groupKey.endsWith("_morning")) "Morning" else if (groupKey.endsWith("_afternoon")) "Afternoon" else "Duty"
+            val institution = groupKey.removePrefix("custom_")
+                .removeSuffix("_morning").removeSuffix("_afternoon")
+                .split('_').filter { it.isNotBlank() }
+                .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase(Locale.getDefault()) } }
+            (institution.ifBlank { "School / College" }) + " • " + shift
+        }
+        renderShell(fallbackGroupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
         body.addView(dutyOutlineButton("← HOME • BACK TO Z-CAB DASHBOARD") {
             groupStudentsListener?.remove()
             groupStudentsListener = null
@@ -815,8 +828,19 @@ class MainActivity : ComponentActivity() {
         body.addView(label("GROUP STUDENTS", 16f, gold, true))
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
-        val groupName = input("Enter or edit group name").apply { setText(groupTitle) }
-        groupRef.get().addOnSuccessListener { saved -> groupName.setText(saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle) }
+        val groupName = input("Enter or edit group name").apply { setText(fallbackGroupTitle) }
+        groupRef.get().addOnSuccessListener { saved ->
+            val institution = saved.getString("institutionName").orEmpty()
+            val savedTitle = saved.getString("dutyTitle").orEmpty()
+            val resolvedTitle = when {
+                institution.isNotBlank() && saved.getBoolean("customInstitution") == true ->
+                    institution.uppercase(Locale.getDefault()) + " GROUP"
+                savedTitle.isNotBlank() && !savedTitle.equals("GROUP duty --", true) &&
+                    !savedTitle.contains(" --") -> savedTitle
+                else -> fallbackGroupTitle
+            }
+            groupName.setText(resolvedTitle)
+        }
         body.addView(groupName)
         body.addView(space(5))
         body.addView(dutyOutlineButton("SAVE GROUP NAME") {
@@ -1693,7 +1717,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 AlertDialog.Builder(this)
-                    .setTitle("Duty assignment overview")
+                    .setTitle("Duty assignment overview • UPDATED")
                     .setView(overviewContent)
                     .setPositiveButton("OK", null)
                     .show()
@@ -4382,6 +4406,12 @@ class MainActivity : ComponentActivity() {
         setSingleLine(true)
         minHeight = dp(50)
         setPadding(dp(16), dp(12), dp(16), dp(12))
+        // Keep the focused field visible above the Android keyboard inside the shell ScrollView.
+        onFocusChangeListener = View.OnFocusChangeListener { view, hasFocus ->
+            if (hasFocus) view.post {
+                view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height), true)
+            }
+        }
         background = GradientDrawable().apply {
             setColor(Color.WHITE)
             cornerRadius = dp(14).toFloat()
