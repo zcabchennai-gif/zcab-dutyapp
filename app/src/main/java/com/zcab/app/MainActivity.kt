@@ -1892,10 +1892,16 @@ class MainActivity : ComponentActivity() {
                                     val pickupUrl = student.getString("pickupMapUrl").orEmpty()
                                     val dropUrl = student.getString("dropMapUrl").orEmpty()
                                     val phoneNumber = student.getString("parentPhone").orEmpty()
+                                    // Support both current and legacy student location field names.
+                                    // Existing edit forms save pickup/drop fields, while newer cards may use home/school fields.
                                     val homeUrl = student.getString("homeMapUrl").orEmpty()
+                                        .ifBlank { student.getString("pickupMapUrl").orEmpty() }
                                     val schoolUrl = student.getString("schoolMapUrl").orEmpty()
+                                        .ifBlank { student.getString("dropMapUrl").orEmpty() }
                                     val homeAddress = student.getString("homeAddress").orEmpty()
+                                        .ifBlank { student.getString("pickupAddress").orEmpty() }
                                     val schoolAddress = student.getString("schoolAddress").orEmpty()
+                                        .ifBlank { student.getString("dropAddress").orEmpty() }
                                     val actions = LinearLayout(this).apply {
                                         orientation = LinearLayout.HORIZONTAL
                                         gravity = Gravity.CENTER_VERTICAL
