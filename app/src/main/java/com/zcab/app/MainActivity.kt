@@ -439,11 +439,23 @@ class MainActivity : ComponentActivity() {
         // Keep the Z-CAB wordmark together on one line; place navigation below it
         // so portrait-width phones never squeeze or split the brand text.
         val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.START
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        brand.addView(label("Z-CAB", 30f, gold, true))
-        brand.addView(label("DUTY MANAGEMENT", 11f, ink, true))
+        val brandLogo = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.zcab_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Z-CAB crown and Z logo"
+        }
+        brand.addView(brandLogo, LinearLayout.LayoutParams(dp(64), dp(64)))
+        brand.addView(space(10))
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        brandText.addView(label("Z-CAB", 30f, gold, true))
+        brandText.addView(label("DUTY MANAGEMENT", 11f, ink, true))
+        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(brand, LinearLayout.LayoutParams(-1, -2))
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(space(8))
