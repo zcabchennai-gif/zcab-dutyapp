@@ -1272,7 +1272,19 @@ class MainActivity : ComponentActivity() {
         // Driver workspace shows only duty groups explicitly assigned by Admin.
         // Do not mix in separately-created dutySchedules or unrelated duties.
         currentWorkspace = "Assigned Driver Groups"
-        renderShell("MY ASSIGNED DUTIES", "Only duty groups assigned to your driver account by Admin.", true)
+        renderShell(
+            if (currentRole == "admin") "ADMIN + DRIVER DUTIES" else "MY ASSIGNED DUTIES",
+            if (currentRole == "admin") "Admin + Driver • All schedules and student journeys"
+            else "Only duty groups assigned to your driver account by Admin.",
+            true
+        )
+        body.addView(dutyOutlineButton("⌂  HOME") { renderHome() },
+            LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
+        if (currentRole == "admin") {
+            body.addView(label("ADMIN + DRIVER • ALL Z-CAB DUTY GROUPS", 15f, Color.rgb(22, 132, 76), true))
+            body.addView(label("All schedules and student journeys", 11f, Color.rgb(69, 107, 87)))
+            body.addView(space(6))
+        }
         renderAssignedDutyGroups(body, onlyCurrentDriver = true)
         body.addView(space(8))
         body.addView(dutyOutlineButton("← BACK TO DRIVER WORKSPACE") { renderHome() },
