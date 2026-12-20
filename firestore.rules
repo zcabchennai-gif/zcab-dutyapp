@@ -206,9 +206,11 @@ service cloud.firestore {
     match /driverDutyProgress/{driverUid}/groups/{dutyKey} {
       allow read: if activeAccount() && (isAdmin() || request.auth.uid == driverUid);
       allow create, update: if activeAccount()
-        && request.auth.uid == driverUid
-        && isActiveDriver(driverUid)
         && get(/databases/$(database)/documents/dutyGroupControls/$(dutyKey)).data.driverUid == driverUid
+        && (
+          isAdmin()
+          || (request.auth.uid == driverUid && isActiveDriver(driverUid))
+        )
         && request.resource.data.keys().hasOnly(['completed', 'completedAt', 'assignedAt', 'sortOrder', 'updatedAt'])
         && request.resource.data.keys().hasAll(['completed', 'sortOrder', 'updatedAt'])
         && request.resource.data.completed is bool
