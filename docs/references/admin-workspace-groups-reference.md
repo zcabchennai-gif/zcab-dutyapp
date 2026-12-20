@@ -65,3 +65,14 @@ These names and counts are reference/demo content only. Do not hardcode them int
 - Preserve Firebase Authentication, Firestore schema/rules, GPS tracking, student roster, attendance, and trip lifecycle. Do not introduce schema changes or permissive security rules for this visual recreation.
 - Do not treat the screenshot's “Reset Demo Data” action as permission to reset production data; retain existing safe demo-only protections.
 - Do not merge this PR. Keep it Draft pending successful build and owner device testing on Infinix GT 30 Pro / Android 16.
+
+
+## Implementation progress
+
+- Native Admin duty-management cards now render one card per duty key (six separate shift cards) rather than combining morning and afternoon shifts into three institution cards.
+- On screens at least 600 dp wide, cards render in a two-column grid; on narrower phones they remain a single vertical column.
+- The Driver workspace duty list now explicitly queries `driverUid == current Firebase UID` and rechecks the UID on every returned document.
+- The Admin fleet view remains a separate all-groups query.
+- Driver screen headings now state that they show only the signed-in account's assigned groups.
+
+The screenshot's richer date/filter/summary toolbar and exact visual details still require further implementation and device review. The supplied screenshot binary is not yet stored in this repository; this Markdown file records its requirements.
