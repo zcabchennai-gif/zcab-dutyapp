@@ -1386,6 +1386,12 @@ class MainActivity : ComponentActivity() {
         body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
         body.addView(label("Admin + Driver • All schedules and student journeys", 12f, Color.rgb(55, 78, 68)))
         val groupCards = institutionCards.values.toList()
+        // Render the six real shift cards immediately under the section heading.
+        // This makes the duty cards the primary content, before optional quick views.
+        groupCards.forEach { groupCard ->
+            body.addView(space(10))
+            body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
+        }
         // Demo-reference quick views and searchable live group list.
         val quickViews = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val quickRowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -1468,27 +1474,7 @@ class MainActivity : ComponentActivity() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
-        val useTwoColumns = resources.configuration.screenWidthDp >= 600
-        if (useTwoColumns) {
-            groupCards.chunked(2).forEach { rowCards ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.TOP
-                }
-                rowCards.forEachIndexed { index, groupCard ->
-                    if (index > 0) row.addView(space(8))
-                    row.addView(groupCard, LinearLayout.LayoutParams(0, -2, 1f))
-                }
-                if (rowCards.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-                body.addView(space(8))
-                body.addView(row, LinearLayout.LayoutParams(-1, -2))
-            }
-        } else {
-            groupCards.forEach { groupCard ->
-                body.addView(space(10))
-                body.addView(groupCard, LinearLayout.LayoutParams(-1, -2))
-            }
-        }
+        // Group cards were rendered immediately below the group section heading above.
         body.addView(space(12))
         body.addView(dutyOutlineButton("+ ADD / MANAGE STUDENTS") { renderAllGroupsAndStudents() },
             LinearLayout.LayoutParams(-1, dp(48)))
