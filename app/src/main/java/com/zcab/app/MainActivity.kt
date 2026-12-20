@@ -478,8 +478,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyDesktopMode() {
-        requestedOrientation = if (desktopMode) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        // Both Mobile and Desktop presentation modes stay in portrait.
+        // Desktop mode must never rotate the user's phone to landscape.
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
     private fun listenAssignedDutyGroups() {
