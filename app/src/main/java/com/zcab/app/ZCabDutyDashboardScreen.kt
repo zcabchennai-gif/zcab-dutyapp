@@ -391,6 +391,7 @@ fun ZCabDutyDashboardScreen(
                 }
                 // Admin Quick Actions panel removed: these destinations remain available
                 // from their dedicated Admin workspace screens and the top HOME navigation.
+            }
 
             parentRole -> {
                 SectionTitle("PARENT HOME", "Everything about your transport in one place")
