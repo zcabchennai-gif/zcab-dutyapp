@@ -1250,9 +1250,100 @@ class MainActivity : ComponentActivity() {
 
         }
 
-        // Attach the six institution/shift cards to the visible ScrollView body.
-        // Previously these cards were only stored in institutionCards and never rendered,
-        // leaving the Admin Workspace with its header and footer but an empty body.
+
+        // Screenshot-inspired dashboard overview, backed by the existing six Firestore duty groups.
+        val dashboard = card().apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
+        dashboard.addView(label("ADMIN WORKSPACE", 22f, Color.rgb(15, 23, 42), true))
+        dashboard.addView(label("ALL Z-CAB DUTY GROUPS", 12f, Color.rgb(37, 78, 130), true))
+        dashboard.addView(space(8))
+        val dateActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val dateStatus = label("● SYNCED • TODAY", 11f, Color.rgb(4, 120, 87), true)
+        dateActions.addView(dateStatus, LinearLayout.LayoutParams(0, dp(40), 1f))
+        dateActions.addView(dutyOutlineButton("TODAY") {
+            dateStatus.text = "● TODAY • " + SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
+        }, LinearLayout.LayoutParams(dp(76), dp(40)))
+        dateActions.addView(space(5))
+        dateActions.addView(dutyOutlineButton("TOMORROW") {
+            dateStatus.text = "● TOMORROW • " + SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(System.currentTimeMillis() + 86_400_000L))
+        }, LinearLayout.LayoutParams(dp(94), dp(40)))
+        dashboard.addView(dateActions)
+        dashboard.addView(space(8))
+
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun statTile(caption: String, value: String, tint: Int): LinearLayout = card().apply {
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+            addView(label(caption, 9f, Color.rgb(100, 116, 139), true))
+            addView(label(value, 22f, tint, true))
+        }
+        val totalStat = statTile("TOTAL GROUPS", groups.size.toString(), Color.rgb(37, 99, 180))
+        val assignedStat = statTile("ASSIGNED", "…", Color.rgb(4, 120, 87))
+        val unassignedStat = statTile("UNASSIGNED", "…", Color.rgb(185, 28, 28))
+        val capacityStat = statTile("OVER CAPACITY", "—", Color.rgb(180, 83, 9))
+        listOf(totalStat, assignedStat, unassignedStat, capacityStat).forEachIndexed { i, tile ->
+            if (i > 0) stats.addView(space(4))
+            stats.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        dashboard.addView(stats)
+        db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
+            val docs = snapshot.documents.filter { doc -> groups.any { it.first == doc.id } }
+            val assignedCount = docs.count { !it.getString("driverUid").isNullOrBlank() }
+            assignedStat.removeAllViews()
+            assignedStat.addView(label("ASSIGNED", 9f, Color.rgb(100, 116, 139), true))
+            assignedStat.addView(label(assignedCount.toString(), 22f, Color.rgb(4, 120, 87), true))
+            unassignedStat.removeAllViews()
+            unassignedStat.addView(label("UNASSIGNED", 9f, Color.rgb(100, 116, 139), true))
+            unassignedStat.addView(label((groups.size - assignedCount).coerceAtLeast(0).toString(), 22f, Color.rgb(185, 28, 28), true))
+        }.addOnFailureListener { e -> toast("Dashboard summary sync failed: " + e.localizedMessage) }
+
+        val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        shortcuts.addView(dutyOutlineButton("+ ADD GROUP") {
+            toast("The six configured school / college shifts are listed below. Add a new group through the schedule setup.")
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        shortcuts.addView(space(5))
+        shortcuts.addView(dutyOutlineButton("+ ADD DRIVER") { renderUserApprovals() },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        shortcuts.addView(space(5))
+        shortcuts.addView(dutyOutlineButton("+ ADD STUDENT") { renderAllGroupsAndStudents() },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        dashboard.addView(space(7))
+        dashboard.addView(shortcuts)
+
+        val assignmentPanel = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
+        assignmentPanel.addView(label("DRIVER ASSIGNMENT", 13f, Color.rgb(15, 23, 42), true))
+        assignmentPanel.addView(dutyOutlineButton("SELECT APPROVED DRIVER") {
+            db.collection("users").whereIn("role", listOf("driver", "admin")).get()
+                .addOnSuccessListener { snap ->
+                    val options = snap.documents.filter { doc ->
+                        doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false &&
+                            (doc.getString("role") == "driver" || (doc.getString("role") == "admin" && doc.getBoolean("driverEnabled") == true))
+                    }.map { doc -> AccountOption(doc.id, doc.getString("displayName").orEmpty(), doc.getString("email").orEmpty(), doc.getString("role").orEmpty()) }
+                    if (options.isEmpty()) toast("No approved drivers found.")
+                    else AlertDialog.Builder(this).setTitle("Select approved driver")
+                        .setItems(options.map { it.display() + " • " + it.email }.toTypedArray()) { _, which ->
+                            val driver = options[which]
+                            AlertDialog.Builder(this).setTitle("Assign " + driver.display())
+                                .setMessage("Choose the individual school / college shift cards below and use SELECT APPROVED DRIVER on each card. This avoids accidentally assigning all six duties.")
+                                .setPositiveButton("OK", null).show()
+                        }.show()
+                }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        val assignmentActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        assignmentActions.addView(dutyOutlineButton("UNASSIGN") { renderAllGroupsAndStudents() },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        assignmentActions.addView(space(5))
+        assignmentActions.addView(dutyOutlineButton("GROUP STUDENTS") { renderAllGroupsAndStudents() },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        assignmentActions.addView(space(5))
+        assignmentActions.addView(dutyOutlineButton("REFRESH") { renderDutyManagement() },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        assignmentPanel.addView(space(6))
+        assignmentPanel.addView(assignmentActions)
+        assignmentPanel.addView(label("Select and assign each of the six shifts separately. Existing student records and schedules are preserved.", 10f, Color.rgb(69, 107, 87)))
+
+        body.addView(dashboard)
+        body.addView(space(8))
+        body.addView(assignmentPanel)
+        body.addView(space(8))
         body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
         body.addView(label("Admin + Driver • All schedules and student journeys", 12f, Color.rgb(55, 78, 68)))
         val groupCards = institutionCards.values.toList()
