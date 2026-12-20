@@ -661,6 +661,7 @@ class MainActivity : ComponentActivity() {
                     onOpenDutyHistory = { renderDutyHistory() },
                     onCallAdmin = { dialPhone("9940071351") },
                     onWhatsAppAdmin = { openAdminWhatsApp() },
+                    onOpenAbout = { renderAbout() },
                     onSignOut = { signOut() },
                     isNightMode = composeNightMode,
                     onToggleNightMode = { enabled ->
@@ -3309,6 +3310,38 @@ class MainActivity : ComponentActivity() {
             return
         }
         requestPermissions(missing.toTypedArray(), APP_PERMISSION_REQUEST)
+    }
+
+    private fun renderAbout() {
+        currentWorkspace = "About"
+        renderShell("ABOUT Z-CAB", "School • College • Passenger transport management", true)
+
+        val packageInfo = packageManager.getPackageInfo(packageName, 0)
+        val versionName = packageInfo.versionName?.takeIf { it.isNotBlank() } ?: "Unavailable"
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
+        }
+
+        val details = card()
+        details.addView(label("Z-CAB DUTY", 19f, gold, true))
+        details.addView(space(6))
+        details.addView(label("Version $versionName  •  Build $versionCode", 14f, ink, true))
+        details.addView(label("Package: $packageName", 12f, Color.rgb(69, 107, 87)))
+        details.addView(space(12))
+        details.addView(label("ONE ACCOUNT • ROLE-BASED WORKSPACES", 13f, gold, true))
+        details.addView(label("Admin and Driver workspaces can be used by the same approved account. Access to duties and student information follows the account's assigned permissions.", 13f, ink))
+        details.addView(space(10))
+        details.addView(label("DATA & LOCATION", 13f, gold, true))
+        details.addView(label("Z-CAB uses Firebase Authentication and Cloud Firestore for account and duty data. Live vehicle location is shared only when the driver starts the relevant GPS duty and grants Android location permission.", 13f, ink))
+        details.addView(space(10))
+        details.addView(label("SUPPORT", 13f, gold, true))
+        details.addView(label("Use the Call or WhatsApp support options on the Home screen for assistance.", 13f, ink))
+        body.addView(details)
+        body.addView(space(12))
+        body.addView(dutyOutlineButton("⌂  BACK TO Z-CAB HOME") { renderHome() })
     }
 
     private fun renderAppPermissions() {
