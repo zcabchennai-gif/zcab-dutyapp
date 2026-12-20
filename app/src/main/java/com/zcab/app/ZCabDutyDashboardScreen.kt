@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
@@ -111,6 +112,14 @@ fun ZCabDutyDashboardScreen(
     var isOnline by rememberSaveable { mutableStateOf(true) }
     var selectedWorkspace by rememberSaveable {
         mutableStateOf(if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER")
+    }
+    var selectedBottomNav by rememberSaveable { mutableStateOf("HOME") }
+    val homeWorkspace = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
+
+    // Android system Back returns from the secondary workspace to the account's home workspace.
+    BackHandler(enabled = selectedWorkspace != homeWorkspace) {
+        selectedWorkspace = homeWorkspace
+        selectedBottomNav = "HOME"
     }
 
     Column(
@@ -543,20 +552,24 @@ fun ZCabDutyDashboardScreen(
             ) {
                 val navItems = listOf(
                     Triple("⌂", "HOME", {
+                        selectedBottomNav = "HOME"
+                        selectedWorkspace = homeWorkspace
                         homeScope.launch { homeScrollState.animateScrollTo(0) }
                     }),
                     Triple("◉", "DRIVER", {
+                        selectedBottomNav = "DRIVER"
                         if (isAdmin) selectedWorkspace = "DRIVER"
                         homeScope.launch { homeScrollState.animateScrollTo(0) }
                     }),
                     Triple("▤", "STUDENT DUTY", {
+                        selectedBottomNav = "STUDENT DUTY"
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onOpenAllGroupsStudents()
                     })
                 )
                 navItems.forEachIndexed { index, item ->
                     Surface(
-                        color = if (index == 0) Color(0xFFD1FAE5) else Color.Transparent,
+                        color = if (selectedBottomNav == item.second) Color(0xFFD1FAE5) else Color.Transparent,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f).clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -568,9 +581,9 @@ fun ZCabDutyDashboardScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(item.first, color = if (index == 0) Color(0xFF064E3B) else Color.White,
+                            Text(item.first, color = if (selectedBottomNav == item.second) Color(0xFF064E3B) else Color.White,
                                 fontSize = 22.sp, fontWeight = FontWeight.Black)
-                            Text(item.second, color = if (index == 0) Color(0xFF064E3B) else Color.White,
+                            Text(item.second, color = if (selectedBottomNav == item.second) Color(0xFF064E3B) else Color.White,
                                 fontSize = 9.sp, fontWeight = FontWeight.Black)
                         }
                     }
