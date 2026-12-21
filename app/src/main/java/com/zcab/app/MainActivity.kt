@@ -434,9 +434,9 @@ class MainActivity : ComponentActivity() {
         }
         val options = listOf(
             Triple("DRIVER", "DRIVER", "DRIVER"),
-            Triple("ADMIN_DRIVER", "ADMIN +\\nDRIVER", "ADMIN + DRIVER"),
-            Triple("ADMIN_WORKPLACE", "ADMIN\\nWORKPLACE", "ADMIN WORKPLACE"),
-            Triple("PARENT_APPROVALS", "PARENT\\nAPPROVALS", "PARENT APPROVALS")
+            Triple("ADMIN_DRIVER", "ADMIN +\nDRIVER", "ADMIN + DRIVER"),
+            Triple("ADMIN_WORKPLACE", "ADMIN\nWORKPLACE", "ADMIN WORKPLACE"),
+            Triple("PARENT_APPROVALS", "PARENT\nAPPROVALS", "PARENT APPROVALS")
         )
         options.forEach { (key, caption, description) ->
             val selected = activeWorkspace == key
@@ -573,7 +573,7 @@ class MainActivity : ComponentActivity() {
             navigation.addView(space(6))
             navigation.addView(dutyOutlineButton("⌂ HOME") { renderHome() }, LinearLayout.LayoutParams(0, dp(44), 1f))
             navigation.addView(space(6))
-            navigation.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            navigation.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }.apply { textSize = 9f; isSingleLine = true }, LinearLayout.LayoutParams(0, dp(44), 1f))
             if (showBack) {
                 navigation.addView(space(6))
                 navigation.addView(dutyOutlineButton("← BACK") { renderHome() }, LinearLayout.LayoutParams(0, dp(44), 1f))
@@ -1213,7 +1213,7 @@ class MainActivity : ComponentActivity() {
                 .addOnSuccessListener { toast("Group name updated"); renderDutyGroup(groupKey, editedName) }
                 .addOnFailureListener { e -> toast("Group name update failed: " + e.localizedMessage) }
         }, LinearLayout.LayoutParams(-1, dp(42)))
-        val assigned = label("Assigned driver: Loading…", 12f, Color.rgb(69, 107, 87))
+        val assigned = label("Assigned driver: Loading…", 12f, Color.rgb(30, 60, 45), true)
         body.addView(assigned)
         val driverOptions = mutableListOf<AccountOption>()
         var chosenDriver: AccountOption? = null
@@ -1603,7 +1603,7 @@ class MainActivity : ComponentActivity() {
             Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30 AM"),
             Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Second morning pick-up • 8:20 AM"),
             Triple("siet_college_morning", "SIET-COLLEGE GROUP", "First shift • 7:00 AM"),
-            Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "First shift • 1:00 PM"),
+            Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift • 1:00 PM"),
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
             Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift")
         )
@@ -1659,7 +1659,7 @@ class MainActivity : ComponentActivity() {
                     "anjuman_school_afternoon" -> "08:20"
                     "siet_college_morning" -> "07:00"
                     "siet_college_afternoon" -> "13:00"
-                    else -> "08:00"
+                    else -> ""
                 }
                 val parsed = runCatching {
                     SimpleDateFormat("HH:mm", Locale.getDefault()).parse(stored.ifBlank { fallback })
@@ -1693,7 +1693,7 @@ class MainActivity : ComponentActivity() {
                 "siet_college_afternoon" -> "13:00"
                 else -> ""
             }
-            val driverStatus = label("Assigned driver: Loading…", 12f, Color.rgb(230, 245, 235))
+            val driverStatus = label("Assigned driver: Loading…", 12f, Color.rgb(30, 60, 45), true)
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
@@ -1828,7 +1828,7 @@ class MainActivity : ComponentActivity() {
                     return@addSnapshotListener
                 }
                 if (doc == null || !doc.exists()) return@addSnapshotListener
-                val savedTime = doc.getString("scheduleTime").orEmpty().ifBlank { defaultGroupTime }
+                val savedTime = when (key) {\n                    "ahi_academy_afternoon" -> "" // Confirm the correct afternoon time instead of showing a misleading morning value.\n                    else -> defaultGroupTime.ifBlank { doc.getString("scheduleTime").orEmpty() }\n                }
                 timeValue.tag = savedTime
                 timeValue.text = if (savedTime.isBlank()) "SET TIME" else runCatching {
                     SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
@@ -4511,6 +4511,11 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
         }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+            val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(view.paddingLeft, systemBars.top, view.paddingRight, systemBars.bottom)
+            windowInsets
+        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -4520,7 +4525,7 @@ class MainActivity : ComponentActivity() {
         brand.addView(label("Z-CAB", 29f, gold, true))
         brand.addView(label("DRIVER DUTY", 11f, Color.rgb(69, 107, 87), true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() })
+        header.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }.apply { textSize = 10f; minWidth = dp(104); isSingleLine = true })
         header.addView(space(6))
         header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
         root.addView(header)
@@ -4578,9 +4583,9 @@ class MainActivity : ComponentActivity() {
         mapFrame.addView(space(16))
         mapFrame.addView(label("●  YOUR LOCATION", 19f, ink, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("Map opens in Google Maps. Live in-app map requires Maps SDK configuration.", 12f, Color.rgb(55, 78, 68)).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("Open your location in Google Maps.", 12f, Color.rgb(35, 70, 52)).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(button("◎  OPEN LIVE MAP").apply { setOnClickListener { openDriverMap() } },
+        mapFrame.addView(button("◎  OPEN IN GOOGLE MAPS").apply { setOnClickListener { openDriverMap() } },
             LinearLayout.LayoutParams(-1, dp(48)))
         mapFrame.addView(space(6))
         mapFrame.addView(button("START / VIEW LIVE GROUP VEHICLE").apply { setOnClickListener { openDriverLiveMapPicker() } },
