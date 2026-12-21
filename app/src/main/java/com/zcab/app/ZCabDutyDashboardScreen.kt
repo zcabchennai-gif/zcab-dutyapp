@@ -413,7 +413,7 @@ fun ZCabDutyDashboardScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("EASY ASSIGN STUDENTS", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
                                     fontSize = 15.sp, fontWeight = FontWeight.Black)
-                                Text("Select a duty group, choose students, then assign.",
+                                Text("Open a group roster to add, edit and manage its students.",
                                     color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 11.sp)
                             }
                             Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
@@ -436,7 +436,7 @@ fun ZCabDutyDashboardScreen(
                                 }
                             }
                         }
-                        ActionButton("+ OPEN STUDENT ASSIGNMENT", onManageDutyGroups, Modifier.fillMaxWidth())
+                        ActionButton("+ OPEN GROUP & STUDENT MANAGEMENT", onOpenAllGroupsStudents, Modifier.fillMaxWidth())
                     }
                 }
                 // Full Admin fleet list belongs on Owner Home, below the quick assignment entry.
