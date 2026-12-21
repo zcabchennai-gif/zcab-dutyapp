@@ -4787,6 +4787,8 @@ class MainActivity : ComponentActivity() {
         }
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
+        window.statusBarColor = Color.rgb(245, 255, 249)
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
 
         fun paintDuty() {
             dutyText.text = if (dutyOn) "DUTY ON" else "DUTY OFF"
