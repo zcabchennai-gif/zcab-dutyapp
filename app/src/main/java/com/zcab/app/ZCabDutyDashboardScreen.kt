@@ -192,7 +192,7 @@ fun ZCabDutyDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val workspaceOptions = if (isAdmin) {
-                        listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
+                        listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_CHECK")
                     } else {
                         listOf(if (parentRole) "PARENT" else "DRIVER")
                     }
@@ -208,7 +208,7 @@ fun ZCabDutyDashboardScreen(
                                         selectedWorkspace = tab
                                         onManageDutyGroups()
                                     }
-                                    "PARENT_APPROVALS" -> {
+                                    "PARENT_CHECK" -> {
                                         selectedWorkspace = tab
                                         onOpenUserApprovals()
                                     }
@@ -224,7 +224,7 @@ fun ZCabDutyDashboardScreen(
                                     when (tab) {
                                         "ADMIN_DRIVER" -> "ADMIN +\nDRIVER"
                                         "ADMIN_WORKPLACE" -> "ADMIN\nWORKPLACE"
-                                        "PARENT_APPROVALS" -> "PARENT\nAPPROVALS"
+                                        "PARENT_CHECK" -> "PARENT\nCHECK"
                                         else -> tab
                                     },
                                     color = if (active) Color.White else if (isNightMode) Color(0xFFE4ECE7) else Color(0xFF344054),
