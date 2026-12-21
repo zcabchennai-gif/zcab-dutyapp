@@ -2349,7 +2349,7 @@ class MainActivity : ComponentActivity() {
                                 groupKey.startsWith("siet_college") -> "siet_college"
                                 groupKey.startsWith("anjuman_school") -> "anjuman_school"
                                 groupKey.startsWith("ahi_academy") -> "ahi_academy"
-                                groupKey.startsWith("al_hira_model_school"), groupKey.startsWith("al_hira") -> "al_hira_model_school"
+                                groupKey.startsWith("al_hira_model_school") || groupKey.startsWith("al_hira") -> "al_hira_model_school"
                                 else -> ""
                             }
                             val dutyKey = view.tag as? String
