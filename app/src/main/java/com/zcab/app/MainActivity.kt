@@ -1846,6 +1846,16 @@ class MainActivity : ComponentActivity() {
                 enabled.setTextColor(if (enabled.isChecked) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                 driverStatus.text = "Assigned driver: " + (doc.getString("driverName") ?: "Not set")
                 enabled.setOnCheckedChangeListener { _, next ->
+                    if (next && doc.getString("driverUid").isNullOrBlank()) {
+                        toast("Please pick an approved driver first.")
+                        groupRef.update("enabled", false)
+                        return@setOnCheckedChangeListener
+                    }
+                    if (next && savedTime.isBlank()) {
+                        toast("Please set the duty time first.")
+                        groupRef.update("enabled", false)
+                        return@setOnCheckedChangeListener
+                    }
                     enabled.text = if (next) "DUTY GROUP ON" else "DUTY GROUP OFF"
                     enabled.setTextColor(if (next) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                     saveDutyGroupControl(groupRef, key, title, next, null, enabled, driverStatus)
