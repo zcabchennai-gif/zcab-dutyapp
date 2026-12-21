@@ -2166,12 +2166,20 @@ class MainActivity : ComponentActivity() {
         val progressCollection = db.collection("driverDutyProgress").document(uid).collection("groups")
         // Admin management reads the fleet; Driver workspace always queries and verifies this UID.
         val groupQuery = if (currentRole == "admin" && !onlyCurrentDriver) {
-            db.collection("dutyGroupControls").get()
+            db.collection("dutyGroupControls")
         } else {
-            db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+            db.collection("dutyGroupControls").whereEqualTo("driverUid", uid)
         }
-        groupQuery.addOnSuccessListener { groups ->
-                val assigned = groups.documents
+        adminWorkspaceListeners.add(groupQuery.addSnapshotListener { groups, groupError ->
+                if (groupError != null) {
+                    list.removeAllViews()
+                    list.addView(empty("Unable to sync duty groups: " + groupError.localizedMessage))
+                    return@addSnapshotListener
+                }
+                studentRosterListeners.forEach { it.remove() }
+                studentRosterListeners.clear()
+                val groupSnapshot = groups ?: return@addSnapshotListener
+                val assigned = groupSnapshot.documents
                     .mapNotNull { doc ->
                         val key = doc.getString("dutyKey")?.takeIf { it.isNotBlank() } ?: doc.id
                         val belongsToAccount = if (onlyCurrentDriver) {
@@ -2858,10 +2866,7 @@ class MainActivity : ComponentActivity() {
                     list.removeAllViews()
                     list.addView(empty("Unable to load duty order: " + error.localizedMessage))
                 }
-            }.addOnFailureListener { e ->
-                list.removeAllViews()
-                list.addView(empty("Unable to load Admin-assigned duties: " + e.localizedMessage))
-            }
+            })
     }
 
     private fun setViewTreeEnabled(view: View, enabled: Boolean) {
