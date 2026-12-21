@@ -212,9 +212,17 @@ class MainActivity : ComponentActivity() {
             if (lat != null && lng != null) {
                 val sharing = doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true
                 val fresh = stamp?.toDate()?.let { System.currentTimeMillis() - it.time <= 60_000L } == true
-                status.text = if (sharing && fresh) "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating") else "Driver is off duty. Live location appears once the trip starts."
-                map.evaluateJavascript("updateVehicle(" + lat + "," + lng + ")", null)
-            } else status.text = "Waiting for driver to start live GPS sharing."
+                if (sharing && fresh) {
+                    status.text = "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating")
+                    map.evaluateJavascript("updateVehicle(" + lat + "," + lng + ")", null)
+                } else {
+                    status.text = "Driver is off duty. Live location will show once the trip starts."
+                    map.evaluateJavascript("hideVehicle()", null)
+                }
+            } else {
+                status.text = "Driver is off duty. Live location will show once the trip starts."
+                map.evaluateJavascript("hideVehicle()", null)
+            }
         }
         dialog.setOnDismissListener { listener.remove(); map.destroy() }
         dialog.show()
@@ -2175,7 +2183,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setBackground(GradientDrawable().apply { setColor(Color.WHITE); setStroke(dp(1), Color.rgb(203, 213, 225)); cornerRadius = dp(12).toFloat() })
         }
-        listTools.addView(label("SEARCH GROUP OR DRIVER", 10f, Color.rgb(69, 107, 87), true))
+        listTools.addView(label("SEARCH SCHOOL, GROUP, OR DRIVER", 11f, Color.rgb(6, 78, 59), true))
         listTools.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
         val filterBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         var activeFilter = "ALL"
