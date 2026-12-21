@@ -490,9 +490,9 @@ class MainActivity : ComponentActivity() {
             }
             val workspaceItems = listOf(
                 Triple("DRIVER", "DRIVER", "DRIVER"),
-                Triple("ADMIN_DRIVER", "ADMIN +\\nDRIVER", "ADMIN + DRIVER"),
-                Triple("ADMIN_WORKPLACE", "ADMIN\\nWORKPLACE", "ADMIN WORKPLACE"),
-                Triple("PARENT_APPROVALS", "PARENT\\nAPPROVALS", "PARENT APPROVALS")
+                Triple("ADMIN_DRIVER", "ADMIN +\nDRIVER", "ADMIN + DRIVER"),
+                Triple("ADMIN_WORKPLACE", "ADMIN\nWORKPLACE", "ADMIN WORKPLACE"),
+                Triple("PARENT_APPROVALS", "PARENT\nAPPROVALS", "PARENT APPROVALS")
             )
             workspaceItems.forEach { (key, caption, description) ->
                 val selected = activeWorkspace == key
