@@ -83,6 +83,7 @@ fun ZCabDutyDashboardScreen(
     trips: List<ZCabTripItem>,
     assignedDutyGroups: List<ZCabDutyGroupItem>,
     onRenderHomeDutyGroups: (LinearLayout, Boolean) -> Unit,
+    onRenderQuickStudentAssignment: (LinearLayout) -> Unit,
     onToggleDuty: (Boolean) -> Unit,
     onOpenMap: () -> Unit,
     onOpenDriverMap: () -> Unit,
@@ -421,22 +422,17 @@ fun ZCabDutyDashboardScreen(
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("1  TARGET GROUP", "2  PICK STUDENTS", "3  ASSIGN").forEach { step ->
-                                Surface(
-                                    color = if (isNightMode) Color(0xFF1C382C) else Color(0xFFF0FDF4),
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(step, color = if (isNightMode) Color(0xFFD1FAE5) else ZCabGreen,
-                                        fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 9.dp))
+                        Text("Choose a group and approved driver, select available monthly-schedule students, then assign them together.",
+                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp)
+                        AndroidView(
+                            factory = { context ->
+                                android.widget.LinearLayout(context).apply {
+                                    orientation = android.widget.LinearLayout.VERTICAL
+                                    onRenderQuickStudentAssignment(this)
                                 }
-                            }
-                        }
-                        ActionButton("+ OPEN GROUP & STUDENT MANAGEMENT", onOpenAllGroupsStudents, Modifier.fillMaxWidth())
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
                 // Full Admin fleet list belongs on Owner Home, below the quick assignment entry.
