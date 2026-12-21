@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
     private fun requestGroupGpsForDuty(groupKey: String, groupTitle: String) {
         val uid = auth.currentUser?.uid ?: return
         db.collection("users").document(uid).get().addOnSuccessListener { profile ->
-            if (profile.getString("dutyStatus") != "on") { toast("Switch DUTY ON before sharing the group vehicle location."); return@addOnSuccessListener }
+            if (currentRole != "admin" && profile.getString("dutyStatus") != "on") { toast("Switch DUTY ON before sharing the group vehicle location."); return@addOnSuccessListener }
             val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (fine || coarse) { startGroupGpsService(groupKey, groupTitle); return@addOnSuccessListener }
@@ -1754,7 +1754,7 @@ class MainActivity : ComponentActivity() {
                     val end = Timestamp(Date(System.currentTimeMillis() + 60L * 60L * 1000L))
                     db.collection("dutyGroupControls").document(key).update(mapOf(
                         "liveShareActive" to true, "liveShareStartedAt" to Timestamp.now(), "liveShareEndsAt" to end,
-                        "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
+                        "updatedAt" to Timestamp.now()
                     )).addOnSuccessListener {
                         requestGroupGpsForDuty(key, schoolName)
                         logDutyHistory(key, "LIVE_LOCATION_STARTED", status = "Live location shared for 1 hour.")
@@ -3807,6 +3807,9 @@ class MainActivity : ComponentActivity() {
         body.addView(button("ACCOUNT APPROVALS • PARENTS / STUDENTS / DRIVERS").apply {
             setOnClickListener { renderUserApprovals() }
         }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(8))
+        body.addView(dutyOutlineButton("SAMPLE PARENT PREVIEW") { openSampleParentPreview() },
+            LinearLayout.LayoutParams(-1, dp(50)))
         body.addView(space(10))
         body.addView(label("CHOOSE ONE PARENT ACCOUNT", 13f, gold, true))
         val chooseParent = dutyOutlineButton("SELECT PARENT") { }
@@ -3903,6 +3906,41 @@ class MainActivity : ComponentActivity() {
                 chooseParent.text = "PARENT LIST UNAVAILABLE"
                 toast("Could not load parent accounts: " + error.localizedMessage)
             }
+    }
+
+    private fun openSampleParentPreview() {
+        currentWorkspace = "Duty Management"
+        renderShell("SAMPLE PARENT PREVIEW", "Read-only example • no real family data.", true)
+        body.addView(label("SAMPLE SCHOOL GROUP", 18f, ink, true))
+        body.addView(label("Anjuman School", 16f, Color.rgb(5, 120, 87), true))
+        body.addView(label("Driver: Sample Z-CAB Driver", 12f, ink))
+        body.addView(label("Pickup: 7:30 AM • Drop: 8:20 AM", 12f, ink))
+        body.addView(label("VIEW ONLY • Parents cannot send messages.", 12f, Color.rgb(5, 120, 87), true))
+        body.addView(space(8))
+        val child = card()
+        child.addView(label("SAMPLE STUDENT", 11f, Color.rgb(5, 120, 87), true))
+        child.addView(label("Aarav Sample", 16f, ink, true))
+        child.addView(label("Morning • Pickup 7:30 AM • Drop 8:20 AM", 12f, ink))
+        child.addView(label("Parent: Sample Parent • 0000000000", 11f, Color.rgb(69, 107, 87)))
+        body.addView(child)
+        body.addView(space(8))
+        val live = card()
+        live.addView(label("🚐 LIVE VAN LOCATION", 16f, ink, true))
+        live.addView(label("Live for 1 hour • ends at 8:42 AM", 12f, Color.rgb(5, 120, 87)))
+        live.addView(label("Sample map preview • No real vehicle is being tracked.", 11f, Color.rgb(69, 107, 87)))
+        body.addView(live)
+        body.addView(space(8))
+        val sticker1 = card()
+        sticker1.addView(label("🚌 🏫", 34f, Color.rgb(5, 120, 87), true))
+        sticker1.addView(label("Child reached school. Thank you!", 14f, ink, true))
+        body.addView(sticker1)
+        val sticker2 = card()
+        sticker2.addView(label("🚌 🏠", 34f, Color.rgb(5, 120, 87), true))
+        sticker2.addView(label("Child reached home. Thank you!", 14f, ink, true))
+        body.addView(sticker2)
+        body.addView(space(10))
+        body.addView(dutyOutlineButton("BACK TO PARENT CHECK") { renderParentCheck() },
+            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun displayIndiaTime(value: String): String {
