@@ -555,10 +555,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         val labels = mapOf(
-            "anjuman_school_morning" to "Anjuman School • Morning pickup",
-            "anjuman_school_afternoon" to "Anjuman School • Afternoon drop-off",
-            "siet_college_morning" to "SIET College • Morning",
-            "siet_college_afternoon" to "SIET College • Afternoon",
+            "anjuman_school_morning" to "Anjuman School • Morning pickup • 7:30 AM",
+            "anjuman_school_afternoon" to "Anjuman School • Morning pickup • 8:20 AM",
+            "siet_college_morning" to "SIET College • First shift • 7:00 AM",
+            "siet_college_afternoon" to "SIET College • First shift • 1:00 PM",
             "ahi_academy_morning" to "AHI Academy • Morning",
             "ahi_academy_afternoon" to "AHI Academy • Afternoon"
         )
@@ -1202,7 +1202,9 @@ class MainActivity : ComponentActivity() {
             val shift = if (key.endsWith("_morning")) "Morning" else "Afternoon"
             val scheduleTime = when (key) {
                 "anjuman_school_morning" -> "07:30"
-                "anjuman_school_afternoon" -> "15:15"
+                "anjuman_school_afternoon" -> "08:20"
+                "siet_college_morning" -> "07:00"
+                "siet_college_afternoon" -> "13:00"
                 else -> ""
             }
             val groupRef = db.collection("dutyGroupControls").document(key)
@@ -1243,10 +1245,10 @@ class MainActivity : ComponentActivity() {
         renderShell("ADMIN WORKSPACE", "Driver duty control and school / college schedules.", true)
 
         val groups = mutableListOf(
-            Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30"),
-            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Afternoon drop-off • 3:15"),
-            Triple("siet_college_morning", "SIET-COLLEGE GROUP", "Morning pickup"),
-            Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift"),
+            Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30 AM"),
+            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Second morning pick-up • 8:20 AM"),
+            Triple("siet_college_morning", "SIET-COLLEGE GROUP", "First shift • 7:00 AM"),
+            Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "First shift • 1:00 PM"),
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
             Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift")
         )
@@ -1297,7 +1299,9 @@ class MainActivity : ComponentActivity() {
                 val stored = timeValue.tag as? String ?: ""
                 val fallback = when (key) {
                     "anjuman_school_morning" -> "07:30"
-                    "anjuman_school_afternoon" -> "15:15"
+                    "anjuman_school_afternoon" -> "08:20"
+                    "siet_college_morning" -> "07:00"
+                    "siet_college_afternoon" -> "13:00"
                     else -> "08:00"
                 }
                 val parsed = runCatching {
@@ -1327,7 +1331,9 @@ class MainActivity : ComponentActivity() {
             groupCard.addView(timeColumn, LinearLayout.LayoutParams(-1, dp(64)))
             val defaultGroupTime = when (key) {
                 "anjuman_school_morning" -> "07:30"
-                "anjuman_school_afternoon" -> "15:15"
+                "anjuman_school_afternoon" -> "08:20"
+                "siet_college_morning" -> "07:00"
+                "siet_college_afternoon" -> "13:00"
                 else -> ""
             }
             groupRef.get().addOnSuccessListener { scheduleDoc ->
@@ -1372,7 +1378,9 @@ class MainActivity : ComponentActivity() {
                             val selected = options[index]
                             val shiftTime = when (key) {
                                 "anjuman_school_morning" -> "07:30"
-                                "anjuman_school_afternoon" -> "15:15"
+                                "anjuman_school_afternoon" -> "08:20"
+                                "siet_college_morning" -> "07:00"
+                                "siet_college_afternoon" -> "13:00"
                                 else -> ""
                             }
                             val shiftName = if (key.endsWith("_morning")) "Morning" else "Afternoon"
@@ -1407,7 +1415,7 @@ class MainActivity : ComponentActivity() {
                                                     studentUpdates["reminderTime"] = shiftTime
                                                 }
                                                 if (student.getString("pickupTime").isNullOrBlank()) {
-                                                    studentUpdates["pickupTime"] = if (shiftTime == "07:30") "07:30 AM" else "03:15 PM"
+                                                    studentUpdates["pickupTime"] = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(SimpleDateFormat("HH:mm", Locale.US).parse(shiftTime)!!)
                                                 }
                                                 batch.update(student.reference, studentUpdates)
                                             }
@@ -3444,7 +3452,9 @@ class MainActivity : ComponentActivity() {
                             val nowTime = Timestamp.now()
                             val defaultScheduleTime = when (groupKey) {
                                 "anjuman_school_morning" -> "07:30"
-                                "anjuman_school_afternoon" -> "15:15"
+                                "anjuman_school_afternoon" -> "08:20"
+                                "siet_college_morning" -> "07:00"
+                                "siet_college_afternoon" -> "13:00"
                                 else -> ""
                             }
                             val shiftName = if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
