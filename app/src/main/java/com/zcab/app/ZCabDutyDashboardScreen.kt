@@ -168,7 +168,7 @@ fun ZCabDutyDashboardScreen(
             shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                val workspaceOptions = if (isAdmin) listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE") else listOf(if (parentRole) "PARENT" else "DRIVER")
+                val workspaceOptions = if (isAdmin) listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS") else listOf(if (parentRole) "PARENT" else "DRIVER")
                 workspaceOptions.forEach { tab ->
                     val active = selectedWorkspace == tab
                     Surface(
@@ -177,7 +177,14 @@ fun ZCabDutyDashboardScreen(
                         modifier = Modifier.weight(1f).clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             when (tab) {
-                                "ADMIN_WORKPLACE" -> onManageDutyGroups()
+                                "ADMIN_WORKPLACE" -> {
+                                    selectedWorkspace = tab
+                                    onManageDutyGroups()
+                                }
+                                "PARENT_APPROVALS" -> {
+                                    selectedWorkspace = tab
+                                    onOpenUserApprovals()
+                                }
                                 else -> selectedWorkspace = tab
                             }
                         }
@@ -186,10 +193,11 @@ fun ZCabDutyDashboardScreen(
                             when (tab) {
                                 "ADMIN_DRIVER" -> "ADMIN + DRIVER"
                                 "ADMIN_WORKPLACE" -> "ADMIN WORKPLACE"
+                                "PARENT_APPROVALS" -> "PARENT APPROVALS"
                                 else -> tab
                             },
                             color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
-                            fontSize = if (tab == "ADMIN_WORKPLACE" || tab == "ADMIN_DRIVER") 9.sp else 11.sp,
+                            fontSize = if (tab == "ADMIN_WORKPLACE" || tab == "ADMIN_DRIVER" || tab == "PARENT_APPROVALS") 8.sp else 11.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 3.dp, vertical = 12.dp)
