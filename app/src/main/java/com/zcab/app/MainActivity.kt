@@ -807,7 +807,7 @@ class MainActivity : ComponentActivity() {
         fun showCandidates() {
             val query = search.text.toString().trim().lowercase(Locale.ROOT)
             checkRows.forEach { (doc, check) ->
-                check.visibility = if (query.isBlank() || (doc.getString("studentName") ?: "").lowercase(Locale.ROOT).contains(query)) View.VISIBLE else View.GONE
+                check.visibility = if (query.isBlank() || (doc.getString("studentName") ?: doc.getString("passengerName") ?: "").lowercase(Locale.ROOT).contains(query)) View.VISIBLE else View.GONE
             }
         }
         fun loadCandidates() {
@@ -829,9 +829,48 @@ class MainActivity : ComponentActivity() {
                         candidates.addAll(available)
                         roster.removeAllViews()
                         if (available.isEmpty()) {
-                            roster.addView(label("NO AVAILABLE STUDENTS", 12f, Color.rgb(180, 83, 9), true))
-                            roster.addView(label("No unassigned monthly-schedule records were found for " + selected.second + " • " + selected.third + ". Check the monthly schedule or add the student manually in Group Management.", 11f, Color.rgb(69, 107, 87)))
-                            roster.addView(dutyOutlineButton("+ ADD STUDENT MANUALLY") { renderDutyGroup(selected.first, selected.second + " • " + selected.third) }, LinearLayout.LayoutParams(-1, dp(38)))
+                            db.collection("bookings").whereEqualTo("status", "Pending").get()
+                                .addOnSuccessListener { bookingSnapshot ->
+                                    val alreadyAssignedBookingIds = current.documents.mapNotNull { it.getString("bookingId") }.toSet()
+                                    val pending = bookingSnapshot.documents.filter { booking ->
+                                        !booking.getString("passengerName").isNullOrBlank() &&
+                                            !booking.getString("parentUid").isNullOrBlank() &&
+                                            booking.id !in alreadyAssignedBookingIds &&
+                                            booking.getString("groupKey").isNullOrBlank()
+                                    }
+                                    candidates.clear()
+                                    candidates.addAll(pending)
+                                    roster.removeAllViews()
+                                    if (pending.isEmpty()) {
+                                        roster.addView(label("NO AVAILABLE STUDENTS", 12f, Color.rgb(180, 83, 9), true))
+                                        roster.addView(label("No unassigned monthly schedules or pending parent booking requests are available for " + selected.second + " • " + selected.third + ". Approve a booking or add a student manually.", 11f, Color.rgb(69, 107, 87)))
+                                    } else {
+                                        roster.addView(label(pending.size.toString() + " PENDING BOOKING STUDENTS", 10f, Color.rgb(69, 107, 87), true))
+                                        pending.forEach { doc ->
+                                            val check = android.widget.CheckBox(this).apply {
+                                                text = (doc.getString("passengerName") ?: "Student") + " • " + (doc.getString("pickupTime") ?: "Pickup time not set")
+                                                textSize = 12f
+                                                setTextColor(Color.rgb(25, 55, 42))
+                                                setOnCheckedChangeListener { _, checked ->
+                                                    if (checked && selectedIds.size >= 10) {
+                                                        isChecked = false
+                                                        toast("A duty group can contain a maximum of 10 students.")
+                                                    } else {
+                                                        if (checked) selectedIds.add(doc.id) else selectedIds.remove(doc.id)
+                                                        refreshCount()
+                                                    }
+                                                }
+                                            }
+                                            checkRows.add(doc to check)
+                                            roster.addView(check)
+                                        }
+                                        showCandidates()
+                                    }
+                                }
+                                .addOnFailureListener { e ->
+                                    roster.removeAllViews()
+                                    roster.addView(label("Could not load pending booking students: " + e.localizedMessage, 11f, Color.rgb(180, 35, 45)))
+                                }
                         } else {
                             available.forEach { doc ->
                                 val name = doc.getString("studentName") ?: "Student"
@@ -936,17 +975,19 @@ class MainActivity : ComponentActivity() {
                 val chosen = candidates.filter { it.id in selectedIds }
                 chosen.forEach { doc ->
                     val row = hashMapOf<String, Any>(
-                        "studentName" to (doc.getString("studentName") ?: "Student"),
+                        "studentName" to (doc.getString("studentName") ?: doc.getString("passengerName") ?: "Student"),
                         "parentName" to (doc.getString("parentName") ?: ""),
-                        "parentPhone" to (doc.getString("parentPhone") ?: ""),
-                        "pickupAddress" to (doc.getString("locationUrl") ?: ""),
-                        "pickupMapUrl" to (doc.getString("locationUrl") ?: ""),
+                        "parentPhone" to (doc.getString("parentPhone") ?: doc.getString("contactNumber") ?: ""),
+                        "pickupAddress" to (doc.getString("locationUrl") ?: doc.getString("pickupAddress") ?: ""),
+                        "pickupMapUrl" to (doc.getString("locationUrl") ?: doc.getString("pickupAddress") ?: ""),
                         "dropAddress" to (doc.getString("dropAddress") ?: ""),
                         "dropMapUrl" to (doc.getString("dropMapUrl") ?: ""),
                         "pickupTime" to (doc.getString("pickupTime") ?: ""),
                         "dropTime" to (doc.getString("dropTime") ?: ""),
-                        "source" to "monthly_schedule",
+                        "source" to (if (doc.contains("passengerName")) "booking" else "monthly_schedule"),
                         "sourceScheduleId" to doc.id,
+                        "bookingId" to (if (doc.contains("passengerName")) doc.id else ""),
+                        "parentUid" to (doc.getString("parentUid") ?: ""),
                         "shiftName" to selected.third,
                         "scheduleDays" to "EVERY_DAY",
                         "active" to true,
@@ -955,6 +996,18 @@ class MainActivity : ComponentActivity() {
                         "updatedAt" to Timestamp.now()
                     )
                     batch.set(groupRef.collection("students").document(doc.id), row)
+                    if (doc.contains("passengerName")) {
+                        batch.update(db.collection("bookings").document(doc.id), mapOf(
+                            "status" to "Approved",
+                            "reviewedBy" to (auth.currentUser?.uid ?: ""),
+                            "reviewedAt" to Timestamp.now(),
+                            "groupKey" to selected.first,
+                            "groupTitle" to selected.second + " • " + selected.third,
+                            "groupStudentId" to doc.id,
+                            "assignedToGroupAt" to Timestamp.now(),
+                            "updatedAt" to Timestamp.now()
+                        ))
+                    }
                 }
                 val assignment = mapOf(
                     "dutyKey" to selected.first,
