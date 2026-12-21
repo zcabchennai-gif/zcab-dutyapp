@@ -1245,12 +1245,21 @@ class MainActivity : ComponentActivity() {
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
             Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift")
         )
+        val seenCustomDutyIdentities = mutableSetOf<String>()
         customGroupDocs.sortedBy { it.id }.forEach { doc ->
             val institution = doc.getString("institutionName").orEmpty().ifBlank { doc.getString("dutyTitle").orEmpty() }
             val shift = doc.getString("shiftName").orEmpty()
+            val scheduleTime = doc.getString("scheduleTime").orEmpty().trim().uppercase(Locale.ROOT)
             if (institution.isNotBlank() && (shift.equals("Morning", true) || shift.equals("Afternoon", true))) {
-                val subtitle = if (shift.equals("Morning", true)) "Morning pickup" else "Afternoon shift"
-                groups.add(Triple(doc.id, institution.uppercase(Locale.getDefault()) + " GROUP", subtitle))
+                val identity = listOf(
+                    institution.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " "),
+                    shift.trim().lowercase(Locale.ROOT),
+                    scheduleTime
+                ).joinToString("|")
+                if (seenCustomDutyIdentities.add(identity)) {
+                    val subtitle = if (shift.equals("Morning", true)) "Morning pickup" else "Afternoon shift"
+                    groups.add(Triple(doc.id, institution.uppercase(Locale.getDefault()) + " GROUP", subtitle))
+                }
             }
         }
         // Assignments are intentionally individual; bulk-assigning every duty is disabled.
