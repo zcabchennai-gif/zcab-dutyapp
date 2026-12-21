@@ -467,6 +467,64 @@ class MainActivity : ComponentActivity() {
         brandText.addView(label("DUTY MANAGEMENT", 11f, ink, true))
         brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(brand, LinearLayout.LayoutParams(-1, -2))
+        // Keep the same four-workspace horizontal navigation available on every
+        // authenticated Admin screen, including duty groups and Approval Centre.
+        if (auth.currentUser != null && currentRole == "admin" && title != "Approval pending") {
+            heading.addView(space(8))
+            val workspaceNavigation = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(240, 243, 248))
+                    cornerRadius = dp(28).toFloat()
+                    setStroke(dp(1), Color.rgb(225, 232, 239))
+                }
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+            }
+            val activeWorkspace = when (currentWorkspace) {
+                "Driver" -> "DRIVER"
+                "Dashboard", "Duty Group", "Admin" -> "ADMIN_DRIVER"
+                "Duty Management", "All groups & students", "All Groups & Students", "Assigned Driver Groups", "Student Groups" -> "ADMIN_WORKPLACE"
+                "User Approvals", "Booking Approvals" -> "PARENT_APPROVALS"
+                else -> "ADMIN_DRIVER"
+            }
+            val workspaceItems = listOf(
+                Triple("DRIVER", "DRIVER", "DRIVER"),
+                Triple("ADMIN_DRIVER", "ADMIN +\\nDRIVER", "ADMIN + DRIVER"),
+                Triple("ADMIN_WORKPLACE", "ADMIN\\nWORKPLACE", "ADMIN WORKPLACE"),
+                Triple("PARENT_APPROVALS", "PARENT\\nAPPROVALS", "PARENT APPROVALS")
+            )
+            workspaceItems.forEach { (key, caption, description) ->
+                val selected = activeWorkspace == key
+                val tab = TextView(this).apply {
+                    text = caption
+                    gravity = Gravity.CENTER
+                    textSize = 8f
+                    maxLines = 2
+                    setLineSpacing(0f, 0.95f)
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(if (selected) Color.WHITE else Color.rgb(71, 85, 105))
+                    background = GradientDrawable().apply {
+                        setColor(if (selected) Color.rgb(5, 126, 91) else Color.TRANSPARENT)
+                        cornerRadius = dp(24).toFloat()
+                    }
+                    contentDescription = description
+                    isAllCaps = false
+                    setOnClickListener {
+                        when (key) {
+                            "DRIVER" -> renderDriver()
+                            "ADMIN_DRIVER" -> renderHome()
+                            "ADMIN_WORKPLACE" -> renderDutyManagement()
+                            "PARENT_APPROVALS" -> renderUserApprovals()
+                        }
+                    }
+                }
+                workspaceNavigation.addView(tab, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                    marginStart = dp(1); marginEnd = dp(1)
+                })
+            }
+            heading.addView(workspaceNavigation, LinearLayout.LayoutParams(-1, -2))
+        }
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(space(8))
             val navigation = LinearLayout(this).apply {
