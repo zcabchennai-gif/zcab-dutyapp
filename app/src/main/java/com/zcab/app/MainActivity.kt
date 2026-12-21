@@ -96,8 +96,8 @@ class MainActivity : ComponentActivity() {
         desktopMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("desktop_mode", false)
         applyDesktopMode()
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.rgb(245, 255, 249)),
-            navigationBarStyle = SystemBarStyle.dark(background)
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.rgb(245, 255, 249), android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(background, android.graphics.Color.TRANSPARENT)
         )
         val user = auth.currentUser
         if (user == null) renderAuth() else loadProfile(user.uid)
@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
             if (lat != null && lng != null) {
                 val sharing = doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true
                 val fresh = stamp?.toDate()?.let { System.currentTimeMillis() - it.time <= 60_000L } == true
-                status.text = if (sharing && fresh) "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating") else "LAST KNOWN LOCATION • LIVE SHARING OFF / SIGNAL STALE"
+                status.text = if (sharing && fresh) "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating") else "Driver is off duty. Live location appears once the trip starts."
                 map.evaluateJavascript("updateVehicle(" + lat + "," + lng + ")", null)
             } else status.text = "Waiting for driver to start live GPS sharing."
         }
@@ -534,7 +534,8 @@ class MainActivity : ComponentActivity() {
             val activeWorkspace = when (currentWorkspace) {
                 "Driver" -> "DRIVER"
                 "Dashboard", "Duty Group", "Admin" -> "ADMIN_DRIVER"
-                "Duty Management", "All groups & students", "All Groups & Students", "Assigned Driver Groups", "Student Groups" -> "ADMIN_WORKPLACE"
+                "Duty Management", "All groups & students", "All Groups & Students", "Student Groups" -> "ADMIN_WORKPLACE"
+                "Assigned Driver Groups" -> if (currentRole == "admin") "ADMIN_DRIVER" else "DRIVER"
                 "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_CHECK"
                 else -> "ADMIN_DRIVER"
             }
@@ -546,7 +547,7 @@ class MainActivity : ComponentActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val viewButton = dutyOutlineButton(if (desktopMode) "MOBILE" else "DESKTOP") {
+            val viewButton = dutyOutlineButton(if (desktopMode) "PHONE VIEW" else "WIDE VIEW") {
                 desktopMode = !desktopMode
                 getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("desktop_mode", desktopMode).apply()
                 applyDesktopMode()
@@ -2230,13 +2231,13 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "Assigned Driver Groups"
         renderShell(
             "MY ASSIGNED DUTIES",
-            "Only duty groups assigned to your signed-in driver UID.",
+            "Your assigned school groups.",
             true
         )
         body.addView(dutyOutlineButton("⌂  HOME") { renderHome() },
             LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
         body.addView(label("DRIVER WORKSPACE • YOUR ASSIGNED GROUPS ONLY", 15f, Color.rgb(22, 132, 76), true))
-        body.addView(label("Filtered by the current signed-in Firebase UID.", 11f, Color.rgb(69, 107, 87)))
+        body.addView(label("These are the school groups assigned to you.", 11f, Color.rgb(69, 107, 87)))
         body.addView(space(6))
         renderAssignedDutyGroups(body, onlyCurrentDriver = true)
         body.addView(space(8))
@@ -2257,7 +2258,7 @@ class MainActivity : ComponentActivity() {
                 15f, Color.rgb(22, 132, 76), true
             ))
             container.addView(label(
-                if (onlyCurrentDriver) "Only groups assigned to this account's Firebase UID."
+                if (onlyCurrentDriver) "Your assigned school groups."
                 else "Admin fleet view • all schedules and student journeys.",
                 11f, Color.rgb(69, 107, 87)
             ))
@@ -2268,7 +2269,8 @@ class MainActivity : ComponentActivity() {
         val canonicalKeys = setOf(
             "anjuman_school_morning", "anjuman_school_afternoon",
             "siet_college_morning", "siet_college_afternoon",
-            "ahi_academy_morning", "ahi_academy_afternoon"
+            "ahi_academy_morning", "ahi_academy_afternoon",
+            "al_hira_model_school_morning", "al_hira_model_school_afternoon"
         )
         val progressCollection = db.collection("driverDutyProgress").document(uid).collection("groups")
         // Admin management reads the fleet; Driver workspace always queries and verifies this UID.
@@ -2318,7 +2320,8 @@ class MainActivity : ComponentActivity() {
                     val institutionOptions = listOf(
                         "siet_college" to "SIET College",
                         "anjuman_school" to "Anjuman School",
-                        "ahi_academy" to "AHI Academy for Women"
+                        "ahi_academy" to "AHI Academy for Women",
+                        "al_hira_model_school" to "Al Hira Model School"
                     )
                     var selectedInstitution = "anjuman_school"
                     val groupCards = linkedMapOf<String, View>()
@@ -2358,6 +2361,7 @@ class MainActivity : ComponentActivity() {
                                 groupKey.startsWith("siet_college") -> "siet_college"
                                 groupKey.startsWith("anjuman_school") -> "anjuman_school"
                                 groupKey.startsWith("ahi_academy") -> "ahi_academy"
+                                groupKey.startsWith("al_hira_model_school"), groupKey.startsWith("al_hira") -> "al_hira_model_school"
                                 else -> ""
                             }
                             val dutyKey = view.tag as? String
