@@ -436,7 +436,7 @@ class MainActivity : ComponentActivity() {
             Triple("DRIVER", "DRIVER", "DRIVER"),
             Triple("ADMIN_DRIVER", "ADMIN +\nDRIVER", "ADMIN + DRIVER"),
             Triple("ADMIN_WORKPLACE", "ADMIN\nWORKPLACE", "ADMIN WORKPLACE"),
-            Triple("PARENT_APPROVALS", "PARENT\nAPPROVALS", "PARENT APPROVALS")
+            Triple("PARENT_CHECK", "PARENT\nCHECK", "PARENT CHECK")
         )
         options.forEach { (key, caption, description) ->
             val selected = activeWorkspace == key
@@ -4745,30 +4745,33 @@ class MainActivity : ComponentActivity() {
             }
         }, LinearLayout.LayoutParams(-1, dp(58)))
 
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(4), dp(8), dp(4), dp(8))
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(167, 243, 208))
-            }
-        }
-        listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
-            nav.addView(button(item).apply {
-                textSize = 9f
-                setOnClickListener {
-                    when (item) {
-                        "DUTY" -> renderDriver()
-                        "TRIPS" -> showDriverTrips()
-                        "ACCOUNT", "PROFILE" -> renderHome()
-                        "EARNINGS" -> toast("Earnings dashboard will be available in a future update.")
-                    }
+        if (currentRole != "admin") {
+            val nav = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.WHITE)
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), Color.rgb(167, 243, 208))
                 }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
+                nav.addView(button(item).apply {
+                    textSize = 9f
+                    setOnClickListener {
+                        when (item) {
+                            "DUTY" -> renderDriver()
+                            "TRIPS" -> showDriverTrips()
+                            "ACCOUNT", "PROFILE" -> renderHome()
+                            "EARNINGS" -> toast("Earnings dashboard will be available in a future update.")
+                        }
+                    }
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            root.addView(nav)
         }
-        root.addView(nav)
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
 
         fun paintDuty() {
             dutyText.text = if (dutyOn) "DUTY ON" else "DUTY OFF"
