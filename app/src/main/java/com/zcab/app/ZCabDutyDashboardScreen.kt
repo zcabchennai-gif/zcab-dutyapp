@@ -113,10 +113,10 @@ fun ZCabDutyDashboardScreen(
     val homeScope = rememberCoroutineScope()
     var isOnline by rememberSaveable { mutableStateOf(true) }
     var selectedWorkspace by rememberSaveable {
-        mutableStateOf(if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER")
+        mutableStateOf(if (isAdmin) "ADMIN_DRIVER" else if (parentRole) "PARENT" else "DRIVER")
     }
     var selectedBottomNav by rememberSaveable { mutableStateOf("HOME") }
-    val homeWorkspace = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
+    val homeWorkspace = if (isAdmin) "ADMIN_DRIVER" else if (parentRole) "PARENT" else "DRIVER"
 
     // Android system Back returns from the secondary workspace to the account's home workspace.
     BackHandler(enabled = selectedWorkspace != homeWorkspace) {
@@ -168,50 +168,38 @@ fun ZCabDutyDashboardScreen(
             shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                listOf("DRIVER", "ADMIN", "PARENT").filter { tab ->
-                    when (tab) {
-                        "ADMIN" -> isAdmin
-                        "DRIVER" -> isAdmin || (!parentRole && !isAdmin)
-                        else -> parentRole
-                    }
-                }.forEach { tab ->
+                val workspaceOptions = if (isAdmin) listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE") else listOf(if (parentRole) "PARENT" else "DRIVER")
+                workspaceOptions.forEach { tab ->
                     val active = selectedWorkspace == tab
                     Surface(
                         color = if (active) ZCabGreen else Color.Transparent,
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f).clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            selectedWorkspace = tab
+                            when (tab) {
+                                "ADMIN_WORKPLACE" -> onManageDutyGroups()
+                                else -> selectedWorkspace = tab
+                            }
                         }
                     ) {
                         Text(
-                            tab.replaceFirstChar { it.titlecase() },
+                            when (tab) {
+                                "ADMIN_DRIVER" -> "ADMIN + DRIVER"
+                                "ADMIN_WORKPLACE" -> "ADMIN WORKPLACE"
+                                else -> tab
+                            },
                             color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
-                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            fontSize = if (tab == "ADMIN_WORKPLACE" || tab == "ADMIN_DRIVER") 9.sp else 11.sp,
+                            fontWeight = FontWeight.Bold,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
+                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 12.dp)
                         )
-                    }
-                }
-                if (isAdmin) {
-                    Surface(
-                        color = ZCabGreen,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1.35f).clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onManageDutyGroups()
-                        }
-                    ) {
-                        Text("+ ASSIGN DUTIES", color = Color.White, fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 13.dp))
                     }
                 }
             }
         }
 
-        if (isAdmin && selectedWorkspace == "ADMIN") {
+        if (isAdmin && selectedWorkspace == "ADMIN_DRIVER") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (isNightMode) "DARK MODE" else "LIGHT MODE",
                     color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -359,7 +347,7 @@ fun ZCabDutyDashboardScreen(
         }
 
         when {
-            isAdmin && selectedWorkspace == "ADMIN" -> {
+            isAdmin && selectedWorkspace == "ADMIN_DRIVER" -> {
                 SectionTitle("OWNER HOME", "All Z-CAB schedules and student journeys")
                 // Keep the first screen short and understandable; open detailed duty settings only on request.
                 Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
