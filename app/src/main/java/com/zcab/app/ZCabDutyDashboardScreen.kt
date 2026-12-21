@@ -438,7 +438,17 @@ fun ZCabDutyDashboardScreen(
                 // Full Admin fleet list belongs on Owner Home, below the quick assignment entry.
                 // This reuses the existing Firestore-backed roster renderer and keeps the Driver
                 // workspace UID-filtered; it does not create a second data path.
-                SectionTitle("ALL Z-CAB DUTY GROUPS", "Admin fleet view • all schedules and student journeys")
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ALL Z-CAB DUTY GROUPS", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabGreen,
+                            fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        Text("Admin fleet view • all schedules and student journeys",
+                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp)
+                    }
+                    OutlinedButton(onClick = onManageDutyGroups, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                        Text("+ GROUP", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
+                }
                 AndroidView(
                     factory = { context ->
                         android.widget.LinearLayout(context).apply {
