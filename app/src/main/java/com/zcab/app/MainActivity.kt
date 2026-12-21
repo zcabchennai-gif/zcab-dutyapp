@@ -1875,7 +1875,7 @@ class MainActivity : ComponentActivity() {
         exportActions.addView(dutyOutlineButton("PRINT") {
             db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
                 val rows = groups.joinToString("") { (key, title, subtitle) ->
-                    val doc = snapshot.documents.firstOrNull { it.id == key }
+                    val doc = snapshot?.documents?.firstOrNull { it.id == key }
                     "<tr><td>$title</td><td>$subtitle</td><td>${doc?.getString("driverName") ?: "Unassigned"}</td><td>${if (doc?.getBoolean("enabled") == true) "ON" else "OFF"}</td></tr>"
                 }
                 val printView = WebView(this)
