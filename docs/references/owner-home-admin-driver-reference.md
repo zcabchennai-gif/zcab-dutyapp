@@ -58,3 +58,5 @@ The About screen content has been expanded in the app source. The full inline th
 - The workflow checks the maximum of 10 students per group and excludes schedule records already imported into that target group.
 - Group Management remains available for manual student records, editing, attendance and existing roster operations.
 - This is not a cross-group student-transfer tool; it uses available monthly-schedule records and target-group duplicate checks.
+
+- Added a direct `+ GROUP` action in the Owner Home All Z-CAB Duty Groups heading; it opens the existing Admin duty-group management flow.
