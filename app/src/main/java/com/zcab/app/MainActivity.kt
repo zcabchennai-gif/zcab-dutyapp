@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
     private var approvalsListener: ListenerRegistration? = null
     private var groupStudentsListener: ListenerRegistration? = null
     private val studentRosterListeners = mutableListOf<ListenerRegistration>()
+    private val adminWorkspaceListeners = mutableListOf<ListenerRegistration>()
     private var pendingGpsTripId: String? = null
     private var pendingGpsStudentName: String = ""
     private var pendingGpsGroupKey: String? = null
@@ -816,18 +817,21 @@ class MainActivity : ComponentActivity() {
             checkRows.clear()
             refreshCount()
             roster.addView(label("Loading available students…", 11f, Color.rgb(69, 107, 87)))
-            val scheduleKey = if (selected.first.startsWith("anjuman_school")) "anjuman_school" else selected.first
+            val institutionScheduleKey = selected.first.removeSuffix("_morning").removeSuffix("_afternoon")
+            val scheduleKeys = listOf(institutionScheduleKey, selected.first).distinct()
             val groupRef = db.collection("dutyGroupControls").document(selected.first)
-            db.collection("dutySchedules").whereEqualTo("scheduleKey", scheduleKey).get()
+            db.collection("dutySchedules").whereIn("scheduleKey", scheduleKeys).get()
                 .addOnSuccessListener { schedules ->
                     groupRef.collection("students").get().addOnSuccessListener { current ->
                         val alreadyAdded = current.documents.mapNotNull { it.getString("sourceScheduleId") }.toSet()
-                        val available = schedules.documents.filter { it.id !in alreadyAdded }
+                        val available = schedules.documents.distinctBy { it.id }.filter { it.id !in alreadyAdded }
                         candidates.clear()
                         candidates.addAll(available)
                         roster.removeAllViews()
                         if (available.isEmpty()) {
-                            roster.addView(label("No unassigned monthly-schedule students found for this group. You can add a new student from Group Management.", 11f, Color.rgb(69, 107, 87)))
+                            roster.addView(label("NO AVAILABLE STUDENTS", 12f, Color.rgb(180, 83, 9), true))
+                            roster.addView(label("No unassigned monthly-schedule records were found for " + selected.second + " • " + selected.third + ". Check the monthly schedule or add the student manually in Group Management.", 11f, Color.rgb(69, 107, 87)))
+                            roster.addView(dutyOutlineButton("+ ADD STUDENT MANUALLY") { renderDutyGroup(selected.first, selected.second + " • " + selected.third) }, LinearLayout.LayoutParams(-1, dp(38)))
                         } else {
                             available.forEach { doc ->
                                 val name = doc.getString("studentName") ?: "Student"
@@ -880,7 +884,7 @@ class MainActivity : ComponentActivity() {
                 .addOnSuccessListener { snap ->
                     val options = snap.documents.filter { doc ->
                         doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false &&
-                            (doc.getString("role") == "driver" || (doc.getString("role") == "admin" && doc.getBoolean("driverEnabled") == true))
+                            (doc.getString("role") == "driver" || (doc.getString("role") == "admin" && (doc.getBoolean("driverEnabled") == true || (doc.id == auth.currentUser?.uid && !doc.getString("driverId").isNullOrBlank()))))
                     }.map { doc ->
                         AccountOption(doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "",
                             doc.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver")
