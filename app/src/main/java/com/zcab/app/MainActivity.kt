@@ -4714,10 +4714,11 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(12), dp(10), dp(12))
         }
-        listOf("◉\nOFF DUTY", "●\nON DUTY", "➜\nGO TO").forEachIndexed { index, item ->
-            progress.addView(label(item, 13f, if (index == 0) gold else Color.rgb(69, 107, 87), true).apply {
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        val offDutyStep = label("◉\\nOFF DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
+        val onDutyStep = label("●\\nON DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
+        val goToStep = label("➜\\nGO TO", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
+        listOf(offDutyStep, onDutyStep, goToStep).forEach { step ->
+            progress.addView(step, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
         root.addView(progress)
 
@@ -4798,6 +4799,8 @@ class MainActivity : ComponentActivity() {
             dutyStatusBanner.text = if (dutyOn) "●  DUTY ON" else "○  DUTY OFF"
             dutyStatusBanner.setTextColor(if (dutyOn) Color.rgb(80, 210, 130) else gold)
             dutyToggle.text = if (dutyOn) "ON  ●" else "OFF  ○"
+            offDutyStep.setTextColor(if (dutyOn) Color.rgb(69, 107, 87) else Color.rgb(22, 132, 76))
+            onDutyStep.setTextColor(if (dutyOn) Color.rgb(22, 132, 76) else Color.rgb(69, 107, 87))
         }
         dutyToggle.setOnClickListener {
             val next = !dutyOn
@@ -4816,10 +4819,13 @@ class MainActivity : ComponentActivity() {
                 toast("Could not update duty: ${error.localizedMessage}")
             }
         }
+        usersListener?.remove()
         auth.currentUser?.uid?.let { uid ->
-            db.collection("users").document(uid).get().addOnSuccessListener { doc ->
-                dutyOn = doc.getString("dutyStatus") == "on"
-                paintDuty()
+            usersListener = db.collection("users").document(uid).addSnapshotListener { doc, error ->
+                if (error == null && doc != null) {
+                    dutyOn = doc.getString("dutyStatus") == "on"
+                    paintDuty()
+                }
             }
         }
     }
