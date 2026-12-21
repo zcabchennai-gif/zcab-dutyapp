@@ -2061,7 +2061,7 @@ class MainActivity : ComponentActivity() {
             assignmentPanel.addView(label(title, 13f, Color.rgb(6, 78, 59), true))
             assignmentPanel.addView(dutyOutlineButton("ASSIGN BOTH DUTIES") {
                 val driver = oneClickDriver
-                if (driver == null) toast("First select your approved driver.")
+                if (driver == null) toast("Please pick a driver first.")
                 else AlertDialog.Builder(this).setTitle("Assign both shifts?")
                     .setMessage("Assign Morning and Afternoon duties for " + title + " to " + driver.display() + "?")
                     .setNegativeButton("CANCEL", null)
@@ -2470,8 +2470,7 @@ class MainActivity : ComponentActivity() {
                                     .distinctBy { student ->
                                         listOf(
                                             student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " "),
-                                            student.getString("parentPhone").orEmpty().filter(Char::isDigit),
-                                            student.getString("pickupAddress").orEmpty().trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+                                            student.getString("parentPhone").orEmpty().filter(Char::isDigit)
                                         ).joinToString("|")
                                     }.sortedWith(compareBy<com.google.firebase.firestore.DocumentSnapshot>(
                                         { it.getLong("sortOrder") ?: Long.MAX_VALUE },
