@@ -399,6 +399,46 @@ fun ZCabDutyDashboardScreen(
                         ActionButton("OPEN TODAY'S DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
                     }
                 }
+                Surface(
+                    color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("EASY ASSIGN STUDENTS", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
+                                    fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                Text("Select a duty group, choose students, then assign.",
+                                    color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 11.sp)
+                            }
+                            Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
+                                Text("3 STEPS", color = ZCabGreen, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("1  TARGET GROUP", "2  PICK STUDENTS", "3  ASSIGN").forEach { step ->
+                                Surface(
+                                    color = if (isNightMode) Color(0xFF1C382C) else Color(0xFFF0FDF4),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(step, color = if (isNightMode) Color(0xFFD1FAE5) else ZCabGreen,
+                                        fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 9.dp))
+                                }
+                            }
+                        }
+                        ActionButton("+ OPEN STUDENT ASSIGNMENT", onManageDutyGroups, Modifier.fillMaxWidth())
+                    }
+                }
                 // Admin + Driver owner view: show the same live all-groups duty cards
                 // used by the assigned-duty screen, backed by the existing Firestore renderer.
 
