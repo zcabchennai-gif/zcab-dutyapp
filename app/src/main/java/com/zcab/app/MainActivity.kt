@@ -252,6 +252,8 @@ class MainActivity : ComponentActivity() {
         studentRosterListeners.forEach { it.remove() }
         studentRosterListeners.clear()
         assignedDutyGroupsListener?.remove()
+        adminWorkspaceListeners.forEach { it.remove() }
+        adminWorkspaceListeners.clear()
         parentNoticeListener?.remove()
         parentGroupDutiesListener?.remove()
         super.onDestroy()
@@ -412,6 +414,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun renderShell(title: String, subtitle: String, showBack: Boolean) {
+        adminWorkspaceListeners.forEach { it.remove() }
+        adminWorkspaceListeners.clear()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
