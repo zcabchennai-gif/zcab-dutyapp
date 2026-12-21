@@ -766,6 +766,225 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun renderQuickStudentAssignment(container: LinearLayout) {
+        if (currentRole != "admin") {
+            container.addView(label("Admin access required.", 12f, Color.rgb(180, 35, 45), true))
+            return
+        }
+        container.removeAllViews()
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(10), dp(8), dp(10), dp(8))
+        container.background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            setStroke(dp(1), Color.rgb(209, 232, 218))
+            cornerRadius = dp(16).toFloat()
+        }
+
+        val groupOptions = listOf(
+            Triple("ahi_academy_morning", "AHI Academy for Women", "Morning"),
+            Triple("ahi_academy_afternoon", "AHI Academy for Women", "Afternoon"),
+            Triple("anjuman_school_morning", "Anjuman School", "Morning"),
+            Triple("anjuman_school_afternoon", "Anjuman School", "Afternoon"),
+            Triple("siet_college_morning", "SIET College", "Morning"),
+            Triple("siet_college_afternoon", "SIET College", "Afternoon")
+        )
+        var selected = groupOptions[0]
+        val groupButton = dutyOutlineButton("SELECT TARGET GROUP • " + selected.second + " • " + selected.third) { }
+        val driverButton = dutyOutlineButton("SELECT APPROVED DRIVER") { }
+        val search = input("Search student name")
+        val roster = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val countLabel = label("0 STUDENTS SELECTED • MAXIMUM 10 PER GROUP", 11f, Color.rgb(69, 107, 87), true)
+        val candidates = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
+        val selectedIds = linkedSetOf<String>()
+        val checkRows = mutableListOf<Pair<com.google.firebase.firestore.DocumentSnapshot, android.widget.CheckBox>>()
+        var chosenDriver: AccountOption? = null
+
+        fun refreshCount() {
+            countLabel.text = selectedIds.size.toString() + " STUDENTS SELECTED • MAXIMUM 10 PER GROUP"
+        }
+        fun showCandidates() {
+            val query = search.text.toString().trim().lowercase(Locale.ROOT)
+            checkRows.forEach { (doc, check) ->
+                check.visibility = if (query.isBlank() || (doc.getString("studentName") ?: "").lowercase(Locale.ROOT).contains(query)) View.VISIBLE else View.GONE
+            }
+        }
+        fun loadCandidates() {
+            roster.removeAllViews()
+            candidates.clear()
+            selectedIds.clear()
+            checkRows.clear()
+            refreshCount()
+            roster.addView(label("Loading available students…", 11f, Color.rgb(69, 107, 87)))
+            val scheduleKey = if (selected.first.startsWith("anjuman_school")) "anjuman_school" else selected.first
+            val groupRef = db.collection("dutyGroupControls").document(selected.first)
+            db.collection("dutySchedules").whereEqualTo("scheduleKey", scheduleKey).get()
+                .addOnSuccessListener { schedules ->
+                    groupRef.collection("students").get().addOnSuccessListener { current ->
+                        val alreadyAdded = current.documents.mapNotNull { it.getString("sourceScheduleId") }.toSet()
+                        val available = schedules.documents.filter { it.id !in alreadyAdded }
+                        candidates.clear()
+                        candidates.addAll(available)
+                        roster.removeAllViews()
+                        if (available.isEmpty()) {
+                            roster.addView(label("No unassigned monthly-schedule students found for this group. You can add a new student from Group Management.", 11f, Color.rgb(69, 107, 87)))
+                        } else {
+                            available.forEach { doc ->
+                                val name = doc.getString("studentName") ?: "Student"
+                                val check = android.widget.CheckBox(this).apply {
+                                    text = name + "  •  " + (doc.getString("pickupTime") ?: "Pickup time not set")
+                                    textSize = 12f
+                                    setTextColor(Color.rgb(25, 55, 42))
+                                    setOnCheckedChangeListener { _, checked ->
+                                        if (checked) {
+                                            if (selectedIds.size >= 10) {
+                                                setOnCheckedChangeListener(null)
+                                                isChecked = false
+                                                setOnCheckedChangeListener { _, nowChecked ->
+                                                    if (nowChecked) selectedIds.add(doc.id) else selectedIds.remove(doc.id)
+                                                    refreshCount()
+                                                }
+                                                toast("A duty group can contain a maximum of 10 students.")
+                                            } else selectedIds.add(doc.id)
+                                        } else selectedIds.remove(doc.id)
+                                        refreshCount()
+                                    }
+                                }
+                                checkRows.add(doc to check)
+                                roster.addView(check)
+                            }
+                            showCandidates()
+                        }
+                    }.addOnFailureListener { e ->
+                        roster.removeAllViews()
+                        roster.addView(label("Could not read this group's current roster: " + e.localizedMessage, 11f, Color.rgb(180, 35, 45)))
+                    }
+                }.addOnFailureListener { e ->
+                    roster.removeAllViews()
+                    roster.addView(label("Student schedules could not load: " + e.localizedMessage, 11f, Color.rgb(180, 35, 45)))
+                }
+        }
+
+        groupButton.setOnClickListener {
+            AlertDialog.Builder(this).setTitle("Step 1 • Target group")
+                .setItems(groupOptions.map { it.second + " • " + it.third }.toTypedArray()) { _, index ->
+                    selected = groupOptions[index]
+                    groupButton.text = "TARGET GROUP • " + selected.second + " • " + selected.third
+                    chosenDriver = null
+                    driverButton.text = "SELECT APPROVED DRIVER"
+                    loadCandidates()
+                }.show()
+        }
+        driverButton.setOnClickListener {
+            db.collection("users").whereIn("role", listOf("driver", "admin")).get()
+                .addOnSuccessListener { snap ->
+                    val options = snap.documents.filter { doc ->
+                        doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false &&
+                            (doc.getString("role") == "driver" || (doc.getString("role") == "admin" && doc.getBoolean("driverEnabled") == true))
+                    }.map { doc ->
+                        AccountOption(doc.id, doc.getString("displayName") ?: "", doc.getString("email") ?: "",
+                            doc.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver")
+                    }
+                    if (options.isEmpty()) toast("No approved drivers found.")
+                    else AlertDialog.Builder(this).setTitle("Choose approved driver")
+                        .setItems(options.map { it.display() + " • " + it.email }.toTypedArray()) { _, index ->
+                            chosenDriver = options[index]
+                            driverButton.text = "DRIVER • " + options[index].display()
+                        }.show()
+                }.addOnFailureListener { e -> toast("Driver list could not load: " + e.localizedMessage) }
+        }
+
+        container.addView(label("STEP 1 • TARGET GROUP & DRIVER", 11f, Color.rgb(22, 132, 76), true))
+        container.addView(groupButton, LinearLayout.LayoutParams(-1, dp(42)))
+        container.addView(space(5))
+        container.addView(driverButton, LinearLayout.LayoutParams(-1, dp(42)))
+        container.addView(space(8))
+        container.addView(label("STEP 2 • PICK STUDENTS", 11f, Color.rgb(22, 132, 76), true))
+        container.addView(search, LinearLayout.LayoutParams(-1, dp(42)))
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { showCandidates() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        container.addView(countLabel)
+        val rosterScroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false
+            addView(roster)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(150))
+        }
+        container.addView(rosterScroll)
+        container.addView(space(6))
+        container.addView(label("STEP 3 • ASSIGN SELECTED STUDENTS", 11f, Color.rgb(22, 132, 76), true))
+        val assignButton = button("ASSIGN SELECTED TO GROUP")
+        assignButton.setOnClickListener {
+            val driver = chosenDriver
+            if (driver == null) { toast("Select an approved driver first."); return@setOnClickListener }
+            if (selectedIds.isEmpty()) { toast("Select at least one student."); return@setOnClickListener }
+            val groupRef = db.collection("dutyGroupControls").document(selected.first)
+            assignButton.isEnabled = false
+            groupRef.collection("students").get().addOnSuccessListener { existing ->
+                if (existing.size() + selectedIds.size > 10) {
+                    assignButton.isEnabled = true
+                    toast("This group has room for only " + (10 - existing.size()).coerceAtLeast(0) + " more students.")
+                    return@addOnSuccessListener
+                }
+                val batch = db.batch()
+                val chosen = candidates.filter { it.id in selectedIds }
+                chosen.forEach { doc ->
+                    val row = hashMapOf<String, Any>(
+                        "studentName" to (doc.getString("studentName") ?: "Student"),
+                        "parentName" to (doc.getString("parentName") ?: ""),
+                        "parentPhone" to (doc.getString("parentPhone") ?: ""),
+                        "pickupAddress" to (doc.getString("locationUrl") ?: ""),
+                        "pickupMapUrl" to (doc.getString("locationUrl") ?: ""),
+                        "dropAddress" to (doc.getString("dropAddress") ?: ""),
+                        "dropMapUrl" to (doc.getString("dropMapUrl") ?: ""),
+                        "pickupTime" to (doc.getString("pickupTime") ?: ""),
+                        "dropTime" to (doc.getString("dropTime") ?: ""),
+                        "source" to "monthly_schedule",
+                        "sourceScheduleId" to doc.id,
+                        "shiftName" to selected.third,
+                        "scheduleDays" to "EVERY_DAY",
+                        "active" to true,
+                        "createdBy" to (auth.currentUser?.uid ?: ""),
+                        "createdAt" to Timestamp.now(),
+                        "updatedAt" to Timestamp.now()
+                    )
+                    batch.set(groupRef.collection("students").document(doc.id), row)
+                }
+                val assignment = mapOf(
+                    "dutyKey" to selected.first,
+                    "dutyTitle" to selected.second.uppercase(Locale.getDefault()) + " GROUP",
+                    "driverUid" to driver.uid,
+                    "driverName" to driver.display(),
+                    "enabled" to true,
+                    "shiftName" to selected.third,
+                    "scheduleDays" to "EVERY_DAY",
+                    "updatedBy" to (auth.currentUser?.uid ?: ""),
+                    "updatedAt" to Timestamp.now()
+                )
+                batch.set(groupRef, assignment, com.google.firebase.firestore.SetOptions.merge())
+                batch.commit().addOnSuccessListener {
+                    logDutyHistory(selected.first, "STUDENTS_ASSIGNED", status = chosen.size.toString() + " students assigned to " + driver.display())
+                    toast(chosen.size.toString() + " students assigned to " + selected.second + " • " + selected.third)
+                    selectedIds.clear()
+                    loadCandidates()
+                    assignButton.isEnabled = true
+                }.addOnFailureListener { e ->
+                    assignButton.isEnabled = true
+                    toast("Assignment failed: " + e.localizedMessage)
+                }
+            }.addOnFailureListener { e ->
+                assignButton.isEnabled = true
+                toast("Could not check group capacity: " + e.localizedMessage)
+            }
+        }
+        container.addView(assignButton, LinearLayout.LayoutParams(-1, dp(46)))
+        container.addView(space(5))
+        container.addView(dutyOutlineButton("+ ADD / MANAGE GROUPS & STUDENTS") { renderAllGroupsAndStudents() },
+            LinearLayout.LayoutParams(-1, dp(40)))
+        loadCandidates()
+    }
+
     private fun renderAllGroupsAndStudents() {
         if (currentRole != "admin") {
             toast("Admin access required.")
