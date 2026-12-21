@@ -1630,7 +1630,7 @@ class MainActivity : ComponentActivity() {
 
         val groups = mutableListOf(
             Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30 AM"),
-            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Second Morning Pick-Up • 8:20 AM"),
+            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL SECOND MORNING PICK-UP", "8:20 AM"),
             Triple("siet_college_morning", "SIET-COLLEGE GROUP", "First shift • 7:00 AM"),
             Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift • 1:00 PM"),
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
@@ -1667,7 +1667,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             timeColumn.addView(label("TIME", 9f, Color.rgb(69, 107, 87), true))
-            val timeValue = dutyOutlineButton("LOADING…") { }
+            val timeValue = dutyOutlineButton("SET TIME") { }
             timeValue.setOnClickListener {
                 val stored = timeValue.tag as? String ?: ""
                 val fallback = when (key) {
@@ -1709,7 +1709,7 @@ class MainActivity : ComponentActivity() {
                 "siet_college_afternoon" -> "13:00"
                 else -> ""
             }
-            val driverStatus = label("Assigned driver: Loading…", 12f, Color.rgb(30, 60, 45), true)
+            val driverStatus = label("Assigned driver: Not set", 12f, Color.rgb(30, 60, 45), true)
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
@@ -1845,7 +1845,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (doc == null || !doc.exists()) return@addSnapshotListener
                 val savedTime = when (key) {
-                    "ahi_academy_afternoon" -> "" // Confirm the correct afternoon time instead of showing a misleading morning value.
+                    "ahi_academy_afternoon" -> doc.getString("scheduleTime").orEmpty()
                     else -> defaultGroupTime.ifBlank { doc.getString("scheduleTime").orEmpty() }
                 }
                 timeValue.tag = savedTime
@@ -1855,7 +1855,8 @@ class MainActivity : ComponentActivity() {
                     )
                 }.getOrDefault(savedTime)
                 enabled.setOnCheckedChangeListener(null)
-                enabled.isChecked = doc.getBoolean("enabled") == true
+                enabled.isChecked = doc.getBoolean("enabled") == true && savedTime.isNotBlank()
+                if (doc.getBoolean("enabled") == true && savedTime.isBlank()) groupRef.update("enabled", false)
                 enabled.text = if (enabled.isChecked) "DUTY GROUP ON" else "DUTY GROUP OFF"
                 enabled.setTextColor(if (enabled.isChecked) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                 driverStatus.text = "Assigned driver: " + (doc.getString("driverName") ?: "Not set")
