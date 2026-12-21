@@ -707,7 +707,7 @@ class MainActivity : ComponentActivity() {
                     users = composeUsers,
                     trips = composeTrips,
                     assignedDutyGroups = composeAssignedDutyGroups,
-                    onRenderHomeDutyGroups = { container, driverWorkspace -> renderAssignedDutyGroups(container, onlyCurrentDriver = driverWorkspace) },
+                    onRenderHomeDutyGroups = { container, driverWorkspace -> renderAssignedDutyGroups(container, onlyCurrentDriver = driverWorkspace, showHeading = false) },
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
@@ -1846,19 +1846,21 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
-    private fun renderAssignedDutyGroups(container: LinearLayout, onlyCurrentDriver: Boolean = currentRole != "admin") {
+    private fun renderAssignedDutyGroups(container: LinearLayout, onlyCurrentDriver: Boolean = currentRole != "admin", showHeading: Boolean = true) {
         studentRosterListeners.forEach { it.remove() }
         studentRosterListeners.clear()
         val uid = auth.currentUser?.uid ?: return
-        container.addView(label(
-            if (onlyCurrentDriver) "MY ASSIGNED DUTY GROUPS" else "ALL Z-CAB DUTY GROUPS",
-            15f, Color.rgb(22, 132, 76), true
-        ))
-        container.addView(label(
-            if (onlyCurrentDriver) "Only groups assigned to this account's Firebase UID."
-            else "Admin fleet view • all schedules and student journeys.",
-            11f, Color.rgb(69, 107, 87)
-        ))
+        if (showHeading) {
+            container.addView(label(
+                if (onlyCurrentDriver) "MY ASSIGNED DUTY GROUPS" else "ALL Z-CAB DUTY GROUPS",
+                15f, Color.rgb(22, 132, 76), true
+            ))
+            container.addView(label(
+                if (onlyCurrentDriver) "Only groups assigned to this account's Firebase UID."
+                else "Admin fleet view • all schedules and student journeys.",
+                11f, Color.rgb(69, 107, 87)
+            ))
+        }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         container.addView(list)
 
