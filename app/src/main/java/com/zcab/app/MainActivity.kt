@@ -1615,15 +1615,6 @@ class MainActivity : ComponentActivity() {
                 "siet_college_afternoon" -> "13:00"
                 else -> ""
             }
-            groupRef.get().addOnSuccessListener { scheduleDoc ->
-                val savedTime = scheduleDoc.getString("scheduleTime").orEmpty().ifBlank { defaultGroupTime }
-                timeValue.tag = savedTime
-                timeValue.text = if (savedTime.isBlank()) "SET TIME" else runCatching {
-                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
-                        SimpleDateFormat("HH:mm", Locale.getDefault()).parse(savedTime)!!
-                    )
-                }.getOrDefault(savedTime)
-            }.addOnFailureListener { timeValue.text = "SET TIME" }
             val driverStatus = label("Assigned driver: Loading…", 12f, Color.rgb(230, 245, 235))
             groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
@@ -1753,7 +1744,19 @@ class MainActivity : ComponentActivity() {
             controls.addView(driverActions)
             groupCard.addView(controls)
             groupCard.addView(space(5))
-            groupRef.get().addOnSuccessListener { doc ->
+            adminWorkspaceListeners.add(groupRef.addSnapshotListener { doc, error ->
+                if (error != null) {
+                    driverStatus.text = "Sync unavailable • " + (error.localizedMessage ?: "retry")
+                    return@addSnapshotListener
+                }
+                if (doc == null || !doc.exists()) return@addSnapshotListener
+                val savedTime = doc.getString("scheduleTime").orEmpty().ifBlank { defaultGroupTime }
+                timeValue.tag = savedTime
+                timeValue.text = if (savedTime.isBlank()) "SET TIME" else runCatching {
+                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
+                        SimpleDateFormat("HH:mm", Locale.getDefault()).parse(savedTime)!!
+                    )
+                }.getOrDefault(savedTime)
                 enabled.setOnCheckedChangeListener(null)
                 enabled.isChecked = doc.getBoolean("enabled") == true
                 enabled.text = if (enabled.isChecked) "DUTY GROUP ON" else "DUTY GROUP OFF"
@@ -1764,7 +1767,7 @@ class MainActivity : ComponentActivity() {
                     enabled.setTextColor(if (next) Color.rgb(22, 132, 76) else Color.rgb(190, 35, 45))
                     saveDutyGroupControl(groupRef, key, title, next, null, enabled, driverStatus)
                 }
-            }.addOnFailureListener { e -> toast("Group settings failed: " + e.localizedMessage) }
+            })
 
             val manage = dutyOutlineButton("MANAGE " + subtitle.substringBefore(" •").uppercase() + " STUDENTS") { renderDutyGroup(key, title) }
             manage.text = "MANAGE STUDENTS • " + subtitle.substringBefore(" •").uppercase()
@@ -1806,8 +1809,13 @@ class MainActivity : ComponentActivity() {
             stats.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
         }
         dashboard.addView(stats)
-        db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
-            val docs = snapshot.documents.filter { doc -> groups.any { it.first == doc.id } }
+        adminWorkspaceListeners.add(db.collection("dutyGroupControls").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                dateStatus.text = "● SYNC ERROR • " + (error.localizedMessage ?: "retry")
+                return@addSnapshotListener
+            }
+            dateStatus.text = "● LIVE SYNC • " + SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
+            val docs = snapshot?.documents.orEmpty().filter { doc -> groups.any { it.first == doc.id } }
             val assignedCount = docs.count { !it.getString("driverUid").isNullOrBlank() }
             assignedStat.removeAllViews()
             assignedStat.addView(label("ASSIGNED", 9f, Color.rgb(100, 116, 139), true))
@@ -1815,7 +1823,11 @@ class MainActivity : ComponentActivity() {
             unassignedStat.removeAllViews()
             unassignedStat.addView(label("UNASSIGNED", 9f, Color.rgb(100, 116, 139), true))
             unassignedStat.addView(label((groups.size - assignedCount).coerceAtLeast(0).toString(), 22f, Color.rgb(185, 28, 28), true))
-        }.addOnFailureListener { e -> toast("Dashboard summary sync failed: " + e.localizedMessage) }
+            val overCapacity = docs.count { (it.getLong("studentCount") ?: 0L) > 10L }
+            capacityStat.removeAllViews()
+            capacityStat.addView(label("OVER CAPACITY", 9f, Color.rgb(100, 116, 139), true))
+            capacityStat.addView(label(overCapacity.toString(), 22f, Color.rgb(180, 83, 9), true))
+        })
 
         val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         shortcuts.addView(dutyOutlineButton("+ ADD DRIVER") { renderUserApprovals() },
@@ -2073,13 +2085,14 @@ class MainActivity : ComponentActivity() {
         listTools.addView(space(6))
         listTools.addView(filterBar)
         body.addView(listTools)
-        db.collection("dutyGroupControls").get().addOnSuccessListener { snapshot ->
+        adminWorkspaceListeners.add(db.collection("dutyGroupControls").addSnapshotListener { snapshot, error ->
+            if (error != null) return@addSnapshotListener
             groups.forEach { (key, _, _) ->
                 val doc = snapshot.documents.firstOrNull { it.id == key }
                 institutionCards[key]?.tag = !doc?.getString("driverUid").isNullOrBlank()
             }
             refreshGroupVisibility()
-        }.addOnFailureListener { e -> toast("Group filters could not sync: " + e.localizedMessage) }
+        })
         searchBox.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshGroupVisibility() }
