@@ -928,7 +928,7 @@ class MainActivity : ComponentActivity() {
             driverOptions.clear()
             snap.documents.filter { d ->
                 d.exists() && d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false &&
-                    (d.getString("role") == "driver" || (d.getString("role") == "admin" && d.getBoolean("driverEnabled") == true))
+                    (d.getString("role") == "driver" || (d.getString("role") == "admin" && (d.getBoolean("driverEnabled") == true || (d.id == auth.currentUser?.uid && !d.getString("driverId").isNullOrBlank()))))
             }.map { d -> AccountOption(d.id, d.getString("displayName") ?: "", d.getString("email") ?: "", d.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver") }.also { driverOptions.addAll(it) }
             groupRef.get().addOnSuccessListener { doc ->
                 val uid = doc.getString("driverUid")
@@ -1637,7 +1637,7 @@ class MainActivity : ComponentActivity() {
                 .addOnSuccessListener { snap ->
                     val options = snap.documents.filter { doc ->
                         doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false &&
-                            (doc.getString("role") == "driver" || (doc.getString("role") == "admin" && doc.getBoolean("driverEnabled") == true))
+                            (doc.getString("role") == "driver" || (doc.getString("role") == "admin" && (doc.getBoolean("driverEnabled") == true || (doc.id == auth.currentUser?.uid && !doc.getString("driverId").isNullOrBlank()))))
                     }.map { doc -> AccountOption(doc.id, doc.getString("displayName").orEmpty(), doc.getString("email").orEmpty(), doc.getString("role").orEmpty()) }
                     if (options.isEmpty()) toast("No approved drivers found.")
                     else AlertDialog.Builder(this).setTitle("Select approved driver")
