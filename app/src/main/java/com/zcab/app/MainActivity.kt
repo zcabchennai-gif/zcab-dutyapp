@@ -4086,6 +4086,10 @@ class MainActivity : ComponentActivity() {
         details.addView(label("Package: $packageName", 11f, Color.rgb(69, 107, 87)))
         details.addView(space(14))
 
+        details.addView(label("FOUR SIMPLE WORKSPACES", 13f, gold, true))
+        details.addView(label("DRIVER — today's assigned pickups, drop-offs and live trip tools. ADMIN + DRIVER — your owner home with both approved roles on one account. ADMIN WORKPLACE — manage duty groups, students, schedules and drivers. PARENT APPROVALS — review parent, college student and driver registrations.", 13f, ink))
+        details.addView(space(12))
+
         details.addView(label("ONE ACCOUNT • TWO WORKSPACES", 13f, gold, true))
         details.addView(label("The same approved account can use Admin and Driver workspaces. Your account role and permissions are preserved when switching workspaces.", 13f, ink))
         details.addView(space(12))
