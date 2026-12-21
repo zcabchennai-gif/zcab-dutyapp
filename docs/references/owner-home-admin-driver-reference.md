@@ -49,3 +49,12 @@
 
 ## Validation note
 The About screen content has been expanded in the app source. The full inline three-step student multi-select wizard remains a separate implementation item; the current home shortcut opens the existing group/student management screen. Do not claim that the target screenshot's full wizard is complete until implemented and tested.
+
+
+## Implemented three-step assignment workflow
+- Step 1 selects one of six institution/shift duty groups and an approved driver.
+- Step 2 loads monthly schedule records for the selected group, filters by student name, displays selectable checkboxes and selected count.
+- Step 3 assigns the selected schedule students and driver in one Firestore batch.
+- The workflow checks the maximum of 10 students per group and excludes schedule records already imported into that target group.
+- Group Management remains available for manual student records, editing, attendance and existing roster operations.
+- This is not a cross-group student-transfer tool; it uses available monthly-schedule records and target-group duplicate checks.
