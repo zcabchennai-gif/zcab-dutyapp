@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var body: LinearLayout
     private var desktopMode = false
     private var currentWorkspace: String? = null
+    private var currentDutyGroupKey: String? = null
+    private var currentDutyGroupTitle: String = ""
     private var currentRole = "pending"
     private var currentName = ""
     private var currentDriverId = ""
@@ -520,6 +522,8 @@ class MainActivity : ComponentActivity() {
                     "User Approvals" -> renderUserApprovals()
                     "Booking Approvals" -> renderBookingApprovals()
                     "Duty History" -> renderDutyHistory()
+                    "Assigned Driver Groups" -> showDriverDutySchedules()
+                    "Duty Group" -> currentDutyGroupKey?.let { renderDutyGroup(it, currentDutyGroupTitle) } ?: renderHome()
                     else -> renderHome()
                 }
             }
@@ -807,6 +811,8 @@ class MainActivity : ComponentActivity() {
         groupStudentsListener = null
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Group"
+        currentDutyGroupKey = groupKey
+        currentDutyGroupTitle = groupTitle
         val institutionFromKey = groupKey.removePrefix("custom_")
             .removeSuffix("_morning").removeSuffix("_afternoon")
             .split('_').filter { it.isNotBlank() }
@@ -1249,12 +1255,11 @@ class MainActivity : ComponentActivity() {
         customGroupDocs.sortedBy { it.id }.forEach { doc ->
             val institution = doc.getString("institutionName").orEmpty().ifBlank { doc.getString("dutyTitle").orEmpty() }
             val shift = doc.getString("shiftName").orEmpty()
-            val scheduleTime = doc.getString("scheduleTime").orEmpty().trim().uppercase(Locale.ROOT)
             if (institution.isNotBlank() && (shift.equals("Morning", true) || shift.equals("Afternoon", true))) {
+                // One custom duty card per institution + shift; time edits must not create duplicate cards.
                 val identity = listOf(
                     institution.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " "),
-                    shift.trim().lowercase(Locale.ROOT),
-                    scheduleTime
+                    shift.trim().lowercase(Locale.ROOT)
                 ).joinToString("|")
                 if (seenCustomDutyIdentities.add(identity)) {
                     val subtitle = if (shift.equals("Morning", true)) "Morning pickup" else "Afternoon shift"
@@ -2049,11 +2054,9 @@ class MainActivity : ComponentActivity() {
                                 val activeStudents = students.documents.filter { it.getBoolean("active") != false }
                                     .distinctBy { student ->
                                         listOf(
-                                            student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT),
-                                            student.getString("pickupTime").orEmpty().trim(),
-                                            student.getString("dropTime").orEmpty().trim(),
-                                            student.getString("pickupAddress").orEmpty().trim(),
-                                            student.getString("dropAddress").orEmpty().trim()
+                                            student.getString("studentName").orEmpty().trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " "),
+                                            student.getString("parentPhone").orEmpty().filter(Char::isDigit),
+                                            student.getString("pickupAddress").orEmpty().trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
                                         ).joinToString("|")
                                     }.sortedWith(compareBy<com.google.firebase.firestore.DocumentSnapshot>(
                                         { it.getLong("sortOrder") ?: Long.MAX_VALUE },
