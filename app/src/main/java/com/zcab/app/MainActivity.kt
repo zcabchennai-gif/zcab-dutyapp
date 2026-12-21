@@ -1813,6 +1813,9 @@ class MainActivity : ComponentActivity() {
         body.addView(space(6))
         renderAssignedDutyGroups(body, onlyCurrentDriver = true)
         body.addView(space(8))
+        body.addView(dutyOutlineButton("↻ REFRESH DUTIES") { showDriverDutySchedules() },
+            LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(space(8))
         body.addView(dutyOutlineButton("← BACK TO DRIVER WORKSPACE") { renderHome() },
             LinearLayout.LayoutParams(-1, dp(48)))
     }
@@ -1882,6 +1885,7 @@ class MainActivity : ComponentActivity() {
                     )
                     var selectedInstitution = "anjuman_school"
                     val groupCards = linkedMapOf<String, View>()
+                    var showCompletedDuties = !onlyCurrentDriver
                     val pickerCard = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -1919,7 +1923,10 @@ class MainActivity : ComponentActivity() {
                                 groupKey.startsWith("ahi_academy") -> "ahi_academy"
                                 else -> ""
                             }
-                            view.visibility = if (institutionKey == selectedInstitution) View.VISIBLE else View.GONE
+                            val dutyKey = view.tag as? String
+                            val isCompleted = dutyKey?.let { progress[it]?.getBoolean("completed") == true } == true
+                            val matchesCompletion = !onlyCurrentDriver || showCompletedDuties || !isCompleted
+                            view.visibility = if (institutionKey == selectedInstitution && matchesCompletion) View.VISIBLE else View.GONE
                         }
                         institutionButtons.forEach { (key, button) ->
                             val selected = key == selectedInstitution
@@ -1953,6 +1960,15 @@ class MainActivity : ComponentActivity() {
                     }
                     pickerCard.addView(institutionScroll)
                     list.addView(pickerCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+                    val completedCount = ordered.count { progress[it.first]?.getBoolean("completed") == true }
+                    if (onlyCurrentDriver && completedCount > 0) {
+                        val completedToggle = dutyOutlineButton("VIEW COMPLETED DUTIES • $completedCount") {
+                            showCompletedDuties = !showCompletedDuties
+                            it.text = if (showCompletedDuties) "HIDE COMPLETED DUTIES" else "VIEW COMPLETED DUTIES • $completedCount"
+                            refreshInstitutionPicker()
+                        }
+                        list.addView(completedToggle, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
+                    }
 
                     ordered.forEachIndexed { index, (key, group) ->
                         val groupCard = card().apply { setBackgroundColor(Color.argb(224, 255, 255, 255)); setPadding(dp(10), dp(10), dp(10), dp(10)) }
