@@ -213,7 +213,7 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        if (!isAdmin || selectedWorkspace != "ADMIN") {
+        if (!isAdmin || selectedWorkspace != "ADMIN_DRIVER") {
         // Compact day and availability status pills
         Row(
             modifier = Modifier.fillMaxWidth(),
