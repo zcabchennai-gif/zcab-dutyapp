@@ -871,10 +871,12 @@ class MainActivity : ComponentActivity() {
                     val savedTitle = saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
                     val shiftTime = when (groupKey) {
                         "anjuman_school_morning" -> "07:30"
-                        "anjuman_school_afternoon" -> "15:15"
+                        "anjuman_school_afternoon" -> "08:20"
+                        "siet_college_morning" -> "07:00"
+                        "siet_college_afternoon" -> "13:00"
                         else -> saved.getString("scheduleTime").orEmpty()
                     }
-                    val shiftName = if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
+                    val shiftName = if (groupKey == "anjuman_school_afternoon") "Morning" else if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
                     val assignment = hashMapOf<String, Any>(
                         "dutyKey" to groupKey, "dutyTitle" to savedTitle,
                         "driverUid" to d.uid, "driverName" to d.display(),
@@ -3462,7 +3464,7 @@ class MainActivity : ComponentActivity() {
                                 "siet_college_afternoon" -> "13:00"
                                 else -> ""
                             }
-                            val shiftName = if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
+                            val shiftName = if (groupKey == "anjuman_school_afternoon") "Morning" else if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
                             val bookingPickupTime = booking.getString("pickupTime").orEmpty().ifBlank { defaultScheduleTime }
                             val student = hashMapOf<String, Any>(
                                 "studentName" to booking.getString("passengerName").orEmpty().ifBlank { "Passenger" },
