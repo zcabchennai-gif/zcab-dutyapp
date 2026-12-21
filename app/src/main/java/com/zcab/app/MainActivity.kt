@@ -1855,6 +1855,16 @@ class MainActivity : ComponentActivity() {
             val manage = dutyOutlineButton("MANAGE " + subtitle.substringBefore(" •").uppercase() + " STUDENTS") { renderDutyGroup(key, title) }
             manage.text = "MANAGE STUDENTS • " + subtitle.substringBefore(" •").uppercase()
             groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(48)))
+            val studentCountLabel = label("STUDENTS: LOADING / 10", 10f, Color.rgb(69, 107, 87), true)
+            groupCard.addView(studentCountLabel)
+            adminWorkspaceListeners.add(groupRef.collection("students").addSnapshotListener { roster, rosterError ->
+                if (rosterError != null) {
+                    studentCountLabel.text = "STUDENTS: COUNT UNAVAILABLE"
+                } else {
+                    val activeCount = roster?.documents.orEmpty().count { it.getBoolean("active") != false }
+                    studentCountLabel.text = "STUDENTS: $activeCount / 10"
+                }
+            })
 
         }
 
