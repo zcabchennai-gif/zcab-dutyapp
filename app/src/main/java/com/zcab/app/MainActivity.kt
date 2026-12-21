@@ -1688,8 +1688,6 @@ class MainActivity : ComponentActivity() {
         body.addView(space(8))
         body.addView(assignmentPanel)
         body.addView(space(8))
-        body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
-        body.addView(label("Admin fleet view • all schedules and student journeys.", 12f, Color.rgb(55, 78, 68)))
         val groupCards = institutionCards.values.toList()
         // Render the six real shift cards immediately under the section heading.
         // This makes the duty cards the primary content, before optional quick views.
