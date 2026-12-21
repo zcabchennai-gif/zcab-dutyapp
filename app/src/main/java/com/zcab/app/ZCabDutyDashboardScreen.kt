@@ -106,7 +106,7 @@ fun ZCabDutyDashboardScreen(
     CompositionLocalProvider(LocalZCabNightMode provides isNightMode) {
     val pending = users.count { it.role.equals("pending", true) }
     val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
-    val roleLabel = if (isAdmin) "ADMIN + DRIVER" else if (parentRole) "PARENT" else "DRIVER"
+    val roleLabel = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
     val haptic = LocalHapticFeedback.current
     val homeScrollState = rememberScrollState()
     val homeScope = rememberCoroutineScope()
@@ -359,7 +359,7 @@ fun ZCabDutyDashboardScreen(
 
         when {
             isAdmin && selectedWorkspace == "ADMIN" -> {
-                SectionTitle("OWNER HOME", "Admin + Driver • one account")
+                SectionTitle("OWNER HOME", "All Z-CAB schedules and student journeys")
                 // Keep the first screen short and understandable; open detailed duty settings only on request.
                 Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
                     shape = RoundedCornerShape(20.dp),
@@ -373,7 +373,7 @@ fun ZCabDutyDashboardScreen(
                             WorkspaceSummaryCard("ACTIVE", assignedDutyGroups.count { it.enabled }.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
                             WorkspaceSummaryCard("PENDING", pending.toString(), Modifier.weight(1f))
                         }
-                        Text("Your account is both Admin and Driver. Choose one clear action below.",
+                        Text("Manage your Z-CAB fleet and daily duties in one place.",
                             color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
                     }
                 }
