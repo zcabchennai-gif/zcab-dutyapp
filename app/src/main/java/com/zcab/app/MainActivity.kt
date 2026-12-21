@@ -1648,7 +1648,7 @@ class MainActivity : ComponentActivity() {
                 val groupRef = db.collection("dutyGroupControls").document(key)
                 adminWorkspaceListeners.add(groupRef.collection("students").addSnapshotListener { roster, err ->
                     if (err == null && roster != null) {
-                        totals[key] = roster.documents.count { it.getBoolean("active") != false }
+                        totals[key] = roster.documents.size
                         count.text = "Students: " + totals.values.sum()
                     } else if (err != null) count.text = "Student count unavailable"
                 })
@@ -1663,7 +1663,7 @@ class MainActivity : ComponentActivity() {
             schoolCard.setOnClickListener { openSchoolGroup(schoolName, keys, title) }
         }
         body.addView(dutyOutlineButton("MANAGE SHIFTS & STUDENTS") {
-            renderDutyManagementDetails(emptyList())
+            renderDutyManagementLegacy(emptyList())
         }, LinearLayout.LayoutParams(-1, dp(52)))
         body.addView(space(8))
         body.addView(label("Your shift times, student lists, CSV export and print tools are kept safe in Manage Shifts & Students.", 11f, Color.rgb(69, 107, 87)))
@@ -1766,7 +1766,7 @@ class MainActivity : ComponentActivity() {
     private fun renderDutyManagementDetails(customGroupDocs: List<com.google.firebase.firestore.DocumentSnapshot>) {
         if (currentRole != "admin") { toast("Admin access required."); return }
         db.collection("dutyGroupControls").whereEqualTo("customInstitution", true).get()
-            .addOnSuccessListener { snapshot -> renderDutyManagementDetails(snapshot.documents) }
+            .addOnSuccessListener { snapshot -> renderDutyManagementLegacy(snapshot.documents) }
             .addOnFailureListener { e ->
                 toast("New school/college list could not load: " + e.localizedMessage)
                 renderDutyManagementDetails(emptyList())
@@ -2046,7 +2046,7 @@ class MainActivity : ComponentActivity() {
                 if (rosterError != null) {
                     studentCountLabel.text = "STUDENTS: COUNT UNAVAILABLE"
                 } else {
-                    val activeCount = roster?.documents.orEmpty().count { it.getBoolean("active") != false }
+                    val activeCount = roster?.documents.orEmpty().size
                     studentCountLabel.text = "STUDENTS: $activeCount / 10"
                 }
             })
@@ -2092,7 +2092,7 @@ class MainActivity : ComponentActivity() {
             adminWorkspaceListeners.add(db.collection("dutyGroupControls").document(key)
                 .collection("students").addSnapshotListener { students, studentError ->
                     if (studentError != null || students == null) return@addSnapshotListener
-                    liveStudentCounts[key] = students.documents.count { it.getBoolean("active") != false }
+                    liveStudentCounts[key] = students.documents.size
                     val overCapacity = liveStudentCounts.values.count { it > 10 }
                     capacityStat.removeAllViews()
                     capacityStat.addView(label("OVER CAPACITY", 9f, Color.rgb(100, 116, 139), true))
