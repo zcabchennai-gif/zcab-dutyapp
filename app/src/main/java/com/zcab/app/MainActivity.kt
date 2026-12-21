@@ -639,8 +639,10 @@ class MainActivity : ComponentActivity() {
             "anjuman_school_afternoon" to "Anjuman School • Second morning pick-up • 8:20 AM",
             "siet_college_morning" to "SIET College • First shift • 7:00 AM",
             "siet_college_afternoon" to "SIET College • First shift • 1:00 PM",
-            "ahi_academy_morning" to "AHI Academy • Morning",
-            "ahi_academy_afternoon" to "AHI Academy • Afternoon"
+            "ahi_academy_morning" to "AHI Academy for Women • Morning",
+            "ahi_academy_afternoon" to "AHI Academy for Women • Afternoon",
+            "al_hira_model_school_morning" to "Al Hira Model School • Morning",
+            "al_hira_model_school_afternoon" to "Al Hira Model School • Afternoon"
         )
         val allowedDutyKeys = labels.keys
         var firstAssignmentSnapshot = true
