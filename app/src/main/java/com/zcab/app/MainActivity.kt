@@ -91,7 +91,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        composeNightMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("night_mode", false)
+        composeNightMode = false
+        getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", false).apply()
         desktopMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("desktop_mode", false)
         applyDesktopMode()
         enableEdgeToEdge(
@@ -609,6 +610,7 @@ class MainActivity : ComponentActivity() {
         root.addView(pullToRefresh, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(label(if (auth.currentUser != null) "SECURE ACCOUNT • Role: $currentRole" else "Z-CAB DUTY MANAGEMENT", 10f, Color.rgb(91, 125, 105)))
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         // The shell uses a pale mint/white surface; request dark status-bar glyphs for contrast.
         window.statusBarColor = Color.rgb(245, 255, 249)
@@ -633,7 +635,7 @@ class MainActivity : ComponentActivity() {
         }
         val labels = mapOf(
             "anjuman_school_morning" to "Anjuman School • Morning pickup • 7:30 AM",
-            "anjuman_school_afternoon" to "Anjuman School • Morning pickup • 8:20 AM",
+            "anjuman_school_afternoon" to "Anjuman School • Second morning pick-up • 8:20 AM",
             "siet_college_morning" to "SIET College • First shift • 7:00 AM",
             "siet_college_afternoon" to "SIET College • First shift • 1:00 PM",
             "ahi_academy_morning" to "AHI Academy • Morning",
@@ -4663,6 +4665,8 @@ class MainActivity : ComponentActivity() {
         header.addView(space(6))
         header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
         root.addView(header)
+        // Re-apply safe-area padding after the driver screen is attached.
+        ViewCompat.requestApplyInsets(root)
 
         val driverIdentity = card()
         driverIdentity.addView(label("DRIVER WORKSPACE", 13f, gold, true))
