@@ -1773,7 +1773,7 @@ class MainActivity : ComponentActivity() {
             }
     }
 
-    private fun renderDutyManagement(customGroupDocs: List<com.google.firebase.firestore.DocumentSnapshot>) {
+    private fun renderDutyManagementLegacy(customGroupDocs: List<com.google.firebase.firestore.DocumentSnapshot>) {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Management"
         renderShell("ADMIN WORKSPACE", "Driver duty control and school / college schedules.", true)
