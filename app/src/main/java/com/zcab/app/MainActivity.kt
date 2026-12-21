@@ -708,6 +708,7 @@ class MainActivity : ComponentActivity() {
                     trips = composeTrips,
                     assignedDutyGroups = composeAssignedDutyGroups,
                     onRenderHomeDutyGroups = { container, driverWorkspace -> renderAssignedDutyGroups(container, onlyCurrentDriver = driverWorkspace, showHeading = false) },
+                    onRenderQuickStudentAssignment = { container -> renderQuickStudentAssignment(container) },
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
