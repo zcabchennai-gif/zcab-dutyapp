@@ -401,28 +401,7 @@ fun ZCabDutyDashboardScreen(
                 }
                 // Admin + Driver owner view: show the same live all-groups duty cards
                 // used by the assigned-duty screen, backed by the existing Firestore renderer.
-                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
-                    shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("ALL Z-CAB DUTY GROUPS", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabGreen,
-                            fontSize = 15.sp, fontWeight = FontWeight.Black)
-                        Text("Admin fleet view • all schedules and student journeys.",
-                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted,
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        AndroidView(
-                            factory = { context ->
-                                LinearLayout(context).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                    onRenderHomeDutyGroups(this, false)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp)
-                        )
-                    }
-                }
+
             }
 
             parentRole -> {
