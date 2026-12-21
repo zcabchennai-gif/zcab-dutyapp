@@ -151,6 +151,7 @@ service cloud.firestore {
           'shiftName', 'scheduleDays', 'scheduleTime',
           'groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt',
           'driverLat', 'driverLng', 'driverSpeedKmh', 'groupLocationUpdatedAt',
+          'liveShareActive', 'liveShareStartedAt', 'liveShareEndsAt',
           'updatedBy', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
@@ -177,7 +178,10 @@ service cloud.firestore {
           || (request.resource.data.driverLng is number && request.resource.data.driverLng >= -180 && request.resource.data.driverLng <= 180))
         && (!request.resource.data.keys().hasAny(['driverSpeedKmh'])
           || (request.resource.data.driverSpeedKmh is number && request.resource.data.driverSpeedKmh >= 0))
-        && (!request.resource.data.keys().hasAny(['groupLocationUpdatedAt']) || request.resource.data.groupLocationUpdatedAt is timestamp);
+        && (!request.resource.data.keys().hasAny(['groupLocationUpdatedAt']) || request.resource.data.groupLocationUpdatedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['liveShareActive']) || request.resource.data.liveShareActive is bool)
+        && (!request.resource.data.keys().hasAny(['liveShareStartedAt']) || request.resource.data.liveShareStartedAt is timestamp)
+        && (!request.resource.data.keys().hasAny(['liveShareEndsAt']) || request.resource.data.liveShareEndsAt is timestamp);
       allow delete: if isAdmin();
       allow update: if activeAccount()
         && isActiveDriver(request.auth.uid)
@@ -188,6 +192,13 @@ service cloud.firestore {
             && request.resource.data.groupTripUpdatedAt is timestamp
             && (!request.resource.data.groupTripActive || resource.data.enabled == true)
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['groupTripStartedAt']) || request.resource.data.groupTripStartedAt is timestamp))
+          ||
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liveShareActive', 'liveShareStartedAt', 'liveShareEndsAt', 'groupTripActive', 'groupTripStartedAt', 'groupTripUpdatedAt'])
+            && request.resource.data.liveShareActive is bool
+            && request.resource.data.liveShareStartedAt is timestamp
+            && request.resource.data.liveShareEndsAt is timestamp
+            && request.resource.data.groupTripActive is bool
+            && request.resource.data.groupTripUpdatedAt is timestamp)
           ||
           (resource.data.groupTripActive == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverLat', 'driverLng', 'driverSpeedKmh', 'groupLocationUpdatedAt'])
@@ -252,7 +263,10 @@ service cloud.firestore {
     // Immutable duty audit trail shared between Admin and assigned Drivers.
     match /dutyHistory/{eventId} {
       allow read: if isAdmin()
-        || (activeAccount() && resource.data.parentUid == request.auth.uid);
+        || (activeAccount() && resource.data.parentUid == request.auth.uid)
+        || (activeAccount() && isActiveDriver(request.auth.uid)
+          && resource.data.driverUid == request.auth.uid
+          && get(/databases/$(database)/documents/dutyGroupControls/$(resource.data.groupKey)).data.driverUid == request.auth.uid);
       allow create: if activeAccount()
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.groupKey is string
