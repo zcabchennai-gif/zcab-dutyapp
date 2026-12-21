@@ -163,61 +163,78 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        // Four-choice horizontal workspace switcher, sized for narrow phone screens.
+        // Approved Z-CAB Workspace navigation: compact horizontal four-segment bar.
         Surface(
-            color = if (isNightMode) Color(0xFF13231D) else Color(0xFFF0F3F8),
-            shape = RoundedCornerShape(50),
-            border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF)),
+            color = if (isNightMode) Color(0xFF18251F) else Color(0xFFF0F3F8),
+            shape = RoundedCornerShape(28.dp),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                if (isNightMode) Color(0xFF315342) else Color(0xFFE4EAF0)
+            ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val workspaceOptions = if (isAdmin) {
-                    listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
-                } else {
-                    listOf(if (parentRole) "PARENT" else "DRIVER")
-                }
-                workspaceOptions.forEach { tab ->
-                    val active = selectedWorkspace == tab
-                    Surface(
-                        color = if (active) ZCabGreen else Color.Transparent,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.weight(1f).heightIn(min = 58.dp).clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            when (tab) {
-                                "ADMIN_WORKPLACE" -> {
-                                    selectedWorkspace = tab
-                                    onManageDutyGroups()
-                                }
-                                "PARENT_APPROVALS" -> {
-                                    selectedWorkspace = tab
-                                    onOpenUserApprovals()
-                                }
-                                else -> selectedWorkspace = tab
-                            }
-                        }
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
+                Text(
+                    "Z-CAB WORKSPACE",
+                    color = if (isNightMode) Color(0xFF48C99A) else ZCabGreen,
+                    fontSize = 17.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val workspaceOptions = if (isAdmin) {
+                        listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
+                    } else {
+                        listOf(if (parentRole) "PARENT" else "DRIVER")
+                    }
+                    workspaceOptions.forEach { tab ->
+                        val active = selectedWorkspace == tab
+                        Surface(
+                            color = if (active) ZCabGreen else if (isNightMode) Color(0xFF26352E) else Color.White,
+                            shape = RoundedCornerShape(22.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 66.dp).clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 when (tab) {
-                                    "ADMIN_DRIVER" -> "ADMIN + DRIVER"
-                                    "ADMIN_WORKPLACE" -> "ADMIN WORKPLACE"
-                                    "PARENT_APPROVALS" -> "PARENT APPROVALS"
-                                    else -> tab
-                                },
-                                color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
-                                fontSize = 8.sp,
-                                lineHeight = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                maxLines = 2
-                            )
+                                    "ADMIN_WORKPLACE" -> {
+                                        selectedWorkspace = tab
+                                        onManageDutyGroups()
+                                    }
+                                    "PARENT_APPROVALS" -> {
+                                        selectedWorkspace = tab
+                                        onOpenUserApprovals()
+                                    }
+                                    else -> selectedWorkspace = tab
+                                }
+                            }
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    when (tab) {
+                                        "ADMIN_DRIVER" -> "ADMIN +\\nDRIVER"
+                                        "ADMIN_WORKPLACE" -> "ADMIN\\nWORKPLACE"
+                                        "PARENT_APPROVALS" -> "PARENT\\nAPPROVALS"
+                                        else -> tab
+                                    },
+                                    color = if (active) Color.White else if (isNightMode) Color(0xFFE4ECE7) else Color(0xFF344054),
+                                    fontSize = 8.sp,
+                                    lineHeight = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2
+                                )
+                            }
                         }
                     }
                 }
