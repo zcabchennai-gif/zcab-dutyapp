@@ -1630,7 +1630,7 @@ class MainActivity : ComponentActivity() {
 
         val groups = mutableListOf(
             Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30 AM"),
-            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL SECOND MORNING PICK-UP", "8:20 AM"),
+            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL SECOND MORNING PICK-UP", "SECOND MORNING PICK-UP • 8:20 AM"),
             Triple("siet_college_morning", "SIET-COLLEGE GROUP", "First shift • 7:00 AM"),
             Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift • 1:00 PM"),
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
@@ -1844,10 +1844,20 @@ class MainActivity : ComponentActivity() {
                     return@addSnapshotListener
                 }
                 if (doc == null || !doc.exists()) return@addSnapshotListener
-                val savedTime = when (key) {
+                val storedTime = when (key) {
                     "ahi_academy_afternoon" -> doc.getString("scheduleTime").orEmpty()
                     else -> defaultGroupTime.ifBlank { doc.getString("scheduleTime").orEmpty() }
                 }
+                val resetUnknownAhiTime = key == "ahi_academy_afternoon" && storedTime.trim().startsWith("09:10")
+                if (resetUnknownAhiTime) {
+                    groupRef.update(mapOf(
+                        "scheduleTime" to com.google.firebase.firestore.FieldValue.delete(),
+                        "enabled" to false,
+                        "groupTripActive" to false,
+                        "updatedAt" to Timestamp.now()
+                    ))
+                }
+                val savedTime = if (resetUnknownAhiTime) "" else storedTime
                 timeValue.tag = savedTime
                 timeValue.text = if (savedTime.isBlank()) "SET TIME" else runCatching {
                     SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
@@ -2331,6 +2341,9 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                     list.removeAllViews()
+                    val assignedGroupCount = assigned.count { it.second.getBoolean("enabled") == true && !it.second.getString("driverUid").isNullOrBlank() }
+                    list.addView(label("$assignedGroupCount assigned of 8 groups", 13f, Color.rgb(4, 120, 87), true))
+                    list.addView(space(6))
 
                     // Rounded vertical institution picker. Only the selected institution's shifts and roster are shown.
                     val institutionOptions = listOf(
