@@ -222,9 +222,9 @@ fun ZCabDutyDashboardScreen(
                             ) {
                                 Text(
                                     when (tab) {
-                                        "ADMIN_DRIVER" -> "ADMIN +\\nDRIVER"
-                                        "ADMIN_WORKPLACE" -> "ADMIN\\nWORKPLACE"
-                                        "PARENT_APPROVALS" -> "PARENT\\nAPPROVALS"
+                                        "ADMIN_DRIVER" -> "ADMIN +\nDRIVER"
+                                        "ADMIN_WORKPLACE" -> "ADMIN\nWORKPLACE"
+                                        "PARENT_APPROVALS" -> "PARENT\nAPPROVALS"
                                         else -> tab
                                     },
                                     color = if (active) Color.White else if (isNightMode) Color(0xFFE4ECE7) else Color(0xFF344054),
@@ -470,7 +470,7 @@ fun ZCabDutyDashboardScreen(
                 // workspace UID-filtered; it does not create a second data path.
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
-                        Text("ALL Z-CAB DUTY GROUPS", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabGreen,
+                        Text("ALL Z-CAB DUTY GROUPS", color = if (isNightMode) Color.White else ZCabGreen,
                             fontSize = 15.sp, fontWeight = FontWeight.Black)
                         Text("Admin fleet view • all schedules and student journeys",
                             color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp)
@@ -691,9 +691,8 @@ private fun ActionGrid(items: List<ActionItem>) {
         items.chunked(2).forEach { rowItems ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 rowItems.forEach { item ->
-                    ActionTile(item, Modifier.weight(1f))
+                    ActionTile(item, if (rowItems.size == 1) Modifier.fillMaxWidth() else Modifier.weight(1f))
                 }
-                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -731,8 +730,8 @@ private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
 private fun SectionTitle(title: String, subtitle: String) {
     val night = LocalZCabNightMode.current
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = if (night) Color(0xFFE6F2EC) else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
-        Text(subtitle, color = if (night) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = if (night) Color.White else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Text(subtitle, color = if (night) Color(0xFFD1E5DA) else ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
