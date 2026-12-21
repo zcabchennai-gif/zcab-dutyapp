@@ -258,7 +258,7 @@ service cloud.firestore {
         && request.resource.data.groupKey is string
         && request.resource.data.eventType is string
         && request.resource.data.eventAt is timestamp
-        && (isAdmin() || request.resource.data.driverUid == request.auth.uid);
+        && (isAdmin() || (isActiveDriver(request.auth.uid) && request.resource.data.driverUid == request.auth.uid && get(/databases/$(database)/documents/dutyGroupControls/$(request.resource.data.groupKey)).data.driverUid == request.auth.uid));
       allow update, delete: if isAdmin();
     }
 
