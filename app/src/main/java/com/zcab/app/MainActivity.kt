@@ -1857,7 +1857,7 @@ class MainActivity : ComponentActivity() {
                 val csv = buildString {
                     append("Duty Key,Group,Driver,Enabled\\n")
                     groups.forEach { (key, title, subtitle) ->
-                        val doc = snapshot.documents.firstOrNull { it.id == key }
+                        val doc = snapshot?.documents?.firstOrNull { it.id == key }
                         val values = listOf(key, title + " - " + subtitle, doc?.getString("driverName").orEmpty(), (doc?.getBoolean("enabled") == true).toString())
                         append(values.joinToString(",") { "\"" + it.replace("\"", "\"\"") + "\"" })
                         append("\\n")
@@ -2203,7 +2203,7 @@ class MainActivity : ComponentActivity() {
                 if (assigned.isEmpty()) {
                     list.removeAllViews()
                     list.addView(empty(if (onlyCurrentDriver) "No duties are assigned to this account yet. Ask Admin to assign a group using this same signed-in account." else "No duty groups have been created yet."))
-                    return@addOnSuccessListener
+                    return@addSnapshotListener
                 }
 
                 progressCollection.get().addOnSuccessListener { progressSnapshot ->
