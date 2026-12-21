@@ -2102,7 +2102,7 @@ class MainActivity : ComponentActivity() {
         adminWorkspaceListeners.add(db.collection("dutyGroupControls").addSnapshotListener { snapshot, error ->
             if (error != null) return@addSnapshotListener
             groups.forEach { (key, _, _) ->
-                val doc = snapshot.documents.firstOrNull { it.id == key }
+                val doc = snapshot?.documents?.firstOrNull { it.id == key }
                 institutionCards[key]?.tag = !doc?.getString("driverUid").isNullOrBlank()
             }
             refreshGroupVisibility()
