@@ -1828,7 +1828,10 @@ class MainActivity : ComponentActivity() {
                     return@addSnapshotListener
                 }
                 if (doc == null || !doc.exists()) return@addSnapshotListener
-                val savedTime = when (key) {\n                    "ahi_academy_afternoon" -> "" // Confirm the correct afternoon time instead of showing a misleading morning value.\n                    else -> defaultGroupTime.ifBlank { doc.getString("scheduleTime").orEmpty() }\n                }
+                val savedTime = when (key) {
+                    "ahi_academy_afternoon" -> "" // Confirm the correct afternoon time instead of showing a misleading morning value.
+                    else -> defaultGroupTime.ifBlank { doc.getString("scheduleTime").orEmpty() }
+                }
                 timeValue.tag = savedTime
                 timeValue.text = if (savedTime.isBlank()) "SET TIME" else runCatching {
                     SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
