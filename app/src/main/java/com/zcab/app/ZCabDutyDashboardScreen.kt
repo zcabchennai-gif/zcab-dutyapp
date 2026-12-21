@@ -163,18 +163,28 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        // Workspace navigation: an Admin account also has a Driver workspace on the same UID.
-        Surface(color = if (isNightMode) Color(0xFF13231D) else Color(0xFFF0F3F8),
-            shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                val workspaceOptions = if (isAdmin) listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS") else listOf(if (parentRole) "PARENT" else "DRIVER")
+        // Single vertical workspace switcher: four stacked destinations for Admin accounts.
+        Surface(
+            color = if (isNightMode) Color(0xFF13231D) else Color(0xFFF0F3F8),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val workspaceOptions = if (isAdmin) {
+                    listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
+                } else {
+                    listOf(if (parentRole) "PARENT" else "DRIVER")
+                }
                 workspaceOptions.forEach { tab ->
                     val active = selectedWorkspace == tab
                     Surface(
                         color = if (active) ZCabGreen else Color.Transparent,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.weight(1f).clickable {
+                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             when (tab) {
                                 "ADMIN_WORKPLACE" -> {
@@ -189,19 +199,23 @@ fun ZCabDutyDashboardScreen(
                             }
                         }
                     ) {
-                        Text(
-                            when (tab) {
-                                "ADMIN_DRIVER" -> "ADMIN + DRIVER"
-                                "ADMIN_WORKPLACE" -> "ADMIN WORKPLACE"
-                                "PARENT_APPROVALS" -> "PARENT APPROVALS"
-                                else -> tab
-                            },
-                            color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
-                            fontSize = if (tab == "ADMIN_WORKPLACE" || tab == "ADMIN_DRIVER" || tab == "PARENT_APPROVALS") 8.sp else 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 12.dp)
-                        )
+                        Box(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                when (tab) {
+                                    "ADMIN_DRIVER" -> "ADMIN + DRIVER"
+                                    "ADMIN_WORKPLACE" -> "ADMIN WORKPLACE"
+                                    "PARENT_APPROVALS" -> "PARENT REGISTRATIONS / APPROVALS"
+                                    else -> tab
+                                },
+                                color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
