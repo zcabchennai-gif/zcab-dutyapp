@@ -35,3 +35,17 @@
 ## Current upgrade note
 - Owner Home now includes the live Admin fleet duty-group renderer below the student-management shortcut.
 - The student shortcut opens the existing All Groups & Students screen. It is not yet a dedicated inline multi-select student assignment wizard; do not describe it as one until that workflow is implemented and tested.
+
+
+## About screen upgrade
+- Keep the About entry in the secure account footer.
+- Show app name, version, build number and package identifier.
+- Explain one approved account can use both Admin and Driver workspaces without changing role.
+- Explain Admin fleet and roster responsibilities separately from Driver assigned-duty access.
+- Explain Firebase account/duty data and when live location is shared.
+- Include a short privacy reminder and support directions.
+- Provide a clear Back to Z-CAB Home action.
+- Do not expose credentials, private student records or sensitive account details on About.
+
+## Validation note
+The About screen content has been expanded in the app source. The full inline three-step student multi-select wizard remains a separate implementation item; the current home shortcut opens the existing group/student management screen. Do not claim that the target screenshot's full wizard is complete until implemented and tested.
