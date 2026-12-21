@@ -3698,19 +3698,35 @@ class MainActivity : ComponentActivity() {
         }
 
         val details = card()
-        details.addView(label("Z-CAB DUTY", 19f, gold, true))
-        details.addView(space(6))
+        details.addView(label("Z-CAB", 22f, gold, true))
+        details.addView(label("SCHOOL • COLLEGE • PASSENGER TRANSPORT", 11f, Color.rgb(69, 107, 87), true))
+        details.addView(space(8))
         details.addView(label("Version $versionName  •  Build $versionCode", 14f, ink, true))
-        details.addView(label("Package: $packageName", 12f, Color.rgb(69, 107, 87)))
+        details.addView(label("Package: $packageName", 11f, Color.rgb(69, 107, 87)))
+        details.addView(space(14))
+
+        details.addView(label("ONE ACCOUNT • TWO WORKSPACES", 13f, gold, true))
+        details.addView(label("The same approved account can use Admin and Driver workspaces. Your account role and permissions are preserved when switching workspaces.", 13f, ink))
         details.addView(space(12))
-        details.addView(label("ONE ACCOUNT • ROLE-BASED WORKSPACES", 13f, gold, true))
-        details.addView(label("Admin and Driver workspaces can be used by the same approved account. Access to duties and student information follows the account's assigned permissions.", 13f, ink))
+
+        details.addView(label("ADMIN WORKSPACE", 13f, gold, true))
+        details.addView(label("Manage institutions, duty groups, approved drivers, student rosters, assignments and daily transport operations.", 13f, ink))
         details.addView(space(10))
-        details.addView(label("DATA & LOCATION", 13f, gold, true))
-        details.addView(label("Z-CAB uses Firebase Authentication and Cloud Firestore for account and duty data. Live vehicle location is shared only when the driver starts the relevant GPS duty and grants Android location permission.", 13f, ink))
+
+        details.addView(label("DRIVER WORKSPACE", 13f, gold, true))
+        details.addView(label("View only duties assigned to your signed-in driver account, update pickup and drop progress, and manage attendance where enabled.", 13f, ink))
         details.addView(space(10))
+
+        details.addView(label("LIVE LOCATION & DATA", 13f, gold, true))
+        details.addView(label("Z-CAB uses Firebase Authentication and Cloud Firestore for account and duty data. Live vehicle location is shared only when a driver starts the relevant duty and grants Android location permission.", 13f, ink))
+        details.addView(space(10))
+
+        details.addView(label("YOUR PRIVACY", 13f, gold, true))
+        details.addView(label("Student and transport information is shown according to your account permissions. Keep your sign-in details private and sign out on shared devices.", 13f, ink))
+        details.addView(space(10))
+
         details.addView(label("SUPPORT", 13f, gold, true))
-        details.addView(label("Use the Call or WhatsApp support options on the Home screen for assistance.", 13f, ink))
+        details.addView(label("For help, use the Call or WhatsApp support options available on the Z-CAB Home screen.", 13f, ink))
         body.addView(details)
         body.addView(space(12))
         body.addView(dutyOutlineButton("⌂  BACK TO Z-CAB HOME") { renderHome() })
