@@ -894,7 +894,7 @@ class MainActivity : ComponentActivity() {
                                     "reminderEnabled" to true, "updatedAt" to Timestamp.now()
                                 )
                                 if (shiftTime.isNotBlank() && student.getString("reminderTime").isNullOrBlank()) updates["reminderTime"] = shiftTime
-                                if (shiftTime.isNotBlank() && student.getString("pickupTime").isNullOrBlank()) updates["pickupTime"] = if (shiftTime == "07:30") "07:30 AM" else "03:15 PM"
+                                if (shiftTime.isNotBlank() && student.getString("pickupTime").isNullOrBlank()) updates["pickupTime"] = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(SimpleDateFormat("HH:mm", Locale.US).parse(shiftTime)!!)
                                 batch.update(student.reference, updates)
                             }
                             val finish: () -> Unit = {
