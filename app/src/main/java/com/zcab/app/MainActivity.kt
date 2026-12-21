@@ -1515,6 +1515,22 @@ class MainActivity : ComponentActivity() {
     ) {
         val uid = auth.currentUser?.uid ?: return
         ref.get().addOnSuccessListener { saved ->
+            if (enabled && (driver?.uid ?: saved.getString("driverUid").orEmpty()).isBlank()) {
+                control.setOnCheckedChangeListener(null)
+                control.isChecked = false
+                control.text = "DUTY GROUP OFF"
+                control.setOnCheckedChangeListener { _, next -> saveDutyGroupControl(ref, groupKey, groupTitle, next, driver, control, assigned) }
+                toast("Please pick an approved driver first.")
+                return@addOnSuccessListener
+            }
+            if (enabled && saved.getString("scheduleTime").isNullOrBlank()) {
+                control.setOnCheckedChangeListener(null)
+                control.isChecked = false
+                control.text = "DUTY GROUP OFF"
+                control.setOnCheckedChangeListener { _, next -> saveDutyGroupControl(ref, groupKey, groupTitle, next, driver, control, assigned) }
+                toast("Please set the duty time first.")
+                return@addOnSuccessListener
+            }
             val savedTitle = saved.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: groupTitle
             val payload = hashMapOf<String, Any>(
                 "dutyKey" to groupKey,
@@ -1569,8 +1585,8 @@ class MainActivity : ComponentActivity() {
             }
             val groupRef = db.collection("dutyGroupControls").document(key)
             val assignment = hashMapOf<String, Any>(
-                "dutyKey" to key, "dutyTitle" to (if (key.startsWith("anjuman_school")) "Anjuman School Group" else if (key.startsWith("siet_college")) "SIET College Group" else "AHI Academy Group"),
-                "driverUid" to driver.uid, "driverName" to driver.display(), "enabled" to true,
+                "dutyKey" to key, "dutyTitle" to (when { key.startsWith("anjuman_school") -> "Anjuman School Group"; key.startsWith("siet_college") -> "SIET College Group"; key.startsWith("ahi_academy") -> "AHI Academy for Women Group"; key.startsWith("al_hira_model_school") -> "Al Hira Model School Group"; else -> title }),
+                "driverUid" to driver.uid, "driverName" to driver.display(), "enabled" to scheduleTime.isNotBlank(),
                 "shiftName" to shift, "scheduleDays" to "EVERY_DAY", "groupTripActive" to false,
                 "groupTripUpdatedAt" to now, "updatedBy" to actorUid, "updatedAt" to now
             )
