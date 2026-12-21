@@ -163,16 +163,17 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        // Single vertical workspace switcher: four stacked destinations for Admin accounts.
+        // Four-choice horizontal workspace switcher, sized for narrow phone screens.
         Surface(
             color = if (isNightMode) Color(0xFF13231D) else Color(0xFFF0F3F8),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(50),
             border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                Modifier.fillMaxWidth().padding(5.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                Modifier.fillMaxWidth().padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 val workspaceOptions = if (isAdmin) {
                     listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
@@ -183,8 +184,8 @@ fun ZCabDutyDashboardScreen(
                     val active = selectedWorkspace == tab
                     Surface(
                         color = if (active) ZCabGreen else Color.Transparent,
-                        shape = RoundedCornerShape(13.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).heightIn(min = 58.dp).clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             when (tab) {
                                 "ADMIN_WORKPLACE" -> {
@@ -200,20 +201,22 @@ fun ZCabDutyDashboardScreen(
                         }
                     ) {
                         Box(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 when (tab) {
                                     "ADMIN_DRIVER" -> "ADMIN + DRIVER"
                                     "ADMIN_WORKPLACE" -> "ADMIN WORKPLACE"
-                                    "PARENT_APPROVALS" -> "PARENT REGISTRATIONS / APPROVALS"
+                                    "PARENT_APPROVALS" -> "PARENT APPROVALS"
                                     else -> tab
                                 },
                                 color = if (active) Color.White else if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF475569),
-                                fontSize = 11.sp,
+                                fontSize = 8.sp,
+                                lineHeight = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 2
                             )
                         }
                     }
