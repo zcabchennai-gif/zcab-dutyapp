@@ -439,8 +439,19 @@ fun ZCabDutyDashboardScreen(
                         ActionButton("+ OPEN STUDENT ASSIGNMENT", onManageDutyGroups, Modifier.fillMaxWidth())
                     }
                 }
-                // Admin + Driver owner view: show the same live all-groups duty cards
-                // used by the assigned-duty screen, backed by the existing Firestore renderer.
+                // Full Admin fleet list belongs on Owner Home, below the quick assignment entry.
+                // This reuses the existing Firestore-backed roster renderer and keeps the Driver
+                // workspace UID-filtered; it does not create a second data path.
+                SectionTitle("ALL Z-CAB DUTY GROUPS", "Admin fleet view • all schedules and student journeys")
+                AndroidView(
+                    factory = { context ->
+                        android.widget.LinearLayout(context).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            onRenderHomeDutyGroups(this, false)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
             }
 
