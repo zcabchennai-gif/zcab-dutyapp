@@ -1754,7 +1754,7 @@ class MainActivity : ComponentActivity() {
                     val end = Timestamp(Date(System.currentTimeMillis() + 60L * 60L * 1000L))
                     db.collection("dutyGroupControls").document(key).update(mapOf(
                         "liveShareActive" to true, "liveShareStartedAt" to Timestamp.now(), "liveShareEndsAt" to end,
-                        "updatedAt" to Timestamp.now()
+                        "groupTripActive" to true, "groupTripUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()
                     )).addOnSuccessListener {
                         requestGroupGpsForDuty(key, schoolName)
                         logDutyHistory(key, "LIVE_LOCATION_STARTED", status = "Live location shared for 1 hour.")
@@ -1769,27 +1769,32 @@ class MainActivity : ComponentActivity() {
         body.addView(label("STUDENTS IN THIS GROUP", 15f, ink, true))
         val studentColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(studentColumn)
-        if (canPost) body.addView(dutyOutlineButton("+ ADD STUDENT TO GROUP") {
+        if (currentRole == "admin") body.addView(dutyOutlineButton("+ ADD STUDENT TO GROUP") {
             val first = keys.firstOrNull() ?: return@dutyOutlineButton
             renderDutyGroup(first, schoolName)
         }, LinearLayout.LayoutParams(-1, dp(48)))
+        val studentSnapshots = mutableMapOf<String, List<com.google.firebase.firestore.DocumentSnapshot>>()
+        fun refreshSchoolStudents() {
+            studentColumn.removeAllViews()
+            keys.forEach { key ->
+                val shift = if (key.endsWith("_morning")) "Morning" else "Afternoon"
+                studentSnapshots[key].orEmpty().forEach { student ->
+                    val row = card()
+                    row.addView(label(student.getString("studentName").orEmpty(), 14f, ink, true))
+                    row.addView(label("$shift • Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Not set" } +
+                        " • Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Not set" }, 11f, Color.rgb(69, 107, 87)))
+                    row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + student.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
+                    studentColumn.addView(row); studentColumn.addView(space(5))
+                }
+            }
+            if (studentSnapshots.values.all { it.isEmpty() }) studentColumn.addView(empty("No students in this group yet."))
+        }
         keys.forEach { key ->
-            val shift = if (key.endsWith("_morning")) "Morning" else "Afternoon"
             adminWorkspaceListeners.add(db.collection("dutyGroupControls").document(key).collection("students")
                 .addSnapshotListener { roster, err ->
                     if (err != null) return@addSnapshotListener
-                    studentColumn.removeAllViews()
-                    keys.forEach { k ->
-                        val snapshotDocs = if (k == key) roster?.documents.orEmpty() else emptyList()
-                        snapshotDocs.forEach { student ->
-                            val row = card()
-                            row.addView(label(student.getString("studentName").orEmpty(), 14f, ink, true))
-                            row.addView(label("$shift • Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Not set" } +
-                                " • Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Not set" }, 11f, Color.rgb(69, 107, 87)))
-                            row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + student.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
-                            studentColumn.addView(row); studentColumn.addView(space(5))
-                        }
-                    }
+                    studentSnapshots[key] = roster?.documents.orEmpty()
+                    refreshSchoolStudents()
                 })
         }
         body.addView(space(10))
@@ -1808,6 +1813,10 @@ class MainActivity : ComponentActivity() {
                 logDutyHistory(key, "LIVE_LOCATION_STOPPED", status = "Live location sharing stopped.")
             }
         })
+        liveCard.setOnClickListener {
+            val active = groupDocs.values.firstOrNull { it.getBoolean("groupTripActive") == true } ?: groupDocs.values.firstOrNull()
+            if (active == null) toast("Live vehicle is not ready yet.") else showLiveVehicleMap(schoolName, active.reference)
+        }
         body.addView(liveCard)
         body.addView(dutyOutlineButton("OPEN LIVE VEHICLE MAP") {
             val active = groupDocs.values.firstOrNull { it.getBoolean("groupTripActive") == true } ?: groupDocs.values.firstOrNull()
