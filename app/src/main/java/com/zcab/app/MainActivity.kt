@@ -2289,7 +2289,7 @@ class MainActivity : ComponentActivity() {
                     .distinctBy { it.first }
                 if (assigned.isEmpty()) {
                     list.removeAllViews()
-                    list.addView(empty(if (onlyCurrentDriver) "No duties are assigned to this account yet. Ask Admin to assign a group using this same signed-in account." else "No duty groups have been created yet."))
+                    list.addView(empty(if (onlyCurrentDriver) "No duties are assigned to this account yet. Ask Admin to assign a school group to your account." else "No duty groups have been created yet."))
                     return@addSnapshotListener
                 }
 
@@ -3181,7 +3181,7 @@ class MainActivity : ComponentActivity() {
             body.addView(it)
             body.addView(space(8))
         }
-        body.addView(label("Select approved accounts by name. Their Firebase UIDs are saved automatically.", 11f, Color.rgb(69, 107, 87)))
+        body.addView(label("Choose an approved driver by name. The app saves the choice automatically.", 11f, Color.rgb(69, 107, 87)))
         body.addView(space(8))
         val save = button("SAVE CLOUD TRIP")
         save.setOnClickListener {
@@ -4926,7 +4926,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         completed -> item.addView(label("TRIP COMPLETED • GPS SHARING STOPPED", 12f, gold, true))
                         trackingFlag && isFresh -> item.addView(label("GPS LIVE • ${"%.1f".format(Locale.ENGLISH, speed)} km/h", 13f, gold, true))
-                        lat != null && lng != null -> item.addView(label("LAST KNOWN LOCATION • SIGNAL STALE", 12f, Color.rgb(69, 107, 87), true))
+                        lat != null && lng != null -> item.addView(label("Driver is off duty. Live location appears once the trip starts.", 12f, Color.rgb(69, 107, 87), true))
                         else -> item.addView(label("Waiting for driver GPS signal…", 12f, Color.rgb(69, 107, 87)))
                     }
                     if (locationTime != null) item.addView(label("Last GPS update: ${formatIst(locationTime)}", 11f, Color.rgb(69, 107, 87)))
