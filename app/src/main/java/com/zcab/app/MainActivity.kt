@@ -1971,9 +1971,10 @@ class MainActivity : ComponentActivity() {
                     list.addView(pickerCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
                     val completedCount = ordered.count { progress[it.first]?.getBoolean("completed") == true }
                     if (onlyCurrentDriver && completedCount > 0) {
-                        val completedToggle = dutyOutlineButton("VIEW COMPLETED DUTIES • $completedCount") {
+                        lateinit var completedToggle: Button
+                        completedToggle = dutyOutlineButton("VIEW COMPLETED DUTIES • $completedCount") {
                             showCompletedDuties = !showCompletedDuties
-                            it.text = if (showCompletedDuties) "HIDE COMPLETED DUTIES" else "VIEW COMPLETED DUTIES • $completedCount"
+                            completedToggle.text = if (showCompletedDuties) "HIDE COMPLETED DUTIES" else "VIEW COMPLETED DUTIES • $completedCount"
                             refreshInstitutionPicker()
                         }
                         list.addView(completedToggle, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
