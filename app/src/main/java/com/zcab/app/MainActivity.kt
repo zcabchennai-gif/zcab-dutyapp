@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun startGroupGpsService(groupKey: String, groupTitle: String) {
         val ref = db.collection("dutyGroupControls").document(groupKey)
-        ref.update(mapOf("groupTripActive" to true, "groupTripStartedAt" to Timestamp.now(), "groupTripUpdatedAt" to Timestamp.now()))
+        ref.update(mapOf("groupTripActive" to true, "groupTripStartedAt" to Timestamp.now(), "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()))
             .addOnSuccessListener {
                 val intent = Intent(this, LocationTrackingService::class.java).apply {
                     action = LocationTrackingService.ACTION_START_GROUP
@@ -183,7 +183,7 @@ class MainActivity : ComponentActivity() {
 
     private fun stopGroupGpsSharing(groupKey: String) {
         val uid = auth.currentUser?.uid ?: return
-        db.collection("dutyGroupControls").document(groupKey).update(mapOf("groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now()))
+        db.collection("dutyGroupControls").document(groupKey).update(mapOf("groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()))
             .addOnSuccessListener {
                 db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get().addOnSuccessListener { groups ->
                     val anotherActive = groups.documents.any { it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true }
@@ -1807,7 +1807,7 @@ class MainActivity : ComponentActivity() {
             keys.forEach { key ->
                 db.collection("dutyGroupControls").document(key).update(mapOf(
                     "liveShareActive" to false, "groupTripActive" to false,
-                    "groupTripUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()
+                    "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
                 ))
                 stopGroupGpsSharing(key)
                 logDutyHistory(key, "LIVE_LOCATION_STOPPED", status = "Live location sharing stopped.")
