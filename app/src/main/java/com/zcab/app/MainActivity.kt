@@ -807,17 +807,19 @@ class MainActivity : ComponentActivity() {
         groupStudentsListener = null
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Group"
-        val fallbackGroupTitle = groupTitle.takeIf {
-            it.isNotBlank() && !it.equals("GROUP duty --", ignoreCase = true) &&
-                !it.equals("GROUP DUTY --", ignoreCase = true) && !it.contains(" --")
-        } ?: run {
-            val shift = if (groupKey.endsWith("_morning")) "Morning" else if (groupKey.endsWith("_afternoon")) "Afternoon" else "Duty"
-            val institution = groupKey.removePrefix("custom_")
-                .removeSuffix("_morning").removeSuffix("_afternoon")
-                .split('_').filter { it.isNotBlank() }
-                .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase(Locale.getDefault()) } }
-            (institution.ifBlank { "School / College" }) + " • " + shift
+        val institutionFromKey = groupKey.removePrefix("custom_")
+            .removeSuffix("_morning").removeSuffix("_afternoon")
+            .split('_').filter { it.isNotBlank() }
+            .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase(Locale.getDefault()) } }
+        fun cleanGroupName(raw: String): String {
+            val cleaned = raw
+                .replace(Regex("""\\s*[•|/-]?\\s*\\d{1,2}:\\d{2}\\s*(AM|PM|am|pm)?\\s*$"""), "")
+                .replace(Regex("""\\s*[•|/-]?\\s*\\d{1,2}\\s*(AM|PM|am|pm)\\s*$"""), "")
+                .trim(' ', '•', '|', '-', '/')
+            return cleaned.takeIf { it.isNotBlank() && !it.equals("GROUP duty --", true) &&
+                !it.equals("GROUP DUTY --", true) && !it.contains(" --") } ?: institutionFromKey
         }
+        val fallbackGroupTitle = cleanGroupName(groupTitle.substringBefore(" •"))
         renderShell(fallbackGroupTitle, "Driver assigned group • maximum 10 students • pickup and drop schedule", true)
         body.addView(dutyOutlineButton("← HOME • BACK TO Z-CAB DASHBOARD") {
             groupStudentsListener?.remove()
@@ -830,16 +832,19 @@ class MainActivity : ComponentActivity() {
         body.addView(label("EDIT GROUP NAME", 13f, gold, true))
         val groupName = input("Enter or edit group name").apply { setText(fallbackGroupTitle) }
         groupRef.get().addOnSuccessListener { saved ->
-            val institution = saved.getString("institutionName").orEmpty()
-            val savedTitle = saved.getString("dutyTitle").orEmpty()
+            val institution = saved.getString("institutionName").orEmpty().trim()
+            val savedTitle = saved.getString("dutyTitle").orEmpty().trim()
             val resolvedTitle = when {
-                institution.isNotBlank() && saved.getBoolean("customInstitution") == true ->
-                    institution.uppercase(Locale.getDefault()) + " GROUP"
-                savedTitle.isNotBlank() && !savedTitle.equals("GROUP duty --", true) &&
-                    !savedTitle.contains(" --") -> savedTitle
+                institution.isNotBlank() -> institution.uppercase(Locale.getDefault()) + " GROUP"
+                savedTitle.isNotBlank() -> cleanGroupName(savedTitle)
                 else -> fallbackGroupTitle
             }
             groupName.setText(resolvedTitle)
+            if (savedTitle.isNotBlank() && savedTitle != resolvedTitle &&
+                Regex("""\\d{1,2}:\\d{2}\\s*(AM|PM|am|pm)?\\s*$""").containsMatchIn(savedTitle)) {
+                groupRef.set(mapOf("dutyTitle" to resolvedTitle, "updatedAt" to Timestamp.now()),
+                    com.google.firebase.firestore.SetOptions.merge())
+            }
         }
         body.addView(groupName)
         body.addView(space(5))
@@ -1461,7 +1466,7 @@ class MainActivity : ComponentActivity() {
                 }
             }.addOnFailureListener { e -> toast("Group settings failed: " + e.localizedMessage) }
 
-            val manage = dutyOutlineButton("MANAGE " + subtitle.substringBefore(" •").uppercase() + " STUDENTS") { renderDutyGroup(key, title + " • " + subtitle) }
+            val manage = dutyOutlineButton("MANAGE " + subtitle.substringBefore(" •").uppercase() + " STUDENTS") { renderDutyGroup(key, title) }
             manage.text = "MANAGE STUDENTS • " + subtitle.substringBefore(" •").uppercase()
             groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(48)))
 
