@@ -1,0 +1,37 @@
+# Z-CAB Owner Home + Admin / Driver Screenshot Reference
+
+## Source screenshots
+- Baseline screenshot: the supplied narrow dark-mode Z-CAB home screen.
+- Target screenshot: the supplied light emerald glassmorphism Z-CAB owner home screen.
+- The target screenshot is the visual source of truth for this upgrade. Example names, counts, phone numbers and duty details in the screenshot are illustrative only and must never be hardcoded as production records.
+
+## Required screen order
+1. Compact Z-CAB brand header with account greeting, Admin indicator and Light/Night toggle.
+2. Workspace switcher with Driver, Admin and Assign Duties actions. Admin and Driver must remain available to the same approved owner account without changing Firebase role or creating a second login.
+3. Owner Home heading and short fleet summary.
+4. Today at a Glance cards: Duty Groups, Active and Pending. Values must come from live app state.
+5. My Driver Duty card: Driver ID, current duty status, Start Duty, End Duty and today's schedule action.
+6. Easy Assign Students panel:
+   - Step 1: choose target duty group and shift.
+   - Step 2: find/select students and show selected count.
+   - Step 3: confirm assignment.
+   - Use existing group/student data and safe Firestore operations; do not invent or hardcode sample students.
+   - Where a multi-select assignment flow is not implemented, route to the existing group/student management screen and label the action honestly.
+7. All Z-CAB Duty Groups on Owner Home. Render all six existing school/college shift groups using the current Firestore-backed Admin fleet renderer.
+8. Duty cards show group/shift, assigned driver, student roster and count, pickup/drop-off details, progress/status, attendance and existing student actions. Keep completed duties visually distinct and preserve existing completion behavior.
+9. Bottom navigation: Home, Driver and Student Duty.
+10. Secure account footer with About and Sign Out.
+
+## Behavior and security
+- Admin fleet view is fleet-wide.
+- Driver view must remain filtered by the signed-in Firebase UID.
+- Owner's Admin role and permissions must remain intact when opening Driver workspace.
+- Preserve Firebase Authentication, existing Firestore schema/rules, GPS tracking, attendance, duty history and trip lifecycle.
+- Do not create duplicate duty cards or duplicate student records.
+- Do not show demo screenshot values as live data.
+- Preserve About navigation and Sign Out.
+- Keep PR #34 Draft and unmerged until owner installs and tests the APK on Infinix GT 30 Pro / Android 16 and explicitly approves.
+
+## Current upgrade note
+- Owner Home now includes the live Admin fleet duty-group renderer below the student-management shortcut.
+- The student shortcut opens the existing All Groups & Students screen. It is not yet a dedicated inline multi-select student assignment wizard; do not describe it as one until that workflow is implemented and tested.
