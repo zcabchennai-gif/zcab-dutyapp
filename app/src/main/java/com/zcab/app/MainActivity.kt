@@ -460,7 +460,7 @@ class MainActivity : ComponentActivity() {
                         "DRIVER" -> renderDriver()
                         "ADMIN_DRIVER" -> renderHome()
                         "ADMIN_WORKPLACE" -> renderDutyManagement()
-                        "PARENT_APPROVALS" -> renderUserApprovals()
+                        "PARENT_CHECK" -> renderParentCheck()
                     }
                 }
             }
@@ -534,7 +534,7 @@ class MainActivity : ComponentActivity() {
                 "Driver" -> "DRIVER"
                 "Dashboard", "Duty Group", "Admin" -> "ADMIN_DRIVER"
                 "Duty Management", "All groups & students", "All Groups & Students", "Assigned Driver Groups", "Student Groups" -> "ADMIN_WORKPLACE"
-                "User Approvals", "Booking Approvals" -> "PARENT_APPROVALS"
+                "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_CHECK"
                 else -> "ADMIN_DRIVER"
             }
             addWorkspaceSwitcher(heading, activeWorkspace)
@@ -813,7 +813,7 @@ class MainActivity : ComponentActivity() {
                     onOpenAssignedDutyGroups = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
-                    onOpenUserApprovals = { renderUserApprovals() },
+                    onOpenUserApprovals = { renderParentCheck() },
                     onManageDutyGroups = { renderDutyManagement() },
                     onOpenAllGroupsStudents = { renderAllGroupsAndStudents() },
                     onAllTrips = {
@@ -3480,6 +3480,137 @@ class MainActivity : ComponentActivity() {
                 container.removeAllViews()
                 container.addView(empty("Unable to load booking requests: ${error.localizedMessage}"))
             }
+    }
+
+    private fun renderParentCheck() {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        currentWorkspace = "Parent Check"
+        approvalsListener?.remove()
+        renderShell("PARENT CHECK", "A safe, read-only preview of one parent's transport screen.", true)
+
+        val lockStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(255, 247, 219))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(245, 190, 75))
+            }
+        }
+        lockStrip.addView(label("🔒  VIEW ONLY — Checking Parent Screen", 13f, Color.rgb(130, 75, 0), true))
+        body.addView(lockStrip)
+        body.addView(space(10))
+        body.addView(button("ACCOUNT APPROVALS • PARENTS / STUDENTS / DRIVERS").apply {
+            setOnClickListener { renderUserApprovals() }
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(10))
+        body.addView(label("CHOOSE ONE PARENT ACCOUNT", 13f, gold, true))
+        val chooseParent = dutyOutlineButton("SELECT PARENT") { }
+        body.addView(chooseParent, LinearLayout.LayoutParams(-1, dp(48)))
+        val preview = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(preview)
+        val back = dutyOutlineButton("SWITCH BACK TO ADMIN") {
+            val savedGroup = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE)
+                .getString("parent_check_return_group", null)
+            if (!savedGroup.isNullOrBlank()) {
+                val title = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE)
+                    .getString("parent_check_return_title", "Selected duty group") ?: "Selected duty group"
+                renderDutyGroup(savedGroup, title)
+            } else renderDutyManagement()
+        }
+        body.addView(space(10))
+        body.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+
+        db.collection("users").whereEqualTo("role", "parent").get()
+            .addOnSuccessListener { snapshot ->
+                val parents = snapshot.documents.filter {
+                    it.getBoolean("accountDisabled") != true && it.getBoolean("accountEnabled") != false
+                }.sortedBy { it.getString("displayName") ?: it.getString("email") ?: it.id }
+                if (parents.isEmpty()) {
+                    chooseParent.text = "NO ACTIVE PARENT ACCOUNTS"
+                    chooseParent.isEnabled = false
+                    return@addOnSuccessListener
+                }
+                val names = parents.map { doc ->
+                    val name = doc.getString("displayName") ?: "Parent"
+                    val email = doc.getString("email").orEmpty()
+                    val isTest = (name + " " + email).contains("test", true)
+                    (if (isTest) "TEST ACCOUNT • " else "REAL PARENT • ") + name + " • " + email
+                }
+                chooseParent.text = "SELECT PARENT ACCOUNT"
+                chooseParent.setOnClickListener {
+                    AlertDialog.Builder(this)
+                        .setTitle("Choose one parent")
+                        .setItems(names.toTypedArray()) { _, index ->
+                            val parent = parents[index]
+                            val parentName = parent.getString("displayName") ?: "Parent"
+                            val parentEmail = parent.getString("email").orEmpty()
+                            chooseParent.text = "$parentName • $parentEmail"
+                            preview.removeAllViews()
+                            preview.addView(label("PARENT: $parentName", 14f, gold, true))
+                            preview.addView(label(parentEmail, 11f, Color.rgb(65, 85, 75)))
+                            preview.addView(space(8))
+                            preview.addView(label("LOADING ONE CHILD…", 12f, Color.rgb(130, 75, 0), true))
+                            db.collectionGroup("students").whereEqualTo("parentUid", parent.id).get()
+                                .addOnSuccessListener { children ->
+                                    preview.removeAllViews()
+                                    val child = children.documents
+                                        .filter { it.getBoolean("active") != false }
+                                        .sortedBy { it.getString("studentName") ?: "" }
+                                        .firstOrNull()
+                                    if (child == null) {
+                                        preview.addView(empty("No active child is linked to this parent account."))
+                                    } else {
+                                        val groupRef = child.reference.parent.parent
+                                        if (groupRef == null) {
+                                            preview.addView(empty("The child's duty group could not be found."))
+                                        } else {
+                                            groupRef.get().addOnSuccessListener { group ->
+                                                if (!group.exists()) {
+                                                    preview.addView(empty("The child's duty group is unavailable."))
+                                                    return@addOnSuccessListener
+                                                }
+                                                val panel = card()
+                                                panel.addView(label("PARENT VIEW • ONE CHILD ONLY", 12f, gold, true))
+                                                panel.addView(label(child.getString("studentName") ?: "Child", 19f, ink, true))
+                                                panel.addView(label(group.getString("dutyTitle") ?: group.id, 13f, Color.rgb(6, 100, 65), true))
+                                                panel.addView(label("Assigned driver: " + (group.getString("driverName") ?: "Not assigned"), 12f, Color.rgb(30, 60, 45), true))
+                                                val pickup = child.getString("pickupTime").orEmpty().ifBlank { group.getString("scheduleTime").orEmpty() }
+                                                val drop = child.getString("dropTime").orEmpty()
+                                                panel.addView(label("Pickup: " + displayIndiaTime(pickup), 13f, ink, true))
+                                                panel.addView(label("Drop: " + displayIndiaTime(drop), 13f, ink, true))
+                                                panel.addView(label("Pickup status: " + (child.getString("pickupStatus") ?: "Waiting"), 12f, ink))
+                                                panel.addView(label("Drop status: " + (child.getString("dropStatus") ?: "Waiting"), 12f, ink))
+                                                panel.addView(label("VIEW ONLY • No changes can be made here.", 11f, Color.rgb(130, 75, 0), true))
+                                                preview.addView(panel)
+                                            }.addOnFailureListener { error ->
+                                                preview.removeAllViews()
+                                                preview.addView(empty("Could not load the child's group: " + error.localizedMessage))
+                                            }
+                                        }
+                                    }
+                                }.addOnFailureListener { error ->
+                                    preview.removeAllViews()
+                                    preview.addView(empty("Could not load parent information: " + error.localizedMessage))
+                                }
+                        }.show()
+                }
+            }.addOnFailureListener { error ->
+                chooseParent.text = "PARENT LIST UNAVAILABLE"
+                toast("Could not load parent accounts: " + error.localizedMessage)
+            }
+    }
+
+    private fun displayIndiaTime(value: String): String {
+        val raw = value.trim()
+        if (raw.isBlank()) return "Not set"
+        val patterns = listOf("HH:mm", "H:mm", "hh:mm a", "h:mm a")
+        for (pattern in patterns) {
+            val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).parse(raw) }.getOrNull()
+            if (parsed != null) return SimpleDateFormat("hh:mm a", Locale.US).format(parsed)
+        }
+        return raw
     }
 
     private fun renderUserApprovals() {
