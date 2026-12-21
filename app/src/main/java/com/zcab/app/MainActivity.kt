@@ -535,7 +535,7 @@ class MainActivity : ComponentActivity() {
                 "Driver" -> "DRIVER"
                 "Dashboard", "Duty Group", "Admin" -> "ADMIN_DRIVER"
                 "Duty Management", "All groups & students", "All Groups & Students", "Student Groups" -> "ADMIN_WORKPLACE"
-                "Assigned Driver Groups" -> if (currentRole == "admin") "ADMIN_DRIVER" else "DRIVER"
+                "Assigned Driver Groups" -> "DRIVER"
                 "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_CHECK"
                 else -> "ADMIN_DRIVER"
             }
@@ -547,7 +547,7 @@ class MainActivity : ComponentActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val viewButton = dutyOutlineButton(if (desktopMode) "PHONE VIEW" else "WIDE VIEW") {
+            val viewButton = dutyOutlineButton(if (desktopMode) "PHONE VIEW" else "FULL VIEW") {
                 desktopMode = !desktopMode
                 getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("desktop_mode", desktopMode).apply()
                 applyDesktopMode()
@@ -1622,7 +1622,7 @@ class MainActivity : ComponentActivity() {
 
         val groups = mutableListOf(
             Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30 AM"),
-            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Second morning pick-up • 8:20 AM"),
+            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL GROUP", "Second Morning Pick-Up • 8:20 AM"),
             Triple("siet_college_morning", "SIET-COLLEGE GROUP", "First shift • 7:00 AM"),
             Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift • 1:00 PM"),
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
@@ -1982,7 +1982,7 @@ class MainActivity : ComponentActivity() {
                     "<tr><td>$title</td><td>$subtitle</td><td>${doc?.getString("driverName") ?: "Unassigned"}</td><td>${if (doc?.getBoolean("enabled") == true) "ON" else "OFF"}</td></tr>"
                 }
                 val printView = WebView(this)
-                printView.loadDataWithBaseURL(null, "<html><body><h2>Z-CAB Admin Workspace</h2><p>All six duty groups</p><table border='1' cellspacing='0' cellpadding='8'><tr><th>Group</th><th>Shift</th><th>Driver</th><th>Status</th></tr>$rows</table></body></html>", "text/html", "UTF-8", null)
+                printView.loadDataWithBaseURL(null, "<html><body><h2>Z-CAB Admin Workspace</h2><p>All eight school duty groups</p><table border='1' cellspacing='0' cellpadding='8'><tr><th>Group</th><th>Shift</th><th>Driver</th><th>Status</th></tr>$rows</table></body></html>", "text/html", "UTF-8", null)
                 printView.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String?) {
                         val manager = getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager
@@ -2067,7 +2067,8 @@ class MainActivity : ComponentActivity() {
         val oneClickGroups = listOf(
             Triple("anjuman_school", "ANJUMAN SCHOOL", listOf("anjuman_school_morning", "anjuman_school_afternoon")),
             Triple("siet_college", "SIET COLLEGE", listOf("siet_college_morning", "siet_college_afternoon")),
-            Triple("ahi_academy", "AHI ACADEMY", listOf("ahi_academy_morning", "ahi_academy_afternoon"))
+            Triple("ahi_academy", "AHI ACADEMY FOR WOMEN", listOf("ahi_academy_morning", "ahi_academy_afternoon")),
+            Triple("al_hira_model_school", "AL HIRA MODEL SCHOOL", listOf("al_hira_model_school_morning", "al_hira_model_school_afternoon"))
         )
         oneClickGroups.forEach { (_, title, keys) ->
             val shiftActionLabels = when (title) {
