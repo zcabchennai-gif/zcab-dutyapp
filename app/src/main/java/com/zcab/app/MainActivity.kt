@@ -644,7 +644,7 @@ class MainActivity : ComponentActivity() {
         }
         val labels = mapOf(
             "anjuman_school_morning" to "Anjuman School • Morning pickup • 7:30 AM",
-            "anjuman_school_afternoon" to "Anjuman School • Second morning pick-up • 8:20 AM",
+            "anjuman_school_afternoon" to "Anjuman School • Second Morning Pick-Up • 8:20 AM",
             "siet_college_morning" to "SIET College • First shift • 7:00 AM",
             "siet_college_afternoon" to "SIET College • First shift • 1:00 PM",
             "ahi_academy_morning" to "AHI Academy for Women • Morning",
@@ -1163,7 +1163,7 @@ class MainActivity : ComponentActivity() {
         body.addView(add, LinearLayout.LayoutParams(-1, dp(48)))
         body.addView(space(8))
 
-        // Reuse the existing Admin-wide Firestore roster renderer: all six institution shifts,
+        // Reuse the existing Admin-wide school roster renderer: all eight school shifts,
         // live student records, attendance, parent contact, pickup/drop details and edit actions.
         renderAssignedDutyGroups(body, onlyCurrentDriver = false)
         body.addView(space(8))
@@ -4377,6 +4377,22 @@ class MainActivity : ComponentActivity() {
                         item.addView(label("Every day • Pickup: " + scheduleTime + " • " + student.getString("pickupAddress").orEmpty(), 12f, Color.rgb(69, 107, 87)))
                         item.addView(label("Drop: " + student.getString("dropTime").orEmpty() + " • " + student.getString("dropAddress").orEmpty(), 12f, Color.rgb(69, 107, 87)))
                         item.addView(label("Pickup status: " + (student.getString("pickupStatus") ?: "Waiting for pickup"), 12f, gold, true))
+                        val updateFeed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                        updateFeed.addView(label("SCHOOL GROUP UPDATES", 12f, Color.rgb(4, 120, 87), true))
+                        updateFeed.addView(label("Only Admin and the assigned Driver can send updates. Parents can view them here.", 10f, Color.rgb(69, 107, 87)))
+                        item.addView(updateFeed)
+                        db.collection("dutyHistory").whereEqualTo("parentUid", uid).whereEqualTo("groupKey", groupRef.id).get()
+                            .addOnSuccessListener { updates ->
+                                val latest = updates.documents.sortedByDescending { it.getTimestamp("eventAt")?.toDate()?.time ?: 0L }.take(5)
+                                if (latest.isEmpty()) updateFeed.addView(label("No group updates yet.", 11f, Color.rgb(69, 107, 87)))
+                                else latest.forEach { update ->
+                                    val message = update.getString("status")?.takeIf { it.isNotBlank() } ?: update.getString("eventType")?.replace("_", " ") ?: "School group update"
+                                    val who = if (update.getString("actorRole") == "admin") "Admin" else "Driver"
+                                    val whenText = update.getTimestamp("eventAt")?.toDate()?.let { formatIst(it) }.orEmpty()
+                                    val bubble = card().apply { setPadding(dp(10), dp(8), dp(10), dp(8)); addView(label(message, 13f, Color.rgb(6, 78, 59), true)); addView(label("$who • $whenText", 9f, Color.rgb(69, 107, 87))) }
+                                    updateFeed.addView(bubble)
+                                }
+                            }
                         item.addView(label("Drop status: " + (student.getString("dropStatus") ?: "Waiting for drop-off"), 12f, gold, true))
                         item.addView(dutyOutlineButton("FOLLOW LIVE VEHICLE ON MAP") {
                             showLiveVehicleMap(groupTitle, groupRef)
