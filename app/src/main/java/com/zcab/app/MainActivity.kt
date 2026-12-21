@@ -1199,7 +1199,7 @@ class MainActivity : ComponentActivity() {
         val now = Timestamp.now()
         val batch = db.batch()
         dutyKeys.forEach { key ->
-            val shift = if (key.endsWith("_morning")) "Morning" else "Afternoon"
+            val shift = if (key == "anjuman_school_afternoon") "Morning" else if (key.endsWith("_morning")) "Morning" else "Afternoon"
             val scheduleTime = when (key) {
                 "anjuman_school_morning" -> "07:30"
                 "anjuman_school_afternoon" -> "08:20"
@@ -1383,7 +1383,7 @@ class MainActivity : ComponentActivity() {
                                 "siet_college_afternoon" -> "13:00"
                                 else -> ""
                             }
-                            val shiftName = if (key.endsWith("_morning")) "Morning" else "Afternoon"
+                            val shiftName = if (key == "anjuman_school_afternoon") "Morning" else if (key.endsWith("_morning")) "Morning" else "Afternoon"
                             val assignment = hashMapOf<String, Any>(
                                 "dutyKey" to key, "dutyTitle" to title, "driverUid" to selected.uid,
                                 "driverName" to selected.display(), "enabled" to true,
@@ -1662,6 +1662,11 @@ class MainActivity : ComponentActivity() {
             Triple("ahi_academy", "AHI ACADEMY", listOf("ahi_academy_morning", "ahi_academy_afternoon"))
         )
         oneClickGroups.forEach { (_, title, keys) ->
+            val shiftActionLabels = when (title) {
+                "ANJUMAN SCHOOL" -> listOf("7:30 AM ONLY", "8:20 AM ONLY")
+                "SIET COLLEGE" -> listOf("7:00 AM ONLY", "1:00 PM ONLY")
+                else -> listOf("MORNING ONLY", "AFTERNOON ONLY")
+            }
             assignmentPanel.addView(space(7))
             assignmentPanel.addView(label(title, 13f, Color.rgb(6, 78, 59), true))
             assignmentPanel.addView(dutyOutlineButton("ASSIGN BOTH DUTIES") {
@@ -1673,12 +1678,12 @@ class MainActivity : ComponentActivity() {
                     .setPositiveButton("ASSIGN BOTH") { _, _ -> assignInstitutionDutyShifts(title, keys, driver) }.show()
             }, LinearLayout.LayoutParams(-1, dp(46)))
             val shiftActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            shiftActions.addView(dutyOutlineButton("MORNING ONLY") {
+            shiftActions.addView(dutyOutlineButton(shiftActionLabels[0]) {
                 val driver = oneClickDriver
                 if (driver == null) toast("First select your approved driver.") else assignInstitutionDutyShifts(title, listOf(keys[0]), driver)
             }, LinearLayout.LayoutParams(0, dp(42), 1f))
             shiftActions.addView(space(5))
-            shiftActions.addView(dutyOutlineButton("AFTERNOON ONLY") {
+            shiftActions.addView(dutyOutlineButton(shiftActionLabels[1]) {
                 val driver = oneClickDriver
                 if (driver == null) toast("First select your approved driver.") else assignInstitutionDutyShifts(title, listOf(keys[1]), driver)
             }, LinearLayout.LayoutParams(0, dp(42), 1f))
