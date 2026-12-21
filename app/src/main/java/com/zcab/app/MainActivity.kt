@@ -4714,9 +4714,9 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(12), dp(10), dp(12))
         }
-        val offDutyStep = label("◉\\nOFF DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
-        val onDutyStep = label("●\\nON DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
-        val goToStep = label("➜\\nGO TO", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
+        val offDutyStep = label("◉\nOFF DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
+        val onDutyStep = label("●\nON DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
+        val goToStep = label("➜\nGO TO", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
         listOf(offDutyStep, onDutyStep, goToStep).forEach { step ->
             progress.addView(step, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
