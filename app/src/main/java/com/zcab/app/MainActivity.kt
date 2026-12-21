@@ -4759,15 +4759,14 @@ class MainActivity : ComponentActivity() {
                     setStroke(dp(1), Color.rgb(167, 243, 208))
                 }
             }
-            listOf("DUTY", "EARNINGS", "TRIPS", "ACCOUNT", "PROFILE").forEach { item ->
+            listOf("HOME", "DRIVER", "STUDENT DUTY").forEach { item ->
                 nav.addView(button(item).apply {
-                    textSize = 9f
+                    textSize = 10f
                     setOnClickListener {
                         when (item) {
-                            "DUTY" -> renderDriver()
-                            "TRIPS" -> showDriverTrips()
-                            "ACCOUNT", "PROFILE" -> renderHome()
-                            "EARNINGS" -> toast("Earnings dashboard will be available in a future update.")
+                            "HOME" -> renderHome()
+                            "DRIVER" -> renderDriver()
+                            "STUDENT DUTY" -> showDriverTrips()
                         }
                     }
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
