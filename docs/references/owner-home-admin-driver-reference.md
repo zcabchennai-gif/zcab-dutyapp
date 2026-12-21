@@ -60,3 +60,13 @@ The About screen content has been expanded in the app source. The full inline th
 - This is not a cross-group student-transfer tool; it uses available monthly-schedule records and target-group duplicate checks.
 
 - Added a direct `+ GROUP` action in the Owner Home All Z-CAB Duty Groups heading; it opens the existing Admin duty-group management flow.
+
+
+## Build #504 screenshot review follow-up
+- The Owner Home assignment panel now falls back to unassigned Pending parent booking requests when no monthly-schedule records are available for the selected group. Booking candidates require a passenger name and linked parent UID, and are filtered to avoid entries already assigned to that group.
+- Assigning a pending booking creates the group student record and updates the booking to Approved with group linkage in the same Firestore batch.
+- Admin duty-group cards use live Firestore listeners for group status, assigned driver and schedule time. Dashboard totals and group assignment filters update from live dutyGroupControls snapshots.
+- Student capacity summaries listen to each group's students subcollection. The Admin and Driver duty-group renderer now listens to live group changes and refreshes the roster subscriptions, so changes made on one device can appear on other signed-in devices.
+- Admin duty cards use tighter spacing to reduce excessive scrolling while retaining the existing duty controls.
+- Listener registrations are removed when navigating away from the screen and when the activity is destroyed.
+- The About page retains the previously added app identity, workspace access, Firebase/GPS and privacy information.
