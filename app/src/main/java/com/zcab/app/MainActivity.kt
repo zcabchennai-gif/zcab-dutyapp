@@ -1559,6 +1559,8 @@ class MainActivity : ComponentActivity() {
             val groupRef = db.collection("dutyGroupControls").document(key)
             val groupCard = institutionCards.getOrPut(key) {
                 card().apply {
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    elevation = dp(1).toFloat()
                     addView(label(title, 16f, gold, true))
                     addView(label(key.replace('_', ' ').uppercase(Locale.getDefault()), 10f, Color.rgb(69, 107, 87), true))
                 }
@@ -1813,6 +1815,18 @@ class MainActivity : ComponentActivity() {
             stats.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
         }
         dashboard.addView(stats)
+        val liveStudentCounts = mutableMapOf<String, Int>()
+        groups.forEach { (key, _, _) ->
+            adminWorkspaceListeners.add(db.collection("dutyGroupControls").document(key)
+                .collection("students").addSnapshotListener { students, studentError ->
+                    if (studentError != null || students == null) return@addSnapshotListener
+                    liveStudentCounts[key] = students.documents.count { it.getBoolean("active") != false }
+                    val overCapacity = liveStudentCounts.values.count { it > 10 }
+                    capacityStat.removeAllViews()
+                    capacityStat.addView(label("OVER CAPACITY", 9f, Color.rgb(100, 116, 139), true))
+                    capacityStat.addView(label(overCapacity.toString(), 22f, Color.rgb(180, 83, 9), true))
+                })
+        }
         adminWorkspaceListeners.add(db.collection("dutyGroupControls").addSnapshotListener { snapshot, error ->
             if (error != null) {
                 dateStatus.text = "● SYNC ERROR • " + (error.localizedMessage ?: "retry")
@@ -1827,10 +1841,6 @@ class MainActivity : ComponentActivity() {
             unassignedStat.removeAllViews()
             unassignedStat.addView(label("UNASSIGNED", 9f, Color.rgb(100, 116, 139), true))
             unassignedStat.addView(label((groups.size - assignedCount).coerceAtLeast(0).toString(), 22f, Color.rgb(185, 28, 28), true))
-            val overCapacity = docs.count { (it.getLong("studentCount") ?: 0L) > 10L }
-            capacityStat.removeAllViews()
-            capacityStat.addView(label("OVER CAPACITY", 9f, Color.rgb(100, 116, 139), true))
-            capacityStat.addView(label(overCapacity.toString(), 22f, Color.rgb(180, 83, 9), true))
         })
 
         val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
