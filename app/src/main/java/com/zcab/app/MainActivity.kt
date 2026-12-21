@@ -413,6 +413,67 @@ class MainActivity : ComponentActivity() {
         renderAuth()
     }
 
+    private fun addWorkspaceSwitcher(container: LinearLayout, activeWorkspace: String) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(240, 243, 248))
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), Color.rgb(225, 232, 239))
+            }
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        panel.addView(label("Z-CAB WORKSPACE", 17f, Color.rgb(5, 126, 91), true).apply {
+            gravity = Gravity.CENTER
+        })
+        panel.addView(space(6))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val options = listOf(
+            Triple("DRIVER", "DRIVER", "DRIVER"),
+            Triple("ADMIN_DRIVER", "ADMIN +\\nDRIVER", "ADMIN + DRIVER"),
+            Triple("ADMIN_WORKPLACE", "ADMIN\\nWORKPLACE", "ADMIN WORKPLACE"),
+            Triple("PARENT_APPROVALS", "PARENT\\nAPPROVALS", "PARENT APPROVALS")
+        )
+        options.forEach { (key, caption, description) ->
+            val selected = activeWorkspace == key
+            val tab = TextView(this).apply {
+                text = caption
+                gravity = Gravity.CENTER
+                textSize = 8.5f
+                maxLines = 2
+                setLineSpacing(0f, 0.95f)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(if (selected) Color.WHITE else Color.rgb(52, 64, 84))
+                background = GradientDrawable().apply {
+                    setColor(if (selected) Color.rgb(5, 126, 91) else Color.WHITE)
+                    cornerRadius = dp(22).toFloat()
+                }
+                contentDescription = description
+                isAllCaps = false
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                setOnClickListener {
+                    when (key) {
+                        "DRIVER" -> renderDriver()
+                        "ADMIN_DRIVER" -> renderHome()
+                        "ADMIN_WORKPLACE" -> renderDutyManagement()
+                        "PARENT_APPROVALS" -> renderUserApprovals()
+                    }
+                }
+            }
+            row.addView(tab, LinearLayout.LayoutParams(0, dp(68), 1f).apply {
+                marginStart = dp(2); marginEnd = dp(2)
+            })
+        }
+        panel.addView(row, LinearLayout.LayoutParams(-1, -2))
+        container.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(dp(14), dp(4), dp(14), dp(8))
+        })
+    }
+
     private fun renderShell(title: String, subtitle: String, showBack: Boolean) {
         adminWorkspaceListeners.forEach { it.remove() }
         adminWorkspaceListeners.clear()
@@ -467,20 +528,8 @@ class MainActivity : ComponentActivity() {
         brandText.addView(label("DUTY MANAGEMENT", 11f, ink, true))
         brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(brand, LinearLayout.LayoutParams(-1, -2))
-        // Keep the same four-workspace horizontal navigation available on every
-        // authenticated Admin screen, including duty groups and Approval Centre.
+        // Shared four-workspace navigation across Admin, Driver, groups and approvals.
         if (auth.currentUser != null && currentRole == "admin" && title != "Approval pending") {
-            heading.addView(space(8))
-            val workspaceNavigation = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(Color.rgb(240, 243, 248))
-                    cornerRadius = dp(28).toFloat()
-                    setStroke(dp(1), Color.rgb(225, 232, 239))
-                }
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-            }
             val activeWorkspace = when (currentWorkspace) {
                 "Driver" -> "DRIVER"
                 "Dashboard", "Duty Group", "Admin" -> "ADMIN_DRIVER"
@@ -488,42 +537,7 @@ class MainActivity : ComponentActivity() {
                 "User Approvals", "Booking Approvals" -> "PARENT_APPROVALS"
                 else -> "ADMIN_DRIVER"
             }
-            val workspaceItems = listOf(
-                Triple("DRIVER", "DRIVER", "DRIVER"),
-                Triple("ADMIN_DRIVER", "ADMIN +\nDRIVER", "ADMIN + DRIVER"),
-                Triple("ADMIN_WORKPLACE", "ADMIN\nWORKPLACE", "ADMIN WORKPLACE"),
-                Triple("PARENT_APPROVALS", "PARENT\nAPPROVALS", "PARENT APPROVALS")
-            )
-            workspaceItems.forEach { (key, caption, description) ->
-                val selected = activeWorkspace == key
-                val tab = TextView(this).apply {
-                    text = caption
-                    gravity = Gravity.CENTER
-                    textSize = 8f
-                    maxLines = 2
-                    setLineSpacing(0f, 0.95f)
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    setTextColor(if (selected) Color.WHITE else Color.rgb(71, 85, 105))
-                    background = GradientDrawable().apply {
-                        setColor(if (selected) Color.rgb(5, 126, 91) else Color.TRANSPARENT)
-                        cornerRadius = dp(24).toFloat()
-                    }
-                    contentDescription = description
-                    isAllCaps = false
-                    setOnClickListener {
-                        when (key) {
-                            "DRIVER" -> renderDriver()
-                            "ADMIN_DRIVER" -> renderHome()
-                            "ADMIN_WORKPLACE" -> renderDutyManagement()
-                            "PARENT_APPROVALS" -> renderUserApprovals()
-                        }
-                    }
-                }
-                workspaceNavigation.addView(tab, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
-                    marginStart = dp(1); marginEnd = dp(1)
-                })
-            }
-            heading.addView(workspaceNavigation, LinearLayout.LayoutParams(-1, -2))
+            addWorkspaceSwitcher(heading, activeWorkspace)
         }
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(space(8))
@@ -4518,22 +4532,8 @@ class MainActivity : ComponentActivity() {
             setMargins(dp(14), dp(4), dp(14), dp(8))
         })
 
-        // Admins may switch workspaces without changing their Firebase-authorized role.
-        if (currentRole == "admin") {
-            val rolePanel = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                setBackgroundColor(panel)
-            }
-            rolePanel.addView(button("◉  DRIVER").apply {
-                setOnClickListener { renderDriver() }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            rolePanel.addView(space(8))
-            rolePanel.addView(button("▦  ADMIN").apply {
-                setOnClickListener { renderAdmin() }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            root.addView(rolePanel)
-        }
+        // Keep the same four destinations available from the dedicated Driver screen.
+        if (currentRole == "admin") addWorkspaceSwitcher(root, "DRIVER")
 
         var dutyOn = false
         val dutyPanel = LinearLayout(this).apply {
