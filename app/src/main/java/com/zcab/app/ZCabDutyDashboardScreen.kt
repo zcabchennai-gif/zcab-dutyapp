@@ -145,7 +145,7 @@ fun ZCabDutyDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.zcab_launcher_green_brown),
+                    painter = painterResource(id = R.drawable.zcab_logo),
                     contentDescription = "Z-CAB logo",
                     modifier = Modifier.size(54.dp)
                 )
