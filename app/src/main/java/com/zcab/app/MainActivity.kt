@@ -813,8 +813,8 @@ class MainActivity : ComponentActivity() {
             .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase(Locale.getDefault()) } }
         fun cleanGroupName(raw: String): String {
             val cleaned = raw
-                .replace(Regex("""\\s*[•|/-]?\\s*\\d{1,2}:\\d{2}\\s*(AM|PM|am|pm)?\\s*$"""), "")
-                .replace(Regex("""\\s*[•|/-]?\\s*\\d{1,2}\\s*(AM|PM|am|pm)\\s*$"""), "")
+                .replace(Regex("""\s*[•|/-]?\s*\d{1,2}:\d{2}\s*(AM|PM|am|pm)?\s*$"""), "")
+                .replace(Regex("""\s*[•|/-]?\s*\d{1,2}\s*(AM|PM|am|pm)\s*$"""), "")
                 .trim(' ', '•', '|', '-', '/')
             return cleaned.takeIf { it.isNotBlank() && !it.equals("GROUP duty --", true) &&
                 !it.equals("GROUP DUTY --", true) && !it.contains(" --") } ?: institutionFromKey
