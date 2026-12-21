@@ -781,8 +781,7 @@ class MainActivity : ComponentActivity() {
         body.addView(homeAction, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
 
         val accountCard = card()
-        accountCard.addView(label("ADMIN + DRIVER ACCESS", 13f, Color.rgb(4, 120, 87), true))
-        val driverIdLabel = label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87))
+                val driverIdLabel = label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87))
         accountCard.addView(driverIdLabel)
         auth.currentUser?.uid?.let { uid ->
             db.collection("users").document(uid).get().addOnSuccessListener { profile ->
@@ -1690,7 +1689,7 @@ class MainActivity : ComponentActivity() {
         body.addView(assignmentPanel)
         body.addView(space(8))
         body.addView(label("ALL Z-CAB DUTY GROUPS", 16f, Color.rgb(4, 120, 87), true))
-        body.addView(label("Admin + Driver • All schedules and student journeys", 12f, Color.rgb(55, 78, 68)))
+        body.addView(label("Admin fleet view • all schedules and student journeys.", 12f, Color.rgb(55, 78, 68)))
         val groupCards = institutionCards.values.toList()
         // Render the six real shift cards immediately under the section heading.
         // This makes the duty cards the primary content, before optional quick views.
