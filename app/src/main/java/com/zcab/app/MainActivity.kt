@@ -1608,24 +1608,11 @@ class MainActivity : ComponentActivity() {
             Triple("siet_college_morning", "SIET-COLLEGE GROUP", "First shift • 7:00 AM"),
             Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift • 1:00 PM"),
             Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
-            Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift")
+            Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift"),
+            Triple("al_hira_model_school_morning", "AL HIRA MODEL SCHOOL GROUP", "Morning pickup"),
+            Triple("al_hira_model_school_afternoon", "AL HIRA MODEL SCHOOL GROUP", "Afternoon shift")
         )
-        val seenCustomDutyIdentities = mutableSetOf<String>()
-        customGroupDocs.sortedBy { it.id }.forEach { doc ->
-            val institution = doc.getString("institutionName").orEmpty().ifBlank { doc.getString("dutyTitle").orEmpty() }
-            val shift = doc.getString("shiftName").orEmpty()
-            if (institution.isNotBlank() && (shift.equals("Morning", true) || shift.equals("Afternoon", true))) {
-                // One custom duty card per institution + shift; time edits must not create duplicate cards.
-                val identity = listOf(
-                    institution.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " "),
-                    shift.trim().lowercase(Locale.ROOT)
-                ).joinToString("|")
-                if (seenCustomDutyIdentities.add(identity)) {
-                    val subtitle = if (shift.equals("Morning", true)) "Morning pickup" else "Afternoon shift"
-                    groups.add(Triple(doc.id, institution.uppercase(Locale.getDefault()) + " GROUP", subtitle))
-                }
-            }
-        }
+        // Extra unused CUSTOM groups are hidden from the everyday school list. Saved records remain untouched.
         // Assignments are intentionally individual; bulk-assigning every duty is disabled.
         // Show one institution card, with separate morning/afternoon controls inside it.
         // Keep each morning/afternoon duty as its own selectable card, matching the supplied Admin reference.
@@ -2169,6 +2156,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setBackground(GradientDrawable().apply { setColor(Color.WHITE); setStroke(dp(1), Color.rgb(203, 213, 225)); cornerRadius = dp(12).toFloat() })
         }
+        listTools.addView(label("SEARCH GROUP OR DRIVER", 10f, Color.rgb(69, 107, 87), true))
         listTools.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
         val filterBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         var activeFilter = "ALL"
@@ -4578,7 +4566,8 @@ class MainActivity : ComponentActivity() {
         val groupKeys = listOf(
             "anjuman_school_morning", "anjuman_school_afternoon",
             "siet_college_morning", "siet_college_afternoon",
-            "ahi_academy_morning", "ahi_academy_afternoon"
+            "ahi_academy_morning", "ahi_academy_afternoon",
+            "al_hira_model_school_morning", "al_hira_model_school_afternoon"
         )
         val groupRows = mutableListOf<Map<String, Any>>()
         val studentRows = mutableListOf<Map<String, Any>>()
