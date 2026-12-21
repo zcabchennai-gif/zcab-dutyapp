@@ -1613,13 +1613,163 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    // Clean school catalog. The existing eight shift records remain behind Manage Shifts & Students.
     private fun renderDutyManagement() {
         if (currentRole != "admin") { toast("Admin access required."); return }
+        currentWorkspace = "Admin Workplace"
+        renderShell("ADMIN WORKPLACE", "Your four school and college groups.", true)
+        val schools = listOf(
+            Triple("SIET College", listOf("siet_college_morning", "siet_college_afternoon"), "SIET College"),
+            Triple("Anjuman School", listOf("anjuman_school_morning", "anjuman_school_afternoon"), "Anjuman School"),
+            Triple("Al Hira Model School", listOf("al_hira_model_school_morning", "al_hira_model_school_afternoon"), "Al Hira Model School"),
+            Triple("AHI Academy for Women", listOf("ahi_academy_morning", "ahi_academy_afternoon"), "AHI Academy for Women")
+        )
+        body.addView(label("SCHOOL GROUPS", 18f, ink, true))
+        body.addView(label("Tap a school to open its group.", 12f, Color.rgb(69, 107, 87)))
+        val cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(cards)
+        schools.forEach { (schoolName, keys, title) ->
+            val schoolCard = card().apply {
+                setPadding(dp(18), dp(16), dp(18), dp(16))
+                isClickable = true
+                isFocusable = true
+            }
+            val name = label(schoolName, 19f, ink, true)
+            val service = label("Two-Way Services", 12f, Color.rgb(5, 150, 105), true)
+            val count = label("Students: loading…", 12f, Color.rgb(69, 107, 87))
+            val driver = label("Driver not assigned", 12f, Color.rgb(69, 107, 87), true)
+            schoolCard.addView(name); schoolCard.addView(space(4)); schoolCard.addView(service)
+            schoolCard.addView(space(6)); schoolCard.addView(count); schoolCard.addView(driver)
+            cards.addView(schoolCard); cards.addView(space(12))
+            val totals = mutableMapOf<String, Int>()
+            val driverNames = mutableMapOf<String, String>()
+            keys.forEach { key ->
+                val groupRef = db.collection("dutyGroupControls").document(key)
+                adminWorkspaceListeners.add(groupRef.collection("students").addSnapshotListener { roster, err ->
+                    if (err == null && roster != null) {
+                        totals[key] = roster.documents.count { it.getBoolean("active") != false }
+                        count.text = "Students: " + totals.values.sum()
+                    } else if (err != null) count.text = "Student count unavailable"
+                })
+                adminWorkspaceListeners.add(groupRef.addSnapshotListener { doc, err ->
+                    if (err == null && doc != null && doc.exists()) {
+                        driverNames[key] = doc.getString("driverName").orEmpty()
+                        val names = driverNames.values.filter { it.isNotBlank() }.distinct()
+                        driver.text = if (names.isEmpty()) "Driver not assigned" else "Driver: " + names.joinToString(" / ")
+                    }
+                })
+            }
+            schoolCard.setOnClickListener { openSchoolGroup(schoolName, keys, title) }
+        }
+        body.addView(dutyOutlineButton("MANAGE SHIFTS & STUDENTS") {
+            renderDutyManagementDetails(emptyList())
+        }, LinearLayout.LayoutParams(-1, dp(52)))
+        body.addView(space(8))
+        body.addView(label("Your shift times, student lists, CSV export and print tools are kept safe in Manage Shifts & Students.", 11f, Color.rgb(69, 107, 87)))
+    }
+
+    private fun openSchoolGroup(schoolName: String, keys: List<String>, title: String) {
+        currentWorkspace = "School Group"
+        renderShell(schoolName, "Two-Way Services", true)
+        val heading = card()
+        val driverLine = label("Driver not assigned", 15f, ink, true)
+        val shiftLine = label("Shift times: loading…", 12f, Color.rgb(69, 107, 87))
+        heading.addView(label(schoolName, 20f, ink, true))
+        heading.addView(driverLine); heading.addView(shiftLine)
+        body.addView(heading)
+        body.addView(space(8))
+        val groupDocs = mutableMapOf<String, com.google.firebase.firestore.DocumentSnapshot>()
+        val refreshHeader = {
+            val names = groupDocs.values.mapNotNull { it.getString("driverName")?.takeIf { n -> n.isNotBlank() } }.distinct()
+            driverLine.text = if (names.isEmpty()) "Driver not assigned" else "Driver: " + names.joinToString(" / ")
+            val times = groupDocs.entries.map { (key, doc) ->
+                val shift = if (key.endsWith("_morning")) "Morning" else "Afternoon"
+                val raw = doc.getString("scheduleTime").orEmpty()
+                val display = if (raw.isBlank()) "SET TIME" else runCatching {
+                    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(SimpleDateFormat("HH:mm", Locale.US).parse(raw)!!)
+                }.getOrDefault(raw)
+                "$shift: $display"
+            }
+            shiftLine.text = "Shift times: " + times.joinToString(" • ")
+        }
+        keys.forEach { key ->
+            adminWorkspaceListeners.add(db.collection("dutyGroupControls").document(key).addSnapshotListener { doc, err ->
+                if (err == null && doc != null && doc.exists()) { groupDocs[key] = doc; refreshHeader() }
+            })
+        }
+        body.addView(dutyOutlineButton("ASSIGN / CHANGE DRIVER") {
+            if (currentRole != "admin") { toast("Only Admin can change the driver."); return@dutyOutlineButton }
+            db.collection("users").whereIn("role", listOf("driver", "admin")).get().addOnSuccessListener { snap ->
+                val options = snap.documents.filter { d ->
+                    d.getBoolean("accountDisabled") != true && d.getBoolean("accountEnabled") != false &&
+                        (d.getString("role") == "driver" || (d.getString("role") == "admin" && d.getBoolean("driverEnabled") == true))
+                }.map { d -> AccountOption(d.id, d.getString("displayName").orEmpty(), d.getString("email").orEmpty(), d.getString("driverId") ?: "driver") }
+                if (options.isEmpty()) toast("No approved drivers found.")
+                else AlertDialog.Builder(this).setTitle("Choose a driver")
+                    .setItems(options.map { it.display() }.toTypedArray()) { _, index ->
+                        val selected = options[index]
+                        val batch = db.batch()
+                        keys.forEach { key ->
+                            val ref = db.collection("dutyGroupControls").document(key)
+                            batch.set(ref, mapOf("driverUid" to selected.uid, "driverName" to selected.display(),
+                                "groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now(),
+                                "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()),
+                                com.google.firebase.firestore.SetOptions.merge())
+                        }
+                        batch.commit().addOnSuccessListener { toast("Driver assigned to $schoolName.") }
+                            .addOnFailureListener { e -> toast("Driver change failed: " + e.localizedMessage) }
+                    }.show()
+            }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
+        }, LinearLayout.LayoutParams(-1, dp(54)))
+        body.addView(space(8))
+        body.addView(label("Only Admin & Driver can send updates.", 13f, Color.rgb(5, 120, 87), true))
+        body.addView(space(8))
+        body.addView(label("SCHOOL GROUP UPDATES", 15f, ink, true))
+        if (currentRole == "admin" || currentRole == "driver") {
+            body.addView(dutyOutlineButton("CHILD REACHED SCHOOL. THANK YOU!") {
+                keys.forEach { logDutyHistory(it, "CHILD_REACHED_SCHOOL", status = "Child reached school. Thank you!") }
+                toast("School update sent.")
+            }, LinearLayout.LayoutParams(-1, dp(54)))
+            body.addView(space(6))
+            body.addView(dutyOutlineButton("CHILD REACHED HOME. THANK YOU!") {
+                keys.forEach { logDutyHistory(it, "CHILD_REACHED_HOME", status = "Child reached home. Thank you!") }
+                toast("Home update sent.")
+            }, LinearLayout.LayoutParams(-1, dp(54)))
+        } else {
+            body.addView(label("Parents can read updates and view the live map. They cannot send updates.", 12f, Color.rgb(69, 107, 87)))
+        }
+        body.addView(space(10))
+        val feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(feed)
+        body.addView(dutyOutlineButton("VIEW LIVE VEHICLE MAP") {
+            val active = groupDocs.entries.firstOrNull { it.value.getBoolean("groupTripActive") == true }?.value
+            val doc = active ?: groupDocs.values.firstOrNull()
+            if (doc == null) toast("Live vehicle is not ready yet.") else showLiveVehicleMap(schoolName, doc.reference)
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        val query = db.collection("dutyHistory").whereIn("groupKey", keys).orderBy("eventAt", Query.Direction.DESCENDING).limit(30)
+        adminWorkspaceListeners.add(query.addSnapshotListener { snapshot, err ->
+            feed.removeAllViews()
+            if (err != null) { feed.addView(empty("Updates could not load right now.")); return@addSnapshotListener }
+            val updates = snapshot?.documents.orEmpty()
+            if (updates.isEmpty()) feed.addView(empty("No updates yet."))
+            updates.forEach { item ->
+                val bubble = card()
+                bubble.addView(label(item.getString("status").orEmpty().ifBlank { item.getString("eventType") ?: "Group update" }, 14f, ink, true))
+                val time = item.getTimestamp("eventAt")?.toDate()?.let { formatIst(it) } ?: "Time not available"
+                bubble.addView(label(time, 10f, Color.rgb(69, 107, 87)))
+                feed.addView(bubble); feed.addView(space(6))
+            }
+        })
+    }
+
+    private fun renderDutyManagementDetails(customGroupDocs: List<com.google.firebase.firestore.DocumentSnapshot>) {
+        if (currentRole != "admin") { toast("Admin access required."); return }
         db.collection("dutyGroupControls").whereEqualTo("customInstitution", true).get()
-            .addOnSuccessListener { snapshot -> renderDutyManagement(snapshot.documents) }
+            .addOnSuccessListener { snapshot -> renderDutyManagementDetails(snapshot.documents) }
             .addOnFailureListener { e ->
                 toast("New school/college list could not load: " + e.localizedMessage)
-                renderDutyManagement(emptyList())
+                renderDutyManagementDetails(emptyList())
             }
     }
 
