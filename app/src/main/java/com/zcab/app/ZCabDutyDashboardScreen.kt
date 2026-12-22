@@ -678,17 +678,20 @@ fun ZCabDutyDashboardScreen(
                         selectedWorkspace = homeWorkspace
                         homeScope.launch { homeScrollState.animateScrollTo(0) }
                     }),
-                    Triple("◉", "DRIVER", {
-                        selectedBottomNav = "DRIVER"
-                        if (isAdmin) selectedWorkspace = "DRIVER"
-                        homeScope.launch { homeScrollState.animateScrollTo(0) }
-                    }),
-                    Triple("▤", "STUDENT DUTY", {
-                        selectedBottomNav = "STUDENT DUTY"
+                    Triple("▦", "CATALOG", {
+                        selectedBottomNav = "CATALOG"
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        // Open the separate Admin Workplace school-card page.
-                        // Detailed shift/student lists stay behind its Manage Shifts & Students action.
                         if (isAdmin) onManageDutyGroups() else onOpenAllGroupsStudents()
+                    }),
+                    Triple("◉", "UPDATES", {
+                        selectedBottomNav = "UPDATES"
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOpenMyTrips()
+                    }),
+                    Triple("☰", "ACCOUNT", {
+                        selectedBottomNav = "ACCOUNT"
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOpenAbout()
                     })
                 )
                 navItems.forEachIndexed { index, item ->
