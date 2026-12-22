@@ -1834,7 +1834,8 @@ class MainActivity : ComponentActivity() {
         body.addView(label("Admin, Driver & Parent group updates", 13f, Color.rgb(5, 120, 87), true))
         body.addView(space(8))
         body.addView(label("SCHOOL GROUP UPDATES", 15f, ink, true))
-        val canPost = currentRole == "admin" || currentRole == "driver" || currentRole == "parent"
+        val canPost = currentRole == "admin" || currentRole == "driver"
+        val canMessage = canPost || currentRole == "parent"
         val feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(feed)
         val messageComposer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -1878,7 +1879,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (canPost) {
+        if (canMessage) {
             messageComposer.addView(messageInput, LinearLayout.LayoutParams(0, dp(54), 1f))
             messageComposer.addView(sendMessage, LinearLayout.LayoutParams(dp(76), dp(48)))
             body.addView(messageComposer)
