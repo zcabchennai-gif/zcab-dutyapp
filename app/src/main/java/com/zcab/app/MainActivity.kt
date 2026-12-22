@@ -1171,6 +1171,94 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(-1, dp(48)))
     }
 
+    private fun showAddStudentDialog(groupKey: String, groupTitle: String) {
+        val groupRef = db.collection("dutyGroupControls").document(groupKey)
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        val name = input("Student full name")
+        val guardian = input("Parent / guardian name")
+        val phone = input("Parent phone number")
+        val pickup = input("Pickup address")
+        val drop = input("Drop / school address")
+        val pickupTime = input("Pickup time (optional)")
+        val dropTime = input("Drop time (optional)")
+        listOf(name, guardian, phone, pickup, drop, pickupTime, dropTime).forEach {
+            form.addView(it)
+            form.addView(space(7))
+        }
+        val scroll = ScrollView(this).apply { addView(form) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("ADD NEW STUDENT • " + groupTitle)
+            .setView(scroll)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE STUDENT", null)
+            .create()
+        dialog.setOnShowListener {
+            val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            save.setOnClickListener {
+                val studentName = name.text.toString().trim()
+                val parentName = guardian.text.toString().trim()
+                val parentPhone = phone.text.toString().trim()
+                val pickupAddress = pickup.text.toString().trim()
+                val dropAddress = drop.text.toString().trim()
+                if (studentName.isBlank() || parentName.isBlank() || parentPhone.isBlank() ||
+                    pickupAddress.isBlank() || dropAddress.isBlank()) {
+                    toast("Enter student, parent, phone, pickup and drop details.")
+                    return@setOnClickListener
+                }
+                save.isEnabled = false
+                val students = groupRef.collection("students")
+                students.get().addOnSuccessListener { existing ->
+                    if (existing.size() >= 10) {
+                        save.isEnabled = true
+                        toast("This group already has 10 students.")
+                        return@addOnSuccessListener
+                    }
+                    val row = hashMapOf<String, Any>(
+                        "studentName" to studentName,
+                        "parentName" to parentName,
+                        "parentPhone" to parentPhone,
+                        "pickupAddress" to pickupAddress,
+                        "dropAddress" to dropAddress,
+                        "pickupTime" to pickupTime.text.toString().trim(),
+                        "dropTime" to dropTime.text.toString().trim(),
+                        "source" to "manual",
+                        "active" to true,
+                        "createdBy" to (auth.currentUser?.uid ?: ""),
+                        "createdAt" to Timestamp.now(),
+                        "updatedAt" to Timestamp.now()
+                    )
+                    db.collection("bookings").whereEqualTo("contactNumber", parentPhone).get()
+                        .addOnSuccessListener { matches ->
+                            val parentUid = matches.documents
+                                .sortedByDescending { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L }
+                                .firstOrNull()?.getString("parentUid")
+                            if (!parentUid.isNullOrBlank()) row["parentUid"] = parentUid
+                            students.add(row).addOnSuccessListener { newStudent ->
+                                logDutyHistory(groupKey, "STUDENT_ADDED", newStudent, "Student added")
+                                dialog.dismiss()
+                                toast(if (parentUid.isNullOrBlank())
+                                    "Student added. No matching parent account found; verify the phone number."
+                                else "Student added and linked to parent.")
+                            }.addOnFailureListener { e ->
+                                save.isEnabled = true
+                                toast("Save failed: " + e.localizedMessage)
+                            }
+                        }.addOnFailureListener { e ->
+                            save.isEnabled = true
+                            toast("Parent account lookup failed: " + e.localizedMessage)
+                        }
+                }.addOnFailureListener { e ->
+                    save.isEnabled = true
+                    toast("Could not check group size: " + e.localizedMessage)
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun renderDutyGroup(groupKey: String, groupTitle: String) {
         groupStudentsListener?.remove()
         groupStudentsListener = null
@@ -1821,7 +1909,7 @@ class MainActivity : ComponentActivity() {
         body.addView(studentColumn)
         if (currentRole == "admin") body.addView(dutyOutlineButton("+ ADD STUDENT TO GROUP") {
             val first = keys.firstOrNull() ?: return@dutyOutlineButton
-            renderDutyGroup(first, schoolName)
+            showAddStudentDialog(first, schoolName)
         }, LinearLayout.LayoutParams(-1, dp(48)))
         val studentSnapshots = mutableMapOf<String, List<com.google.firebase.firestore.DocumentSnapshot>>()
         fun refreshSchoolStudents() {
