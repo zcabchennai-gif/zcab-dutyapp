@@ -207,7 +207,7 @@ fun ZCabDutyDashboardScreen(
                                         selectedWorkspace = tab
                                         onManageDutyGroups()
                                     }
-                                    "PARENT_CHECK" -> {
+                                    "PARENT_APPROVALS" -> {
                                         selectedWorkspace = tab
                                         onOpenUserApprovals()
                                     }
