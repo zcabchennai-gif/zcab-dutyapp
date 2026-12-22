@@ -1991,7 +1991,11 @@ class MainActivity : ComponentActivity() {
     private fun renderDutyManagementLegacy(customGroupDocs: List<com.google.firebase.firestore.DocumentSnapshot>) {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Management"
-        renderShell("ADMIN WORKSPACE", "Driver duty control and school / college schedules.", true)
+        renderShell("MANAGE SHIFTS & STUDENTS", "Edit school shifts and student records here. Your main Admin Workplace stays a simple four-school list.", true)
+        body.addView(dutyOutlineButton("← BACK TO FOUR SCHOOL CARDS") {
+            renderDutyManagement()
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(8))
 
         val groups = mutableListOf(
             Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30 AM"),
