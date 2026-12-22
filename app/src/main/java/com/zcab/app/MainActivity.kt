@@ -91,8 +91,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        composeNightMode = false
-        getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", false).apply()
+        composeNightMode = true
+        getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", true).apply()
         desktopMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("desktop_mode", false)
         applyDesktopMode()
         enableEdgeToEdge(
