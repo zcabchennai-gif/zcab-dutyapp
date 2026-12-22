@@ -590,7 +590,9 @@ fun ZCabDutyDashboardScreen(
                     Triple("▤", "STUDENT DUTY", {
                         selectedBottomNav = "STUDENT DUTY"
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onOpenAllGroupsStudents()
+                        // Open the separate Admin Workplace school-card page.
+                        // Detailed shift/student lists stay behind its Manage Shifts & Students action.
+                        if (isAdmin) onManageDutyGroups() else onOpenAllGroupsStudents()
                     })
                 )
                 navItems.forEachIndexed { index, item ->
