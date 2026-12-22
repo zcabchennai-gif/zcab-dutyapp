@@ -1732,6 +1732,24 @@ class MainActivity : ComponentActivity() {
             schoolCard.addView(name); schoolCard.addView(space(4)); schoolCard.addView(service)
             schoolCard.addView(space(6)); schoolCard.addView(count); schoolCard.addView(driver)
             schoolCard.addView(latest); schoolCard.addView(live)
+            // Direct access to the existing morning and afternoon duty records.
+            val shiftActions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val morningAction = dutyOutlineButton("MORNING DUTY") {
+                renderDutyGroup(keys.first(), schoolName + " • Morning duty")
+            }
+            val afternoonAction = dutyOutlineButton("AFTERNOON DUTY") {
+                renderDutyGroup(keys.last(), schoolName + " • Afternoon duty")
+            }
+            morningAction.textSize = 11f
+            afternoonAction.textSize = 11f
+            shiftActions.addView(morningAction, LinearLayout.LayoutParams(0, dp(46), 1f))
+            shiftActions.addView(space(6))
+            shiftActions.addView(afternoonAction, LinearLayout.LayoutParams(0, dp(46), 1f))
+            schoolCard.addView(space(8))
+            schoolCard.addView(shiftActions)
             cards.addView(schoolCard); cards.addView(space(12))
             val totals = mutableMapOf<String, Int>()
             val driverNames = mutableMapOf<String, String>()
