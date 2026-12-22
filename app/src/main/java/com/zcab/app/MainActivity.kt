@@ -1784,7 +1784,6 @@ class MainActivity : ComponentActivity() {
         val heading = card()
         val driverLine = label("Driver not assigned", 15f, ink, true)
         val shiftLine = label("Shift times: loading…", 12f, Color.rgb(69, 107, 87))
-        heading.addView(label(schoolName, 20f, ink, true))
         heading.addView(driverLine); heading.addView(shiftLine)
         body.addView(heading)
         body.addView(space(8))
@@ -1832,10 +1831,10 @@ class MainActivity : ComponentActivity() {
             }.addOnFailureListener { e -> toast("Driver list failed: " + e.localizedMessage) }
         }, LinearLayout.LayoutParams(-1, dp(54)))
         body.addView(space(8))
-        body.addView(label("Only Admin & Driver can send updates.", 13f, Color.rgb(5, 120, 87), true))
+        body.addView(label("Admin, Driver & Parent group updates", 13f, Color.rgb(5, 120, 87), true))
         body.addView(space(8))
         body.addView(label("SCHOOL GROUP UPDATES", 15f, ink, true))
-        val canPost = currentRole == "admin" || currentRole == "driver"
+        val canPost = currentRole == "admin" || currentRole == "driver" || currentRole == "parent"
         val feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(feed)
         val messageComposer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -1844,15 +1843,39 @@ class MainActivity : ComponentActivity() {
         val sendMessage = dutyOutlineButton("SEND") { }
         sendMessage.setOnClickListener {
             val message = messageInput.text.toString().trim()
-            val targetKey = keys.firstOrNull { groupDocs[it]?.getString("driverUid") == auth.currentUser?.uid } ?: keys.firstOrNull()
-            if (!canPost) toast("Only Admin & Driver can send updates.")
-            else if (message.isBlank()) toast("Type a message first.")
+            val uid = auth.currentUser?.uid.orEmpty()
+            val targetKey = keys.firstOrNull { groupDocs[it]?.getString("driverUid") == uid } ?: keys.firstOrNull()
+            if (message.isBlank()) toast("Type a message first.")
             else if (targetKey == null) toast("This school group is not ready.")
             else {
                 sendMessage.isEnabled = false
-                logDutyHistory(targetKey, "IMPORTANT_MESSAGE", status = message)
-                messageInput.setText("")
-                sendMessage.postDelayed({ if (sendMessage.isAttachedToWindow) sendMessage.isEnabled = true }, 1200L)
+                if (currentRole == "parent") {
+                    val candidates = keys.map { key ->
+                        db.collection("dutyGroupControls").document(key).collection("students")
+                            .whereEqualTo("parentUid", uid).get()
+                    }
+                    com.google.android.gms.tasks.Tasks.whenAllSuccess<com.google.firebase.firestore.QuerySnapshot>(candidates)
+                        .addOnSuccessListener { results ->
+                            val linked = results.flatMap { it.documents }.firstOrNull()
+                            if (linked == null) {
+                                sendMessage.isEnabled = true
+                                toast("No student linked to this Parent account in this group.")
+                            } else {
+                                val linkedKey = linked.reference.parent.parent?.id ?: targetKey
+                                logDutyHistory(linkedKey, "PARENT_MESSAGE", linked.reference, message)
+                                messageInput.setText("")
+                                toast("Message sent to the group.")
+                                sendMessage.isEnabled = true
+                            }
+                        }.addOnFailureListener { error ->
+                            sendMessage.isEnabled = true
+                            toast("Message could not be sent: " + error.localizedMessage)
+                        }
+                } else {
+                    logDutyHistory(targetKey, "IMPORTANT_MESSAGE", status = message)
+                    messageInput.setText("")
+                    sendMessage.postDelayed({ if (sendMessage.isAttachedToWindow) sendMessage.isEnabled = true }, 1200L)
+                }
             }
         }
         if (canPost) {
@@ -1882,8 +1905,8 @@ class MainActivity : ComponentActivity() {
                 }
                 body.addView(sticker); body.addView(space(6))
             }
-            stickerCard("Child reached school. Thank you!", "🚌 🏫", "CHILD_REACHED_SCHOOL")
-            stickerCard("Child reached home. Thank you!", "🚌 🏠", "CHILD_REACHED_HOME")
+            stickerCard("Student reached college. Thank you!", "🚌 🏫", "CHILD_REACHED_SCHOOL")
+            stickerCard("Student reached home. Thank you!", "🚌 🏠", "CHILD_REACHED_HOME")
             body.addView(dutyOutlineButton("SEND LIVE LOCATION (1 HOUR)") {
                 val key = keys.firstOrNull { groupDocs[it]?.getString("driverUid") == auth.currentUser?.uid }
                     ?: keys.firstOrNull()
@@ -1927,13 +1950,13 @@ class MainActivity : ComponentActivity() {
                         val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") { }
                         schoolUpdate.setOnClickListener {
                             schoolUpdate.isEnabled = false
-                            logDutyHistory(key, "CHILD_REACHED_SCHOOL", student.reference, "Child reached school. Thank you!")
+                            logDutyHistory(key, "CHILD_REACHED_SCHOOL", student.reference, "Student reached college. Thank you!")
                             schoolUpdate.postDelayed({ if (schoolUpdate.isAttachedToWindow) schoolUpdate.isEnabled = true }, 1200L)
                         }
                         val homeUpdate = dutyOutlineButton("REACHED HOME") { }
                         homeUpdate.setOnClickListener {
                             homeUpdate.isEnabled = false
-                            logDutyHistory(key, "CHILD_REACHED_HOME", student.reference, "Child reached home. Thank you!")
+                            logDutyHistory(key, "CHILD_REACHED_HOME", student.reference, "Student reached home. Thank you!")
                             homeUpdate.postDelayed({ if (homeUpdate.isAttachedToWindow) homeUpdate.isEnabled = true }, 1200L)
                         }
                         schoolUpdate.textSize = 9f; homeUpdate.textSize = 9f
