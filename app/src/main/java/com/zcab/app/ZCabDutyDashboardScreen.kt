@@ -318,9 +318,9 @@ fun ZCabDutyDashboardScreen(
                             ) {
                                 Text(
                                     when (tab) {
-                                        "ADMIN_DRIVER" -> "ADMIN +\nDRIVER"
+                                        "ADMIN_DRIVER" -> "OWNER\nADMIN\nDRIVER"
                                         "ADMIN_WORKPLACE" -> "ADMIN\nWORKPLACE"
-                                        "PARENT_CHECK" -> "PARENT\nAPPROVALS"
+                                        "PARENT_APPROVALS" -> "PARENT"
                                         else -> tab
                                     },
                                     color = if (active) Color.White else if (isNightMode) Color(0xFFE4ECE7) else Color(0xFF344054),
@@ -328,7 +328,7 @@ fun ZCabDutyDashboardScreen(
                                     lineHeight = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    maxLines = 2
+                                    maxLines = 3
                                 )
                             }
                         }
