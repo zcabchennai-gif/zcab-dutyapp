@@ -445,7 +445,7 @@ class MainActivity : ComponentActivity() {
             Triple("DRIVER", "DRIVER", "DRIVER"),
             Triple("ADMIN_DRIVER", "ADMIN +\nDRIVER", "ADMIN + DRIVER"),
             Triple("ADMIN_WORKPLACE", "ADMIN\nWORKPLACE", "ADMIN WORKPLACE"),
-            Triple("PARENT_CHECK", "PARENT\nCHECK", "PARENT CHECK")
+            Triple("PARENT_APPROVALS", "PARENT\nAPPROVALS", "PARENT APPROVALS")
         )
         options.forEach { (key, caption, description) ->
             val selected = activeWorkspace == key
@@ -469,7 +469,7 @@ class MainActivity : ComponentActivity() {
                         "DRIVER" -> renderDriver()
                         "ADMIN_DRIVER" -> renderHome()
                         "ADMIN_WORKPLACE" -> renderDutyManagement()
-                        "PARENT_CHECK" -> renderParentCheck()
+                        "PARENT_APPROVALS" -> renderParentCheck()
                     }
                 }
             }
