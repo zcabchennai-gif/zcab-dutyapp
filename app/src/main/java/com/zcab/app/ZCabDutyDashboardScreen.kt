@@ -1,6 +1,7 @@
 package com.zcab.app
 
 import android.widget.LinearLayout
+import android.content.Intent
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
@@ -159,6 +161,101 @@ fun ZCabDutyDashboardScreen(
                     Text(roleLabel, color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                 }
+            }
+        }
+
+        // V10 BUSINESS PROFILE — native Android version of the supplied HTML reference.
+        val shareContext = LocalContext.current
+        Surface(
+            color = if (isNightMode) Color(0xFF13231D) else Color(0xFFFFFFFF),
+            shape = RoundedCornerShape(24.dp),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder
+            ),
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Surface(
+                    color = if (isNightMode) Color(0xFF10251D) else Color(0xFFE8F6EF),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Z-CAB", color = if (isNightMode) Color.White else ZCabBlack,
+                                fontSize = 25.sp, fontWeight = FontWeight.Black)
+                            Text("SAFE & RELIABLE RIDES", color = if (isNightMode) Color(0xFFB7E8D0) else ZCabGreen,
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("MAXI CAB & AUTO SERVICES", color = if (isNightMode) Color(0xFFD7E8DE) else ZCabMuted,
+                                fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Surface(
+                            color = if (isNightMode) Color(0xFF1C382B) else Color(0xFFD1FAE5),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text("Z", color = ZCabGreen, fontSize = 42.sp, fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 17.dp, vertical = 5.dp))
+                        }
+                    }
+                }
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Z-CAB School & College Transport",
+                        color = if (isNightMode) Color.White else ZCabBlack,
+                        fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    Text("Two-way school and college transportation services",
+                        color = if (isNightMode) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 12.sp)
+                    Text("☎  +91 99400 71351  ·  zcab.rides@gmail.com",
+                        color = if (isNightMode) Color(0xFFB8C7C0) else ZCabMuted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        OutlinedButton(onClick = onOpenAbout, shape = RoundedCornerShape(13.dp)) {
+                            Text("BUSINESS DETAILS", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Z-CAB School & College Transport")
+                                    putExtra(Intent.EXTRA_TEXT,
+                                        "Z-CAB — Safe & Reliable Rides\\nTwo-way school and college transportation services\\nCall: +91 99400 71351\\nEmail: zcab.rides@gmail.com")
+                                }
+                                try { shareContext.startActivity(Intent.createChooser(send, "Share Z-CAB")) }
+                                catch (_: Exception) { }
+                            },
+                            shape = RoundedCornerShape(13.dp)
+                        ) { Text("SHARE", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+        }
+
+        // V10 school service catalogue entry point. Live group details remain in the existing secure workspace.
+        Surface(
+            color = if (isNightMode) Color(0xFF13231D) else Color.White,
+            shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("School service catalog", color = if (isNightMode) Color.White else ZCabBlack,
+                        fontSize = 16.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                    Text("4 GROUPS", color = if (isNightMode) Color(0xFFB8C7C0) else ZCabMuted,
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("SIET College  ·  Anjuman School  ·  Al Hira Model School  ·  AHI Academy for Women",
+                    color = if (isNightMode) Color(0xFFD5E5DC) else ZCabMuted,
+                    fontSize = 12.sp, lineHeight = 18.sp)
+                Button(
+                    onClick = { if (isAdmin) onManageDutyGroups() else onOpenAllGroupsStudents() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen),
+                    shape = RoundedCornerShape(13.dp)
+                ) { Text("OPEN SCHOOL GROUPS", fontSize = 11.sp, fontWeight = FontWeight.Black) }
             }
         }
 
