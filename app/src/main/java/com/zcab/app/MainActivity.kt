@@ -1639,8 +1639,11 @@ class MainActivity : ComponentActivity() {
             val service = label("Two-Way Services", 12f, Color.rgb(5, 150, 105), true)
             val count = label("Students: loading…", 12f, Color.rgb(69, 107, 87))
             val driver = label("Driver not assigned", 12f, Color.rgb(69, 107, 87), true)
+            val latest = label("No group messages yet", 12f, Color.rgb(69, 107, 87))
+            val live = label("", 11f, Color.rgb(5, 126, 91), true)
             schoolCard.addView(name); schoolCard.addView(space(4)); schoolCard.addView(service)
             schoolCard.addView(space(6)); schoolCard.addView(count); schoolCard.addView(driver)
+            schoolCard.addView(latest); schoolCard.addView(live)
             cards.addView(schoolCard); cards.addView(space(12))
             val totals = mutableMapOf<String, Int>()
             val driverNames = mutableMapOf<String, String>()
@@ -1657,14 +1660,31 @@ class MainActivity : ComponentActivity() {
                         driverNames[key] = doc.getString("driverName").orEmpty()
                         val names = driverNames.values.filter { it.isNotBlank() }.distinct()
                         driver.text = if (names.isEmpty()) "Driver not assigned" else "Driver: " + names.joinToString(" / ")
+                        if (doc.getBoolean("liveShareActive") == true) {
+                            val ends = doc.getTimestamp("liveShareEndsAt")?.toDate()
+                            live.text = if (ends != null && ends.time > System.currentTimeMillis()) "● LIVE" else ""
+                        } else live.text = ""
                     }
                 })
+                adminWorkspaceListeners.add(groupRef.collection("dutyHistory").limit(1).addSnapshotListener { _, _ -> })
+                adminWorkspaceListeners.add(db.collection("dutyHistory").whereEqualTo("groupKey", key).limit(1)
+                    .addSnapshotListener { history, historyError ->
+                        if (historyError == null && history != null) {
+                            val newest = history.documents.maxByOrNull { it.getTimestamp("eventAt")?.toDate()?.time ?: 0L }
+                            if (newest != null) {
+                                val stamp = newest.getTimestamp("eventAt")?.toDate()?.let { formatIst(it) } ?: ""
+                                val message = newest.getString("status").orEmpty().ifBlank { newest.getString("eventType").orEmpty() }
+                                latest.text = (if (message.length > 42) message.take(39) + "…" else message) + if (stamp.isBlank()) "" else " • $stamp"
+                            }
+                        }
+                    })
             }
             schoolCard.setOnClickListener { openSchoolGroup(schoolName, keys, title) }
         }
         body.addView(dutyOutlineButton("MANAGE SHIFTS & STUDENTS") {
             renderDutyManagementLegacy(emptyList())
         }, LinearLayout.LayoutParams(-1, dp(52)))
+        body.addView(space(24))
         body.addView(space(8))
         body.addView(label("Your shift times, student lists, CSV export and print tools are kept safe in Manage Shifts & Students.", 11f, Color.rgb(69, 107, 87)))
     }
@@ -1729,6 +1749,28 @@ class MainActivity : ComponentActivity() {
         val canPost = currentRole == "admin" || currentRole == "driver"
         val feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(feed)
+        val messageComposer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val messageInput = input("Type an important group message…")
+        messageInput.maxLines = 3
+        val sendMessage = dutyOutlineButton("SEND") { }
+        sendMessage.setOnClickListener {
+            val message = messageInput.text.toString().trim()
+            val targetKey = keys.firstOrNull { groupDocs[it]?.getString("driverUid") == auth.currentUser?.uid } ?: keys.firstOrNull()
+            if (!canPost) toast("Only Admin & Driver can send updates.")
+            else if (message.isBlank()) toast("Type a message first.")
+            else if (targetKey == null) toast("This school group is not ready.")
+            else {
+                sendMessage.isEnabled = false
+                logDutyHistory(targetKey, "IMPORTANT_MESSAGE", status = message)
+                messageInput.setText("")
+                sendMessage.postDelayed({ if (sendMessage.isAttachedToWindow) sendMessage.isEnabled = true }, 1200L)
+            }
+        }
+        if (canPost) {
+            messageComposer.addView(messageInput, LinearLayout.LayoutParams(0, dp(54), 1f))
+            messageComposer.addView(sendMessage, LinearLayout.LayoutParams(dp(76), dp(48)))
+            body.addView(messageComposer)
+        }
         if (canPost) {
             body.addView(label("SEND A STICKER", 12f, Color.rgb(5, 120, 87), true))
             fun stickerCard(caption: String, emoji: String, event: String) {
@@ -1791,6 +1833,24 @@ class MainActivity : ComponentActivity() {
                     row.addView(label("$shift • Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Not set" } +
                         " • Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Not set" }, 11f, Color.rgb(69, 107, 87)))
                     row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + student.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
+                    if (canPost) {
+                        val quickUpdates = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+                        val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") {
+                            it@schoolUpdate.isEnabled = false
+                            logDutyHistory(key, "CHILD_REACHED_SCHOOL", student.reference, "Child reached school. Thank you!")
+                            schoolUpdate.postDelayed({ if (schoolUpdate.isAttachedToWindow) schoolUpdate.isEnabled = true }, 1200L)
+                        }
+                        val homeUpdate = dutyOutlineButton("REACHED HOME") {
+                            homeUpdate.isEnabled = false
+                            logDutyHistory(key, "CHILD_REACHED_HOME", student.reference, "Child reached home. Thank you!")
+                            homeUpdate.postDelayed({ if (homeUpdate.isAttachedToWindow) homeUpdate.isEnabled = true }, 1200L)
+                        }
+                        schoolUpdate.textSize = 9f; homeUpdate.textSize = 9f
+                        quickUpdates.addView(schoolUpdate, LinearLayout.LayoutParams(0, dp(42), 1f))
+                        quickUpdates.addView(space(4))
+                        quickUpdates.addView(homeUpdate, LinearLayout.LayoutParams(0, dp(42), 1f))
+                        row.addView(quickUpdates)
+                    }
                     studentColumn.addView(row); studentColumn.addView(space(5))
                 }
             }
