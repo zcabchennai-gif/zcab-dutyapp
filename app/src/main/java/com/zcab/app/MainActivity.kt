@@ -1666,7 +1666,6 @@ class MainActivity : ComponentActivity() {
                         } else live.text = ""
                     }
                 })
-                adminWorkspaceListeners.add(groupRef.collection("dutyHistory").limit(1).addSnapshotListener { _, _ -> })
                 adminWorkspaceListeners.add(db.collection("dutyHistory").whereEqualTo("groupKey", key).limit(1)
                     .addSnapshotListener { history, historyError ->
                         if (historyError == null && history != null) {
@@ -1835,12 +1834,14 @@ class MainActivity : ComponentActivity() {
                     row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + student.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
                     if (canPost) {
                         val quickUpdates = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-                        val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") {
-                            it@schoolUpdate.isEnabled = false
+                        val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") { }
+                        schoolUpdate.setOnClickListener {
+                            schoolUpdate.isEnabled = false
                             logDutyHistory(key, "CHILD_REACHED_SCHOOL", student.reference, "Child reached school. Thank you!")
                             schoolUpdate.postDelayed({ if (schoolUpdate.isAttachedToWindow) schoolUpdate.isEnabled = true }, 1200L)
                         }
-                        val homeUpdate = dutyOutlineButton("REACHED HOME") {
+                        val homeUpdate = dutyOutlineButton("REACHED HOME") { }
+                        homeUpdate.setOnClickListener {
                             homeUpdate.isEnabled = false
                             logDutyHistory(key, "CHILD_REACHED_HOME", student.reference, "Child reached home. Thank you!")
                             homeUpdate.postDelayed({ if (homeUpdate.isAttachedToWindow) homeUpdate.isEnabled = true }, 1200L)
