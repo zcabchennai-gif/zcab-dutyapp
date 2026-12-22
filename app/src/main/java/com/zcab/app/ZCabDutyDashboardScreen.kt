@@ -192,7 +192,7 @@ fun ZCabDutyDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val workspaceOptions = if (isAdmin) {
-                        listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_CHECK")
+                        listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
                     } else {
                         listOf(if (parentRole) "PARENT" else "DRIVER")
                     }
@@ -224,7 +224,7 @@ fun ZCabDutyDashboardScreen(
                                     when (tab) {
                                         "ADMIN_DRIVER" -> "ADMIN +\nDRIVER"
                                         "ADMIN_WORKPLACE" -> "ADMIN\nWORKPLACE"
-                                        "PARENT_CHECK" -> "PARENT\nCHECK"
+                                        "PARENT_CHECK" -> "PARENT\nAPPROVALS"
                                         else -> tab
                                     },
                                     color = if (active) Color.White else if (isNightMode) Color(0xFFE4ECE7) else Color(0xFF344054),
@@ -446,64 +446,7 @@ fun ZCabDutyDashboardScreen(
                         ActionButton("OPEN TODAY'S DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
                     }
                 }
-                Surface(
-                    color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
-                    shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("EASY ASSIGN STUDENTS", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
-                                    fontSize = 15.sp, fontWeight = FontWeight.Black)
-                                Text("Open a group roster to add, edit and manage its students.",
-                                    color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 11.sp)
-                            }
-                            Surface(color = ZCabGreenLight, shape = RoundedCornerShape(50)) {
-                                Text("3 STEPS", color = ZCabGreen, fontSize = 9.sp, fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                            }
-                        }
-                        Text("Choose a group and approved driver, select available monthly-schedule students, then assign them together.",
-                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp)
-                        AndroidView(
-                            factory = { context ->
-                                android.widget.LinearLayout(context).apply {
-                                    orientation = android.widget.LinearLayout.VERTICAL
-                                    onRenderQuickStudentAssignment(this)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-                // Full Admin fleet list belongs on Owner Home, below the quick assignment entry.
-                // This reuses the existing Firestore-backed roster renderer and keeps the Driver
-                // workspace UID-filtered; it does not create a second data path.
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("ALL Z-CAB DUTY GROUPS", color = if (isNightMode) Color.White else ZCabGreen,
-                            fontSize = 15.sp, fontWeight = FontWeight.Black)
-                        Text("Admin fleet view • all schedules and student journeys",
-                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp)
-                    }
-                    OutlinedButton(onClick = onManageDutyGroups, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text("+ GROUP", fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    }
-                }
-                AndroidView(
-                    factory = { context ->
-                        android.widget.LinearLayout(context).apply {
-                            orientation = android.widget.LinearLayout.VERTICAL
-                            onRenderHomeDutyGroups(this, false)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+
 
             }
 
