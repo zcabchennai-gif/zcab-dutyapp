@@ -421,10 +421,26 @@ fun ZCabDutyDashboardScreen(
                         Text(if (isDutyOn) "You are currently on duty." else "You are currently off duty.",
                             color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ActionButton("START DUTY", { if (!isDutyOn) onToggleDuty(true) }, Modifier.weight(1f))
-                            OutlinedButton(onClick = { if (isDutyOn) onToggleDuty(false) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            if (isDutyOn) {
+                                OutlinedButton(onClick = {}, enabled = false,
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                    Text("START DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+                                Button(onClick = { onToggleDuty(false) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB42318), contentColor = Color.White)) {
+                                    Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+                            } else {
+                                Button(onClick = { onToggleDuty(true) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color.White)) {
+                                    Text("START DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+                                OutlinedButton(onClick = {}, enabled = false,
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                    Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
                             }
                         }
                         ActionButton("OPEN TODAY'S DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
