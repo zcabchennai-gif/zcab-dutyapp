@@ -111,7 +111,6 @@ fun ZCabDutyDashboardScreen(
     val haptic = LocalHapticFeedback.current
     val homeScrollState = rememberScrollState()
     val homeScope = rememberCoroutineScope()
-    var isOnline by rememberSaveable { mutableStateOf(true) }
     var selectedWorkspace by rememberSaveable {
         mutableStateOf(if (isAdmin) "ADMIN_DRIVER" else if (parentRole) "PARENT" else "DRIVER")
     }
@@ -285,18 +284,18 @@ fun ZCabDutyDashboardScreen(
                 }
             }
             Surface(
-                color = if (isOnline) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
+                color = if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
                 shape = RoundedCornerShape(50),
                 border = androidx.compose.foundation.BorderStroke(
                     2.dp,
-                    if (isOnline) Color(0xFF86E6C1) else Color(0xFFFCA5A5)
+                    if (isDutyOn) Color(0xFF86E6C1) else Color(0xFFFCA5A5)
                 ),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 68.dp)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        isOnline = !isOnline
+                        onToggleDuty(!isDutyOn)
                     }
             ) {
                 Row(
@@ -307,13 +306,13 @@ fun ZCabDutyDashboardScreen(
                     Box(
                         Modifier.size(14.dp)
                             .background(
-                                if (isOnline) Color(0xFF10B981) else Color(0xFFDC2626),
+                                if (isDutyOn) Color(0xFF10B981) else Color(0xFFDC2626),
                                 RoundedCornerShape(50)
                             )
                     )
                     Text(
-                        if (isOnline) "Online" else "Offline",
-                        color = if (isOnline) Color(0xFF047857) else Color(0xFFB91C1C),
+                        if (isDutyOn) "Online" else "Offline",
+                        color = if (isDutyOn) Color(0xFF047857) else Color(0xFFB91C1C),
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.weight(1f)
@@ -322,11 +321,11 @@ fun ZCabDutyDashboardScreen(
                         modifier = Modifier
                             .size(width = 78.dp, height = 48.dp)
                             .background(
-                                if (isOnline) Color(0xFF10B981) else Color(0xFFDC2626),
+                                if (isDutyOn) Color(0xFF10B981) else Color(0xFFDC2626),
                                 RoundedCornerShape(50)
                             )
                             .padding(horizontal = 5.dp),
-                        contentAlignment = if (isOnline) Alignment.CenterEnd else Alignment.CenterStart
+                        contentAlignment = if (isDutyOn) Alignment.CenterEnd else Alignment.CenterStart
                     ) {
                         Box(
                             Modifier.size(38.dp)
