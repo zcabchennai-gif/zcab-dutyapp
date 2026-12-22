@@ -3084,12 +3084,16 @@ class MainActivity : ComponentActivity() {
                                         if (phoneNumber.isNotBlank()) dialPhone(phoneNumber) else toast("Parent phone number is not available.")
                                     }
                                     callButton.isEnabled = phoneNumber.isNotBlank()
+                                    callButton.textSize = 9f
+                                    callButton.typeface = Typeface.DEFAULT_BOLD
                                     actions.addView(callButton, LinearLayout.LayoutParams(0, dp(66), 1f))
                                     actions.addView(space(4))
                                     val whatsAppButton = dutyOutlineButton("◉\nWhatsApp") {
                                         if (phoneNumber.isNotBlank()) openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) else toast("Parent phone number is not available.")
                                     }
                                     whatsAppButton.isEnabled = phoneNumber.isNotBlank()
+                                    whatsAppButton.textSize = 9f
+                                    whatsAppButton.typeface = Typeface.DEFAULT_BOLD
                                     whatsAppButton.setTextColor(Color.WHITE)
                                     whatsAppButton.background = GradientDrawable().apply {
                                         setColor(Color.rgb(22, 163, 74))
@@ -3097,7 +3101,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     actions.addView(whatsAppButton, LinearLayout.LayoutParams(0, dp(66), 1f))
                                     actions.addView(space(4))
-                                    val homeNavButton = dutyOutlineButton("↗\nHOME NAV") {
+                                    val homeNavButton = dutyOutlineButton("⌂\nHOME NAV") {
                                         openScheduleLocation(homeUrl.ifBlank { homeAddress }, "home")
                                     }.apply {
                                         setTextColor(Color.WHITE)
@@ -3108,7 +3112,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     actions.addView(homeNavButton, LinearLayout.LayoutParams(0, dp(66), 1f))
                                     actions.addView(space(4))
-                                    val schoolNavButton = dutyOutlineButton("↗\nSCHOOL NAV") {
+                                    val schoolNavButton = dutyOutlineButton("➤\nCOLLEGE NAV") {
                                         openScheduleLocation(schoolUrl.ifBlank { schoolAddress }, "school")
                                     }.apply {
                                         setTextColor(Color.WHITE)
@@ -3117,6 +3121,8 @@ class MainActivity : ComponentActivity() {
                                             cornerRadius = dp(16).toFloat()
                                         }
                                     }
+                                    schoolNavButton.textSize = 9f
+                                    schoolNavButton.typeface = Typeface.DEFAULT_BOLD
                                     actions.addView(schoolNavButton, LinearLayout.LayoutParams(0, dp(66), 1f))
                                     row.addView(actions)
                                     val reminderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
