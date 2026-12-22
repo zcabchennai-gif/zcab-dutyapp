@@ -41,14 +41,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ZCabPageBg = Color(0xFFF4F8F6)
-private val ZCabWhite = Color(0xFFFFFFFF)
-private val ZCabGreen = Color(0xFF047857)
+private val ZCabPageBg = Color(0xFF07100D)
+private val ZCabWhite = Color(0xFF111C18)
+private val ZCabGreen = Color(0xFF087F5B)
 private val ZCabGreenBright = Color(0xFF10B981)
-private val ZCabGreenLight = Color(0xFFE4F6EC)
-private val ZCabBlack = Color(0xFF101820)
-private val ZCabMuted = Color(0xFF475569)
-private val ZCabBorder = Color(0xFFD3E8DA)
+private val ZCabGreenLight = Color(0xFF183A2D)
+private val ZCabBlack = Color(0xFFF4F7F5)
+private val ZCabMuted = Color(0xFFB3C2BA)
+private val ZCabBorder = Color(0xFF29483A)
 private val ZCabRed = Color(0xFFDC2626)
 private val LocalZCabNightMode = compositionLocalOf { false }
 
@@ -127,7 +127,7 @@ fun ZCabDutyDashboardScreen(
 
     Column(
         Modifier.fillMaxSize()
-            .background(if (isNightMode) Color(0xFF0A1410) else ZCabPageBg)
+            .background(if (isNightMode) ZCabPageBg else Color(0xFFF4F8F6))
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(homeScrollState)
@@ -288,7 +288,7 @@ fun ZCabDutyDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val workspaceOptions = if (isAdmin) {
-                        listOf("DRIVER", "ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
+                        listOf("ADMIN_DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS", "DRIVER")
                     } else {
                         listOf(if (parentRole) "PARENT" else "DRIVER")
                     }
