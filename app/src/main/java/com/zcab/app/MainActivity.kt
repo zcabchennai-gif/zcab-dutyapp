@@ -541,8 +541,8 @@ class MainActivity : ComponentActivity() {
         if (auth.currentUser != null && currentRole == "admin" && title != "Approval pending") {
             val activeWorkspace = when (currentWorkspace) {
                 "Driver" -> "DRIVER"
-                "Dashboard", "Duty Group", "Admin" -> "ADMIN_DRIVER"
-                "Duty Management", "Admin Workplace", "All groups & students", "All Groups & Students", "Student Groups", "School Group" -> "ADMIN_WORKPLACE"
+                "Dashboard", "Admin" -> "ADMIN_DRIVER"
+                "Duty Group", "Duty Management", "Admin Workplace", "All groups & students", "All Groups & Students", "Student Groups", "School Group" -> "ADMIN_WORKPLACE"
                 "Assigned Driver Groups" -> "DRIVER"
                 "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_CHECK"
                 else -> "ADMIN_DRIVER"
@@ -1666,7 +1666,8 @@ class MainActivity : ComponentActivity() {
                         } else live.text = ""
                     }
                 })
-                adminWorkspaceListeners.add(db.collection("dutyHistory").whereEqualTo("groupKey", key).limit(1)
+                adminWorkspaceListeners.add(db.collection("dutyHistory").whereEqualTo("groupKey", key)
+                    .orderBy("eventAt", Query.Direction.DESCENDING).limit(1)
                     .addSnapshotListener { history, historyError ->
                         if (historyError == null && history != null) {
                             val newest = history.documents.maxByOrNull { it.getTimestamp("eventAt")?.toDate()?.time ?: 0L }
@@ -1686,6 +1687,7 @@ class MainActivity : ComponentActivity() {
         body.addView(space(24))
         body.addView(space(8))
         body.addView(label("Your shift times, student lists, CSV export and print tools are kept safe in Manage Shifts & Students.", 11f, Color.rgb(69, 107, 87)))
+        body.addView(space(112))
     }
 
     private fun openSchoolGroup(schoolName: String, keys: List<String>, title: String) {
