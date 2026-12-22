@@ -542,7 +542,7 @@ class MainActivity : ComponentActivity() {
             val activeWorkspace = when (currentWorkspace) {
                 "Driver" -> "DRIVER"
                 "Dashboard", "Duty Group", "Admin" -> "ADMIN_DRIVER"
-                "Duty Management", "All groups & students", "All Groups & Students", "Student Groups", "School Group" -> "ADMIN_WORKPLACE"
+                "Duty Management", "Admin Workplace", "All groups & students", "All Groups & Students", "Student Groups", "School Group" -> "ADMIN_WORKPLACE"
                 "Assigned Driver Groups" -> "DRIVER"
                 "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_CHECK"
                 else -> "ADMIN_DRIVER"
@@ -594,7 +594,7 @@ class MainActivity : ComponentActivity() {
             heading.addView(navigation, LinearLayout.LayoutParams(-1, -2))
         }
         root.addView(heading); root.addView(space(20))
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(16)) }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(36)) }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(this@MainActivity.background); addView(body) }
         val pullToRefresh = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this).apply {
             setColorSchemeColors(gold)
@@ -1670,7 +1670,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openSchoolGroup(schoolName: String, keys: List<String>, title: String) {
-        currentWorkspace = "Duty Management"
+        currentWorkspace = "Admin Workplace"
         renderShell(schoolName, "Two-Way Services", true)
         val heading = card()
         val driverLine = label("Driver not assigned", 15f, ink, true)
@@ -1739,8 +1739,15 @@ class MainActivity : ComponentActivity() {
                 sticker.addView(label(emoji, 38f, Color.rgb(5, 120, 87), true))
                 sticker.addView(label(caption, 14f, ink, true))
                 sticker.setOnClickListener {
-                    keys.forEach { logDutyHistory(it, event, status = caption) }
-                    toast("Sticker sent to the school group.")
+                    val targetKey = keys.firstOrNull { groupDocs[it]?.getString("driverUid") == auth.currentUser?.uid }
+                        ?: keys.firstOrNull()
+                    if (targetKey == null) toast("This school group is not ready.")
+                    else {
+                        sticker.isEnabled = false
+                        logDutyHistory(targetKey, event, status = caption)
+                        sticker.postDelayed({ if (sticker.isAttachedToWindow) sticker.isEnabled = true }, 1200L)
+                        toast("Sticker sent to the school group.")
+                    }
                 }
                 body.addView(sticker); body.addView(space(6))
             }
@@ -1803,16 +1810,21 @@ class MainActivity : ComponentActivity() {
         val liveStatus = label("🚐 Live vehicle updates will appear here.", 13f, ink, true)
         val liveTime = label("", 11f, Color.rgb(69, 107, 87))
         liveCard.addView(liveStatus); liveCard.addView(liveTime)
-        if (canPost) liveCard.addView(dutyOutlineButton("STOP SHARING") {
-            keys.forEach { key ->
-                db.collection("dutyGroupControls").document(key).update(mapOf(
+        val stopSharingButton = if (canPost) dutyOutlineButton("STOP SHARING") {
+            val activeKey = keys.firstOrNull { groupDocs[it]?.getBoolean("liveShareActive") == true }
+            if (activeKey == null) toast("Live location is already off.")
+            else {
+                liveCard.isEnabled = false
+                db.collection("dutyGroupControls").document(activeKey).update(mapOf(
                     "liveShareActive" to false, "groupTripActive" to false,
                     "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
-                ))
-                stopGroupGpsSharing(key)
-                logDutyHistory(key, "LIVE_LOCATION_STOPPED", status = "Live location sharing stopped.")
+                )).addOnSuccessListener {
+                    stopGroupGpsSharing(activeKey)
+                    logDutyHistory(activeKey, "LIVE_LOCATION_STOPPED", status = "Live location sharing stopped.")
+                }.addOnFailureListener { e -> toast("Could not stop sharing: " + e.localizedMessage) }
+                liveCard.postDelayed({ if (liveCard.isAttachedToWindow) liveCard.isEnabled = true }, 1200L)
             }
-        })
+        }.also { liveCard.addView(it); it.visibility = View.GONE } else null
         liveCard.setOnClickListener {
             val active = groupDocs.values.firstOrNull { it.getBoolean("groupTripActive") == true } ?: groupDocs.values.firstOrNull()
             if (active == null) toast("Live vehicle is not ready yet.") else showLiveVehicleMap(schoolName, active.reference)
@@ -1839,12 +1851,36 @@ class MainActivity : ComponentActivity() {
                     if (index >= 0) existing[index] = item else existing.add(item)
                 }
                 feed.removeAllViews()
-                existing.sortedByDescending { it.getTimestamp("eventAt")?.toDate()?.time ?: 0L }.forEach { item ->
+                val uniqueMessages = existing.sortedBy { it.getTimestamp("eventAt")?.toDate()?.time ?: 0L }
+                    .distinctBy { item ->
+                        val message = item.getString("status").orEmpty().ifBlank { item.getString("eventType").orEmpty() }.trim()
+                        val minute = (item.getTimestamp("eventAt")?.toDate()?.time ?: 0L) / 60000L
+                        message.lowercase(Locale.ROOT) + "|" + minute
+                    }
+                var lastDateLabel = ""
+                uniqueMessages.forEach { item ->
+                    val eventDate = item.getTimestamp("eventAt")?.toDate()
+                    val dateLabel = eventDate?.let {
+                        val today = java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                        val day = java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(it)
+                        when (day) {
+                            today -> "Today"
+                            java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(System.currentTimeMillis() - 86400000L)) -> "Yesterday"
+                            else -> java.text.SimpleDateFormat("dd MMM yyyy", Locale.US).format(it)
+                        }
+                    } ?: "Earlier"
+                    if (dateLabel != lastDateLabel) {
+                        feed.addView(label(dateLabel, 11f, Color.rgb(5, 120, 87), true).apply { gravity = Gravity.CENTER })
+                        lastDateLabel = dateLabel
+                    }
                     val bubble = card().apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
                     val statusText = item.getString("status").orEmpty().ifBlank { item.getString("eventType") ?: "Group update" }
+                    val eventType = item.getString("eventType").orEmpty()
+                    if (eventType == "CHILD_REACHED_SCHOOL" || eventType == "CHILD_REACHED_HOME") {
+                        bubble.addView(label(if (eventType == "CHILD_REACHED_SCHOOL") "🚌 🏫" else "🚌 🏠", 34f, Color.rgb(5, 120, 87), true))
+                    }
                     bubble.addView(label(if (statusText.contains("LIVE", true)) "🚐 $statusText" else statusText, 14f, ink, true))
-                    val time = item.getTimestamp("eventAt")?.toDate()?.let { formatIst(it) } ?: "Time not available"
-                    bubble.addView(label(time, 10f, Color.rgb(69, 107, 87)))
+                    bubble.addView(label(eventDate?.let { formatIst(it) } ?: "Time not available", 10f, Color.rgb(69, 107, 87)))
                     bubble.tag = item
                     feed.addView(bubble); feed.addView(space(6))
                 }
@@ -1856,14 +1892,22 @@ class MainActivity : ComponentActivity() {
                     val active = doc.getBoolean("liveShareActive") == true
                     val ends = doc.getTimestamp("liveShareEndsAt")?.toDate()
                     if (active && ends != null && ends.time > System.currentTimeMillis()) {
-                        liveStatus.text = "🚐 LIVE VAN LOCATION"
-                        liveTime.text = "Live for 1 hour • ends at " + SimpleDateFormat("hh:mm a", Locale.getDefault()).format(ends)
+                        liveStatus.text = "🟢 LIVE LOCATION ON"
+                        val minutesLeft = ((ends.time - System.currentTimeMillis() + 59999L) / 60000L).coerceAtLeast(0L)
+                        liveTime.text = "Live location ON • $minutesLeft min left • ends at " + SimpleDateFormat("hh:mm a", Locale.getDefault()).format(ends)
                         liveCard.visibility = View.VISIBLE
+                        stopSharingButton?.visibility = View.VISIBLE
                     } else {
                         liveStatus.text = "🚐 No live location is being shared."
                         liveTime.text = ""
+                        stopSharingButton?.visibility = View.GONE
+                        liveCard.visibility = View.VISIBLE
                         if (active && ends != null && ends.time <= System.currentTimeMillis() && canPost) {
                             doc.reference.update(mapOf("liveShareActive" to false, "groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now()))
+                                .addOnSuccessListener {
+                                    stopGroupGpsSharing(key)
+                                    logDutyHistory(key, "LIVE_LOCATION_ENDED", status = "Live location sharing ended.")
+                                }
                         }
                     }
                 }
@@ -4798,50 +4842,46 @@ class MainActivity : ComponentActivity() {
         val groupRef = db.collection("dutyGroupControls").document(groupKey)
         groupRef.get().addOnSuccessListener { group ->
             val groupTitle = group.getString("dutyTitle") ?: groupKey
+            val eventMinute = System.currentTimeMillis() / 60000L
+            val studentIdPart = studentRef?.id ?: "group"
+            val stableId = (groupKey + "_" + eventType + "_" + actorUid + "_" + studentIdPart + "_" + eventMinute)
+                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            val eventRef = db.collection("dutyHistory").document(stableId)
             val base = hashMapOf<String, Any>(
-                "groupKey" to groupKey,
-                "groupTitle" to groupTitle,
-                "eventType" to eventType,
-                "status" to status,
-                "driverUid" to group.getString("driverUid").orEmpty(),
-                "driverName" to group.getString("driverName").orEmpty(),
-                "actorUid" to actorUid,
-                "actorRole" to currentRole,
-                "eventAt" to Timestamp.now(),
-                "locationType" to locationType,
+                "groupKey" to groupKey, "groupTitle" to groupTitle, "eventType" to eventType,
+                "status" to status, "driverUid" to group.getString("driverUid").orEmpty(),
+                "driverName" to group.getString("driverName").orEmpty(), "actorUid" to actorUid,
+                "actorRole" to currentRole, "eventAt" to Timestamp.now(), "locationType" to locationType,
                 "eventLatitude" to (group.getDouble("driverLat") ?: 0.0),
                 "eventLongitude" to (group.getDouble("driverLng") ?: 0.0),
                 "driverSpeedKmh" to (group.getDouble("driverSpeedKmh") ?: 0.0),
                 "gpsUpdatedAt" to (group.getTimestamp("groupLocationUpdatedAt") ?: group.getTimestamp("locationUpdatedAt") ?: Timestamp.now())
             )
-            if (studentRef == null) {
-                db.collection("dutyHistory").add(base)
-                    .addOnFailureListener { e -> toast("History sync failed: " + e.localizedMessage) }
-            } else {
-                studentRef.get().addOnSuccessListener { student ->
-                    base["studentId"] = student.id
-                    base["studentName"] = student.getString("studentName").orEmpty()
-                    base["parentName"] = student.getString("parentName").orEmpty()
-                    base["parentPhone"] = student.getString("parentPhone").orEmpty()
-                    base["parentUid"] = student.getString("parentUid").orEmpty()
-                    base["attendanceStatus"] = student.getString("attendanceStatus").orEmpty()
-                    base["pickupStatus"] = student.getString("pickupStatus").orEmpty()
-                    base["dropStatus"] = student.getString("dropStatus").orEmpty()
-                    base["pickupAddress"] = student.getString("pickupAddress").orEmpty()
-                    base["dropAddress"] = student.getString("dropAddress").orEmpty()
-                    base["pickupMapUrl"] = student.getString("pickupMapUrl").orEmpty()
-                    base["dropMapUrl"] = student.getString("dropMapUrl").orEmpty()
-                    base["pickupTime"] = student.getString("pickupTime").orEmpty()
-                    base["dropTime"] = student.getString("dropTime").orEmpty()
-                    base["pickupUpdatedAt"] = student.getTimestamp("pickupUpdatedAt") ?: Timestamp.now()
-                    base["dropUpdatedAt"] = student.getTimestamp("dropUpdatedAt") ?: Timestamp.now()
-                    db.collection("dutyHistory").add(base)
-                        .addOnFailureListener { e -> toast("History sync failed: " + e.localizedMessage) }
-                }.addOnFailureListener { e -> toast("Student history lookup failed: " + e.localizedMessage) }
+            fun saveEvent() {
+                eventRef.set(base).addOnFailureListener { e -> toast("History sync failed: " + e.localizedMessage) }
             }
+            if (studentRef == null) saveEvent()
+            else studentRef.get().addOnSuccessListener { student ->
+                base["studentId"] = student.id
+                base["studentName"] = student.getString("studentName").orEmpty()
+                base["parentName"] = student.getString("parentName").orEmpty()
+                base["parentPhone"] = student.getString("parentPhone").orEmpty()
+                base["parentUid"] = student.getString("parentUid").orEmpty()
+                base["attendanceStatus"] = student.getString("attendanceStatus").orEmpty()
+                base["pickupStatus"] = student.getString("pickupStatus").orEmpty()
+                base["dropStatus"] = student.getString("dropStatus").orEmpty()
+                base["pickupAddress"] = student.getString("pickupAddress").orEmpty()
+                base["dropAddress"] = student.getString("dropAddress").orEmpty()
+                base["pickupMapUrl"] = student.getString("pickupMapUrl").orEmpty()
+                base["dropMapUrl"] = student.getString("dropMapUrl").orEmpty()
+                base["pickupTime"] = student.getString("pickupTime").orEmpty()
+                base["dropTime"] = student.getString("dropTime").orEmpty()
+                base["pickupUpdatedAt"] = student.getTimestamp("pickupUpdatedAt") ?: Timestamp.now()
+                base["dropUpdatedAt"] = student.getTimestamp("dropUpdatedAt") ?: Timestamp.now()
+                saveEvent()
+            }.addOnFailureListener { e -> toast("Student history lookup failed: " + e.localizedMessage) }
         }.addOnFailureListener { e -> toast("Duty history group lookup failed: " + e.localizedMessage) }
     }
-
     private fun renderDutyHistory() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty History"
