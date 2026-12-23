@@ -6,6 +6,7 @@ Updated 2026-12-23 on the existing Draft PR #34 branch.
 - Fixed the Admin Create Group save details so the new group fields match the Firestore rules.
 - The create form accepts a group name, school/college name, and an optional important highlight.
 - New group cards appear in the school-wise directory even when they have no students yet.
+- Every group card has a direct Manage Group / Add Students action that opens the existing student-management screen.
 - Admin can add or edit a highlight on an existing group. This writes only the group highlight and update metadata.
 - Existing saved highlight values are loaded for both standard and custom groups.
 - Group search also checks the highlight text.
