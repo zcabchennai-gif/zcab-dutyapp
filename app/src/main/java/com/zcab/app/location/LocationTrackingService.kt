@@ -188,12 +188,62 @@ class LocationTrackingService : Service() {
                                 "groupLocationUpdatedAt" to FieldValue.serverTimestamp()
                             ))
                         }
+                        // Keep Parent individual-trip cards in sync with the same authorized
+                        // group GPS feed. Firestore rules already allow the assigned driver
+                        // to update only GPS fields on their own active trips (steps 1–2).
+                        db.collection("trips").whereEqualTo("driverUid", uid).get()
+                            .addOnSuccessListener { trips ->
+                                trips.documents.filter { trip ->
+                                    trip.exists() && (trip.getLong("step") ?: 0L).toInt() in 1..2
+                                }.forEach { trip ->
+                                    trip.reference.update(mapOf(
+                                        "driverLat" to location.latitude,
+                                        "driverLng" to location.longitude,
+                                        "driverSpeedKmh" to speed,
+                                        "isTrackingLive" to true,
+                                        "locationUpdatedAt" to FieldValue.serverTimestamp()
+                                    ))
+                                }
+                            }
                     }
             }
         }
         callback = locationCallback
-        try { fused.requestLocationUpdates(request, locationCallback, Looper.getMainLooper()) }
-        catch (_: SecurityException) { stopSelf() }
+        try {
+            // Publish the last known position immediately instead of waiting for the
+            // first periodic GPS callback.
+            fused.lastLocation.addOnSuccessListener { location ->
+                if (location != null) {
+                    val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
+                    db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
+                        .addOnSuccessListener { groups ->
+                            groups.documents.filter { it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true }
+                                .forEach { group ->
+                                    group.reference.update(mapOf(
+                                        "driverLat" to location.latitude,
+                                        "driverLng" to location.longitude,
+                                        "driverSpeedKmh" to speed,
+                                        "groupLocationUpdatedAt" to FieldValue.serverTimestamp()
+                                    ))
+                                }
+                        }
+                    db.collection("trips").whereEqualTo("driverUid", uid).get()
+                        .addOnSuccessListener { trips ->
+                            trips.documents.filter { (it.getLong("step") ?: 0L).toInt() in 1..2 }
+                                .forEach { trip ->
+                                    trip.reference.update(mapOf(
+                                        "driverLat" to location.latitude,
+                                        "driverLng" to location.longitude,
+                                        "driverSpeedKmh" to speed,
+                                        "isTrackingLive" to true,
+                                        "locationUpdatedAt" to FieldValue.serverTimestamp()
+                                    ))
+                                }
+                        }
+                }
+            }
+            fused.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+        } catch (_: SecurityException) { stopSelf() }
     }
     private fun stopUpdates() {
         callback?.let { fused.removeLocationUpdates(it) }
