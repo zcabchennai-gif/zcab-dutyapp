@@ -3842,7 +3842,7 @@ class MainActivity : ComponentActivity() {
                                         orientation = LinearLayout.HORIZONTAL
                                         gravity = Gravity.CENTER_VERTICAL
                                     }
-                                    studentTitleRow.addView(label(studentName, 20f, Color.rgb(15, 23, 42), true),
+                                    studentTitleRow.addView(label(studentName, 20f, ink, true),
                                         LinearLayout.LayoutParams(0, -2, 1f))
                                     studentTitleRow.addView(dutyOutlineButton("✎ EDIT") {
                                         val editLayout = LinearLayout(this).apply {
@@ -3878,14 +3878,14 @@ class MainActivity : ComponentActivity() {
                                         if (parentName.isBlank() && parentPhone.isBlank()) "⚠ Missing parent details"
                                         else "Parent: " + parentName.ifBlank { "Not added" } + " • " + parentPhone.ifBlank { "No phone" },
                                         12f,
-                                        if (parentPhone.isBlank()) Color.rgb(180, 83, 9) else Color.rgb(51, 65, 85),
+                                        if (parentPhone.isBlank()) Color.rgb(180, 83, 9) else ink,
                                         true
                                     ))
                                     row.addView(space(2))
                                     row.addView(label(
                                         "Pickup: " + displayIndiaTime(student.getString("pickupTime").orEmpty()).ifBlank { "Time not set" } +
                                             " • " + readableLocation(student.getString("pickupAddress").orEmpty()).ifBlank { "Location not set" },
-                                        13f, Color.rgb(51, 65, 85), true
+                                        13f, ink, true
                                     ))
                                     row.addView(label(
                                         "Drop: " + displayIndiaTime(student.getString("dropTime").orEmpty()).ifBlank { "Time not set" } +
@@ -3970,9 +3970,14 @@ class MainActivity : ComponentActivity() {
                                     val callButton = dutyOutlineButton("☎\nCALL") {
                                         if (phoneNumber.isNotBlank()) dialPhone(phoneNumber) else toast("Parent phone number is not available.")
                                     }
-                                    callButton.isEnabled = phoneNumber.isNotBlank()
-                                    callButton.textSize = 9f
+                                    callButton.isEnabled = phoneNumber.filter { it.isDigit() }.length >= 7
+                                    callButton.textSize = 10f
                                     callButton.typeface = Typeface.DEFAULT_BOLD
+                                    callButton.setTextColor(Color.WHITE)
+                                    callButton.background = GradientDrawable().apply {
+                                        setColor(if (callButton.isEnabled) Color.rgb(5, 150, 105) else Color.rgb(107, 114, 128))
+                                        cornerRadius = dp(16).toFloat()
+                                    }
                                     actions.addView(callButton, LinearLayout.LayoutParams(0, dp(54), 1f))
                                     actions.addView(space(4))
                                     val whatsAppButton = dutyOutlineButton("◉\nWhatsApp") {
@@ -5599,22 +5604,17 @@ class MainActivity : ComponentActivity() {
 
     private fun dialPhone(phone: String) {
         val value = phone.trim()
-        if (value.isBlank()) { toast("Phone number is not available."); return }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-            placePhoneCall(value)
-        } else {
-            pendingPhoneCall = value
-            requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), PHONE_CALL_PERMISSION_REQUEST)
-        }
+        val digits = value.filter { it.isDigit() }
+        if (digits.length < 7) { toast("Please check this phone number."); return }
+        // Open the phone dialer. The user confirms the call; Z-CAB does not need direct-call permission.
+        placePhoneCall(value)
     }
 
     private fun placePhoneCall(phone: String) {
         try {
-            startActivity(Intent(Intent.ACTION_CALL, android.net.Uri.parse("tel:" + android.net.Uri.encode(phone))))
-        } catch (_: SecurityException) {
-            toast("Phone permission is required. Use the App Permissions page.")
+            startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(phone))))
         } catch (_: Exception) {
-            toast("Phone calling is not available on this device.")
+            toast("Phone dialer is not available on this device.")
         }
     }
 
