@@ -513,6 +513,12 @@ class MainActivity : ComponentActivity() {
         container.addView(menuButton, LinearLayout.LayoutParams(-1, dp(44)))
     }
 
+    private fun applyBellIcon(target: Button) {
+        target.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_bell, 0, 0, 0)
+        target.compoundDrawablePadding = dp(8)
+        target.setPadding(dp(14), target.paddingTop, dp(14), target.paddingBottom)
+    }
+
     private fun addThemeSwitchRow(container: LinearLayout, refresh: () -> Unit) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2262,8 +2268,8 @@ class MainActivity : ComponentActivity() {
                 trackingActions.addView(stopLive, LinearLayout.LayoutParams(0, dp(44), 1f))
                 panel.addView(trackingActions)
                 val alertActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val homeAlert = dutyOutlineButton("🔔 REACHED HOME") { sendParentArrivalAlert(key, "CHILD_REACHED_HOME", shiftName) }
-                val schoolAlert = dutyOutlineButton("🔔 REACHED SCHOOL") { sendParentArrivalAlert(key, "CHILD_REACHED_SCHOOL", shiftName) }
+                val homeAlert = dutyOutlineButton("REACHED HOME") { sendParentArrivalAlert(key, "CHILD_REACHED_HOME", shiftName) }.apply { applyBellIcon(this) }
+                val schoolAlert = dutyOutlineButton("REACHED SCHOOL") { sendParentArrivalAlert(key, "CHILD_REACHED_SCHOOL", shiftName) }.apply { applyBellIcon(this) }
                 alertActions.addView(homeAlert, LinearLayout.LayoutParams(0, dp(48), 1f))
                 alertActions.addView(space(5))
                 alertActions.addView(schoolAlert, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -2477,13 +2483,13 @@ class MainActivity : ComponentActivity() {
                     row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + student.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
                     if (canPost) {
                         val quickUpdates = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-                        val schoolUpdate = dutyOutlineButton("🔔 REACHED SCHOOL") { }
+                        val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") { }.apply { applyBellIcon(this) }
                         schoolUpdate.setOnClickListener {
                             schoolUpdate.isEnabled = false
                             logDutyHistory(key, "CHILD_REACHED_SCHOOL", student.reference, "Student reached school. Thank you!")
                             schoolUpdate.postDelayed({ if (schoolUpdate.isAttachedToWindow) schoolUpdate.isEnabled = true }, 1200L)
                         }
-                        val homeUpdate = dutyOutlineButton("🔔 REACHED HOME") { }
+                        val homeUpdate = dutyOutlineButton("REACHED HOME") { }.apply { applyBellIcon(this) }
                         homeUpdate.setOnClickListener {
                             homeUpdate.isEnabled = false
                             logDutyHistory(key, "CHILD_REACHED_HOME", student.reference, "Student reached home. Thank you!")
@@ -3675,7 +3681,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     reminderRow.addView(reminderLabel, LinearLayout.LayoutParams(0, dp(36), 1f))
-                                    val reminderButton = dutyOutlineButton("🔔 REMINDER") {
+                                    val reminderButton = dutyOutlineButton("REMINDER") {
                                         val current = java.util.Calendar.getInstance()
                                         android.app.TimePickerDialog(this, { _, hour, minute ->
                                             val chosen = String.format(Locale.ENGLISH, "%02d:%02d", hour, minute)
@@ -3691,6 +3697,7 @@ class MainActivity : ComponentActivity() {
                                             }.addOnFailureListener { e -> toast("Reminder save failed: " + e.localizedMessage) }
                                         }, current.get(java.util.Calendar.HOUR_OF_DAY), current.get(java.util.Calendar.MINUTE), false).show()
                                     }
+                                    applyBellIcon(reminderButton)
                                     reminderRow.addView(reminderButton, LinearLayout.LayoutParams(dp(132), dp(36)))
                                     row.addView(reminderRow)
                                     row.addView(space(5))
