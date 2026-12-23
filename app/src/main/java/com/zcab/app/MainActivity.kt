@@ -1739,7 +1739,7 @@ class MainActivity : ComponentActivity() {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(10), dp(10), dp(10), dp(10))
                     background = GradientDrawable().apply {
-                        setColor(if (isNightModeEnabled()) Color.rgb(31, 41, 37) else Color.rgb(240, 253, 244))
+                        setColor(Color.rgb(240, 253, 244))
                         cornerRadius = dp(14).toFloat()
                         setStroke(dp(1), Color.rgb(110, 231, 183))
                     }
@@ -1748,13 +1748,7 @@ class MainActivity : ComponentActivity() {
                 val messageInput = input("$shiftName group message")
                 messageInput.maxLines = 2
                 panel.addView(messageInput)
-                panel.addView(dutyOutlineButton("SEND $shiftName MESSAGE") {
-                    val message = messageInput.text.toString().trim()
-                    if (message.isBlank()) toast("Type a group message first.")
-                    else {
-                        val send = it
-                    }
-                }.apply {
+                panel.addView(dutyOutlineButton("SEND $shiftName MESSAGE") { }.apply {
                     setOnClickListener {
                         val message = messageInput.text.toString().trim()
                         if (message.isBlank()) toast("Type a group message first.")
