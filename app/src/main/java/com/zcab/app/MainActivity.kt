@@ -3617,8 +3617,8 @@ class MainActivity : ComponentActivity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(gold)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.WHITE)
-                setStroke(dp(1), Color.rgb(5, 150, 105))
+                setColor(panel)
+                setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(5, 150, 105))
                 cornerRadius = dp(14).toFloat()
             }
             setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -5690,7 +5690,7 @@ class MainActivity : ComponentActivity() {
 
     private fun input(hintText: String) = EditText(this).apply {
         hint = hintText
-        setHintTextColor(Color.rgb(91, 125, 105))
+        setHintTextColor(if (composeNightMode) Color.rgb(166, 190, 176) else Color.rgb(91, 125, 105))
         setTextColor(ink)
         textSize = 15f
         setSingleLine(true)
@@ -5703,9 +5703,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         background = GradientDrawable().apply {
-            setColor(Color.WHITE)
+            setColor(panel)
             cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(167, 243, 208))
+            setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(167, 243, 208))
         }
     }
 
@@ -5731,9 +5731,9 @@ class MainActivity : ComponentActivity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(18), dp(18), dp(18), dp(18))
         background = GradientDrawable().apply {
-            setColor(Color.WHITE)
+            setColor(panel)
             cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), Color.rgb(167, 243, 208))
+            setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(167, 243, 208))
         }
         elevation = dp(3).toFloat()
     }
