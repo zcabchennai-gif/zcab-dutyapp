@@ -928,10 +928,10 @@ class MainActivity : ComponentActivity() {
             val groupRef = db.collection("dutyGroupControls").document(selected.first)
             groupRef.collection("students").get().addOnSuccessListener { currentStudents ->
                 val groupTests = currentStudents.documents.filter {
-                    (it.getString("studentName") ?: "").contains("test", ignoreCase = true)
+                    (it.getString("studentName") ?: "").trim().let { name -> name.equals("test", ignoreCase = true) || name.startsWith("test ", ignoreCase = true) }
                 }
                 val sourceTests = candidates.filter {
-                    (it.getString("studentName") ?: it.getString("passengerName") ?: "").contains("test", ignoreCase = true)
+                    (it.getString("studentName") ?: it.getString("passengerName") ?: "").trim().let { name -> name.equals("test", ignoreCase = true) || name.startsWith("test ", ignoreCase = true) }
                 }
                 val refs = (groupTests.map { it.reference } + sourceTests.map { it.reference }).distinctBy { it.path }
                 if (refs.isEmpty()) {
@@ -964,7 +964,7 @@ class MainActivity : ComponentActivity() {
         }
         fun refreshTestDeleteVisibility() {
             removeTestButton.visibility = if (groupHasTestEntries || candidates.any {
-                (it.getString("studentName") ?: it.getString("passengerName") ?: "").contains("test", ignoreCase = true)
+                (it.getString("studentName") ?: it.getString("passengerName") ?: "").trim().let { name -> name.equals("test", ignoreCase = true) || name.startsWith("test ", ignoreCase = true) }
             }) View.VISIBLE else View.GONE
         }
         fun showCandidates() {
@@ -989,7 +989,7 @@ class MainActivity : ComponentActivity() {
                 .addOnSuccessListener { schedules ->
                     groupRef.collection("students").get().addOnSuccessListener { current ->
                         groupHasTestEntries = current.documents.any {
-                            (it.getString("studentName") ?: "").contains("test", ignoreCase = true)
+                            (it.getString("studentName") ?: "").trim().let { name -> name.equals("test", ignoreCase = true) || name.startsWith("test ", ignoreCase = true) }
                         }
                         val alreadyAdded = current.documents.mapNotNull { it.getString("sourceScheduleId") }.toSet()
                         val available = schedules.documents.distinctBy { it.id }.filter { it.id !in alreadyAdded }
