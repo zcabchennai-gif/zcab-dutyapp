@@ -1,5 +1,5 @@
 name: Z-CAB V9 Phase A Android APK
-run-name: Z-CAB V9.9.2 APK • ${{ github.ref_name }}
+run-name: Z-CAB V9.9.3 APK • ${{ github.ref_name }}
 
 on:
   push:
@@ -77,7 +77,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: zcab-v9-9-2-debug-apk
+          name: zcab-v9-9-3-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
