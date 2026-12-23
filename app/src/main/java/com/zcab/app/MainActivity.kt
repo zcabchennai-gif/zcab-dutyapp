@@ -451,11 +451,15 @@ class MainActivity : ComponentActivity() {
                     status.text = "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating")
                     map.evaluateJavascript("updateVehicle(" + lat + "," + lng + ")", null)
                 } else {
-                    status.text = "Driver is off duty. Live location will show once the trip starts."
+                    status.text = if (doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true)
+                        "Driver live GPS is ON, but the location is not fresh yet."
+                    else "Driver live GPS is OFF. Ask the Driver to tap START 1-HOUR LIVE."
                     map.evaluateJavascript("hideVehicle()", null)
                 }
             } else {
-                status.text = "Driver is off duty. Live location will show once the trip starts."
+                status.text = if (doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true)
+                    "Driver live GPS is ON, but no location has arrived yet."
+                else "Driver live GPS is OFF. Ask the Driver to tap START 1-HOUR LIVE."
                 map.evaluateJavascript("hideVehicle()", null)
             }
         }
@@ -5766,7 +5770,10 @@ class MainActivity : ComponentActivity() {
             .addSnapshotListener { snapshot, error ->
                 list.removeAllViews()
                 if (error != null) {
-                    list.addView(empty("Unable to sync your child's group duties: " + error.localizedMessage))
+                    val detail = error.localizedMessage.orEmpty()
+                    val indexHint = if (detail.contains("FAILED_PRECONDITION", true) || detail.contains("index", true))
+                        " A students collection-group index is required. Deploy firestore.indexes.json from this project." else ""
+                    list.addView(empty("Unable to sync your child's group duties: " + detail + indexHint))
                     return@addSnapshotListener
                 }
                 val students = snapshot?.documents.orEmpty().filter { it.getBoolean("active") != false }
