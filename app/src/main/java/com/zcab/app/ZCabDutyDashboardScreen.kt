@@ -501,20 +501,7 @@ fun ZCabDutyDashboardScreen(
                         if (view.childCount == 0) onRenderQuickStudentAssignment(view)
                     }
                 )
-                SectionTitle("MY DRIVER DUTIES", "Duties assigned to your own driver account")
-                AndroidView(
-                    modifier = Modifier.fillMaxWidth(),
-                    factory = { context ->
-                        LinearLayout(context).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setPadding(0, 0, 0, 0)
-                            onRenderHomeDutyGroups(this, true)
-                        }
-                    },
-                    update = { view ->
-                        if (view.childCount == 0) onRenderHomeDutyGroups(view, true)
-                    }
-                )
+
             }
 
             parentRole -> {
