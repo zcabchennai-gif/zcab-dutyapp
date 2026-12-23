@@ -535,10 +535,28 @@ class MainActivity : ComponentActivity() {
             if (e.isBlank() || p.isBlank()) toast("Enter email and password")
             else {
                 login.isEnabled = false
-                auth.signInWithEmailAndPassword(e, p).addOnCompleteListener { task ->
+                try {
+                    auth.signInWithEmailAndPassword(e, p).addOnCompleteListener { task ->
+                        login.isEnabled = true
+                        try {
+                            if (task.isSuccessful) {
+                                val signedInUid = auth.currentUser?.uid
+                                if (signedInUid.isNullOrBlank()) {
+                                    renderAuth("Sign-in finished but the account session was not available. Please try again.")
+                                } else {
+                                    loadProfile(signedInUid)
+                                }
+                            } else {
+                                toast(task.exception?.localizedMessage ?: "Sign in failed. Please check your details and connection.")
+                            }
+                        } catch (error: Exception) {
+                            login.isEnabled = true
+                            renderAuth("Sign-in could not finish. Please try again. " + (error.localizedMessage ?: ""))
+                        }
+                    }
+                } catch (error: Exception) {
                     login.isEnabled = true
-                    if (task.isSuccessful) auth.currentUser?.uid?.let { loadProfile(it) }
-                    else toast(task.exception?.localizedMessage ?: "Sign in failed")
+                    toast("Unable to start sign-in: " + (error.localizedMessage ?: "Please try again."))
                 }
             }
         }
@@ -607,25 +625,48 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadProfile(uid: String) {
-        db.collection("users").document(uid).get()
-            .addOnSuccessListener { doc ->
-                if (!doc.exists()) {
-                    auth.signOut()
-                    renderAuth("Account profile is missing. Contact the Z-CAB administrator.")
-                } else {
-                    if (doc.getBoolean("accountDisabled") == true || doc.getBoolean("accountEnabled") == false) { currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty(); renderAccountDisabled(); return@addOnSuccessListener }
-                    currentRole = doc.getString("role") ?: "pending"
-                    currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
-                    currentDriverId = doc.getString("driverId")?.trim()?.takeIf { it.isNotBlank() }
-                        ?: if (currentName.equals("Mohamed Ziaulhaq", ignoreCase = true)) "SPSXTN5N"
-                        else uid.take(8).uppercase(Locale.getDefault())
-                    if (currentRole !in listOf("admin", "parent", "student", "driver")) renderPending() else renderHome()
+        try {
+            db.collection("users").document(uid).get()
+                .addOnSuccessListener { doc ->
+                    try {
+                        if (!doc.exists()) {
+                            // Keep the authenticated session intact. A missing profile must not delete or alter account data.
+                            renderAuth("Account profile is missing. Contact the Z-CAB administrator.")
+                            return@addOnSuccessListener
+                        }
+                        if (doc.getBoolean("accountDisabled") == true || doc.getBoolean("accountEnabled") == false) {
+                            currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
+                            renderAccountDisabled()
+                            return@addOnSuccessListener
+                        }
+                        currentRole = doc.getString("role") ?: "pending"
+                        currentName = doc.getString("displayName") ?: auth.currentUser?.email.orEmpty()
+                        currentDriverId = doc.getString("driverId")?.trim()?.takeIf { it.isNotBlank() }
+                            ?: if (currentName.equals("Mohamed Ziaulhaq", ignoreCase = true)) "SPSXTN5N"
+                            else uid.take(8).uppercase(Locale.getDefault())
+                        if (currentRole !in listOf("admin", "parent", "student", "driver")) {
+                            renderPending()
+                        } else {
+                            try {
+                                renderHome()
+                            } catch (error: Exception) {
+                                toast("Your account loaded, but the Home screen could not open: " + (error.localizedMessage ?: "Please try again."))
+                                renderAuth("Your account is signed in. Please reopen Z-CAB.")
+                            }
+                        }
+                    } catch (error: Exception) {
+                        toast("Unable to open your account: " + (error.localizedMessage ?: "Please try again."))
+                        renderAuth("Your account could not be opened. Please try again.")
+                    }
                 }
-            }
-            .addOnFailureListener { error ->
-                toast("Unable to load account profile: ${error.localizedMessage}")
-                renderAuth("Check your internet connection and try again.")
-            }
+                .addOnFailureListener { error ->
+                    toast("Unable to load account profile: ${error.localizedMessage ?: "Please check your internet connection."}")
+                    renderAuth("Profile loading failed. Your account was not changed. Please try again.")
+                }
+        } catch (error: Exception) {
+            toast("Unable to start profile loading: " + (error.localizedMessage ?: "Please try again."))
+            renderAuth("Profile loading could not start. Please try again.")
+        }
     }
 
     private fun renderAccountDisabled() {
