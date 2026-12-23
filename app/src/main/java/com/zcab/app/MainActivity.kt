@@ -54,9 +54,9 @@ import java.util.TimeZone
 
 class MainActivity : ComponentActivity() {
     private val gold = Color.rgb(5, 150, 105) // Z-CAB emerald accent (#059669)
-    private val ink = Color.rgb(6, 40, 30) // High-contrast daylight text
-    private val background = Color.rgb(240, 253, 244) // Pale-mint app canvas
-    private val panel = Color.WHITE // Frosted-glass card base
+    private val ink: Int get() = if (composeNightMode) Color.rgb(235, 245, 239) else Color.rgb(6, 40, 30)
+    private val background: Int get() = if (composeNightMode) Color.rgb(11, 21, 17) else Color.rgb(240, 253, 244)
+    private val panel: Int get() = if (composeNightMode) Color.rgb(23, 37, 30) else Color.WHITE
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db by lazy { FirebaseFirestore.getInstance() }
     private lateinit var body: LinearLayout
@@ -91,13 +91,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        composeNightMode = true
-        getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", true).apply()
+        composeNightMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("night_mode", true)
         desktopMode = getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).getBoolean("desktop_mode", false)
         applyDesktopMode()
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.rgb(245, 255, 249), android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(background, android.graphics.Color.TRANSPARENT)
+            statusBarStyle = if (composeNightMode) SystemBarStyle.dark(android.graphics.Color.rgb(11, 21, 17))
+                else SystemBarStyle.light(android.graphics.Color.rgb(245, 255, 249), android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = if (composeNightMode) SystemBarStyle.dark(android.graphics.Color.rgb(11, 21, 17))
+                else SystemBarStyle.light(background, android.graphics.Color.TRANSPARENT)
         )
         val user = auth.currentUser
         if (user == null) renderAuth() else loadProfile(user.uid)
@@ -442,8 +443,8 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
         }
         val options = listOf(
-            Triple("DRIVER", "DRIVER", "DRIVER"),
             Triple("ADMIN_DRIVER", "ADMIN +\nDRIVER", "ADMIN + DRIVER"),
+            Triple("DRIVER", "DRIVER", "DRIVER"),
             Triple("ADMIN_WORKPLACE", "ADMIN\nWORKPLACE", "ADMIN WORKPLACE"),
             Triple("PARENT_APPROVALS", "PARENT\nAPPROVALS", "PARENT APPROVALS")
         )
@@ -536,9 +537,9 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
+                setColor(panel)
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(167, 243, 208))
+                setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(167, 243, 208))
             }
             elevation = dp(2).toFloat()
         }
@@ -577,6 +578,9 @@ class MainActivity : ComponentActivity() {
         }
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(space(8))
+            if (title == "ADMIN WORKPLACE") {
+                addHamburgerMenu(heading)
+            } else {
             val navigation = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -619,6 +623,7 @@ class MainActivity : ComponentActivity() {
             }
             heading.addView(navigation, LinearLayout.LayoutParams(-1, -2))
             addHamburgerMenu(heading)
+            }
         }
         root.addView(heading); root.addView(space(20))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(36)) }
@@ -869,6 +874,7 @@ class MainActivity : ComponentActivity() {
                     onOpenAbout = { renderAbout() },
                     onOpenDedicatedDriverHome = { renderDriver() },
                     onSignOut = { signOut() },
+                    onOpenPermissions = { renderAppPermissions() },
                     isNightMode = composeNightMode,
                     onToggleNightMode = { enabled ->
                         composeNightMode = enabled
@@ -894,8 +900,8 @@ class MainActivity : ComponentActivity() {
         container.orientation = LinearLayout.VERTICAL
         container.setPadding(dp(10), dp(8), dp(10), dp(8))
         container.background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(1), Color.rgb(209, 232, 218))
+            setColor(panel)
+            setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(209, 232, 218))
             cornerRadius = dp(16).toFloat()
         }
 
@@ -912,14 +918,44 @@ class MainActivity : ComponentActivity() {
         val driverButton = dutyOutlineButton("SELECT APPROVED DRIVER") { }
         val search = input("Search student name")
         val roster = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val countLabel = label("0 STUDENTS SELECTED • MAXIMUM 10 PER GROUP", 11f, Color.rgb(69, 107, 87), true)
+        val countLabel = label("0 STUDENTS SELECTED • MAXIMUM 10 PER GROUP", 11f, if (composeNightMode) Color.rgb(190, 220, 202) else Color.rgb(69, 107, 87), true)
         val candidates = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
+        val removeTestButton = dutyOutlineButton("REMOVE TEST ENTRIES") { }
+        removeTestButton.visibility = View.GONE
+        removeTestButton.setOnClickListener {
+            val testDocs = candidates.filter { doc ->
+                (doc.getString("studentName") ?: doc.getString("passengerName") ?: "").contains("test", ignoreCase = true)
+            }
+            if (testDocs.isEmpty()) {
+                toast("No test entries found in this list.")
+            } else {
+                val names = testDocs.map { it.getString("studentName") ?: it.getString("passengerName") ?: "Test entry" }
+                AlertDialog.Builder(this)
+                    .setTitle("Remove test entries?")
+                    .setMessage("Only these test entries will be deleted:\\n" + names.joinToString("\\n"))
+                    .setPositiveButton("DELETE TEST ENTRIES") { _, _ ->
+                        val batch = db.batch()
+                        testDocs.forEach { batch.delete(it.reference) }
+                        batch.commit().addOnSuccessListener {
+                            toast(testDocs.size.toString() + " test entries removed.")
+                            loadCandidates()
+                        }.addOnFailureListener { e -> toast("Test entries were not removed: " + e.localizedMessage) }
+                    }
+                    .setNegativeButton("CANCEL", null)
+                    .show()
+            }
+        }
         val selectedIds = linkedSetOf<String>()
         val checkRows = mutableListOf<Pair<com.google.firebase.firestore.DocumentSnapshot, android.widget.CheckBox>>()
         var chosenDriver: AccountOption? = null
 
         fun refreshCount() {
             countLabel.text = selectedIds.size.toString() + " STUDENTS SELECTED • MAXIMUM 10 PER GROUP"
+        }
+        fun refreshTestDeleteVisibility() {
+            removeTestButton.visibility = if (candidates.any {
+                (it.getString("studentName") ?: it.getString("passengerName") ?: "").contains("test", ignoreCase = true)
+            }) View.VISIBLE else View.GONE
         }
         fun showCandidates() {
             val query = search.text.toString().trim().lowercase(Locale.ROOT)
@@ -944,6 +980,7 @@ class MainActivity : ComponentActivity() {
                         val available = schedules.documents.distinctBy { it.id }.filter { it.id !in alreadyAdded }
                         candidates.clear()
                         candidates.addAll(available)
+                        refreshTestDeleteVisibility()
                         roster.removeAllViews()
                         if (available.isEmpty()) {
                             db.collection("bookings").whereEqualTo("status", "Pending").get()
@@ -957,6 +994,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     candidates.clear()
                                     candidates.addAll(pending)
+                                    refreshTestDeleteVisibility()
                                     roster.removeAllViews()
                                     if (pending.isEmpty()) {
                                         roster.addView(label("NO AVAILABLE STUDENTS", 12f, Color.rgb(180, 83, 9), true))
@@ -966,8 +1004,11 @@ class MainActivity : ComponentActivity() {
                                         pending.forEach { doc ->
                                             val check = android.widget.CheckBox(this).apply {
                                                 text = (doc.getString("passengerName") ?: "Student") + " • " + (doc.getString("pickupTime") ?: "Pickup time not set")
-                                                textSize = 12f
-                                                setTextColor(Color.rgb(25, 55, 42))
+                                                textSize = 14f
+                                                minHeight = dp(48)
+                                                setPadding(dp(10), dp(7), dp(10), dp(7))
+                                                buttonTintList = android.content.res.ColorStateList.valueOf(if (composeNightMode) Color.rgb(16, 185, 129) else Color.rgb(5, 150, 105))
+                                                setTextColor(if (composeNightMode) Color.rgb(235, 245, 239) else Color.rgb(25, 55, 42))
                                                 setOnCheckedChangeListener { _, checked ->
                                                     if (checked && selectedIds.size >= 10) {
                                                         isChecked = false
@@ -993,8 +1034,11 @@ class MainActivity : ComponentActivity() {
                                 val name = doc.getString("studentName") ?: "Student"
                                 val check = android.widget.CheckBox(this).apply {
                                     text = name + "  •  " + (doc.getString("pickupTime") ?: "Pickup time not set")
-                                    textSize = 12f
-                                    setTextColor(Color.rgb(25, 55, 42))
+                                    textSize = 14f
+                                    minHeight = dp(48)
+                                    setPadding(dp(10), dp(7), dp(10), dp(7))
+                                    buttonTintList = android.content.res.ColorStateList.valueOf(if (composeNightMode) Color.rgb(16, 185, 129) else Color.rgb(5, 150, 105))
+                                    setTextColor(if (composeNightMode) Color.rgb(235, 245, 239) else Color.rgb(25, 55, 42))
                                     setOnCheckedChangeListener { _, checked ->
                                         if (checked) {
                                             if (selectedIds.size >= 10) {
@@ -1067,13 +1111,18 @@ class MainActivity : ComponentActivity() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
         container.addView(countLabel)
-        val rosterScroll = android.widget.ScrollView(this).apply {
+        container.addView(removeTestButton, LinearLayout.LayoutParams(-1, dp(40)))
+        val rosterScroll = object : android.widget.ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val limitedHeight = View.MeasureSpec.makeMeasureSpec(dp(150), View.MeasureSpec.AT_MOST)
+                super.onMeasure(widthMeasureSpec, limitedHeight)
+            }
+        }.apply {
             isFillViewport = false
             addView(roster)
-            layoutParams = LinearLayout.LayoutParams(-1, dp(150))
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
         container.addView(rosterScroll)
-        container.addView(space(6))
         container.addView(label("STEP 3 • ASSIGN SELECTED STUDENTS", 11f, Color.rgb(22, 132, 76), true))
         val assignButton = button("ASSIGN SELECTED TO GROUP")
         assignButton.setOnClickListener {
@@ -1767,9 +1816,30 @@ class MainActivity : ComponentActivity() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Admin Workplace"
         renderShell("ADMIN WORKPLACE", "Manage school duties and group updates.", true)
+        val themeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        themeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true),
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        themeRow.addView(Switch(this).apply {
+            isChecked = composeNightMode
+            setOnCheckedChangeListener { _, enabled ->
+                composeNightMode = enabled
+                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", enabled).apply()
+                val barColor = if (enabled) android.graphics.Color.rgb(11, 21, 17) else android.graphics.Color.rgb(245, 255, 249)
+                window.statusBarColor = barColor
+                window.navigationBarColor = barColor
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !enabled
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !enabled
+                renderDutyManagement()
+            }
+        })
+        body.addView(themeRow)
+        body.addView(space(6))
         body.addView(label("DUTY ASSIGNMENT", 17f, ink, true))
         body.addView(dutyOutlineButton("ASSIGN STUDENTS TO MORNING / AFTERNOON DUTIES") {
-            renderQuickStudentAssignment(body)
+            renderHome()
         }, LinearLayout.LayoutParams(-1, dp(48)))
         body.addView(space(12))
         val schools = listOf(
@@ -1799,9 +1869,9 @@ class MainActivity : ComponentActivity() {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(10), dp(10), dp(10), dp(10))
                     background = GradientDrawable().apply {
-                        setColor(Color.rgb(240, 253, 244))
+                        setColor(panel)
                         cornerRadius = dp(14).toFloat()
-                        setStroke(dp(1), Color.rgb(110, 231, 183))
+                        setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(110, 231, 183))
                     }
                 }
                 panel.addView(label("$shiftName DUTY", 14f, ink, true))
@@ -1875,17 +1945,18 @@ class MainActivity : ComponentActivity() {
                 panel.addView(alertActions)
                 shiftPanels.addView(panel)
                 shiftPanels.addView(space(8))
-                adminWorkspaceListeners.add(groupRef.addSnapshotListener { doc, err ->
-                    if (err == null && doc != null && doc.exists()) {
-                        groupDocs[key] = doc
-                        val active = doc.getBoolean("liveShareActive") == true
-                        val ends = doc.getTimestamp("liveShareEndsAt")?.toDate()
-                        if (active && ends != null && ends.time > System.currentTimeMillis()) {
-                            val mins = ((ends.time - System.currentTimeMillis() + 59999L) / 60000L).coerceAtLeast(0L)
-                            trackingStatus.text = "● LIVE • $mins min remaining"
+                val countdown = object : Runnable {
+                    override fun run() {
+                        val doc = groupDocs[key]
+                        val active = doc?.getBoolean("liveShareActive") == true
+                        val endMillis = doc?.getTimestamp("liveShareEndsAt")?.toDate()?.time ?: 0L
+                        if (active && endMillis > System.currentTimeMillis()) {
+                            val seconds = ((endMillis - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+                            trackingStatus.text = String.format(Locale.ROOT, "● LIVE • %02d:%02d remaining", seconds / 60L, seconds % 60L)
+                            if (trackingStatus.isAttachedToWindow) trackingStatus.postDelayed(this, 1000L)
                         } else {
                             trackingStatus.text = "Live location is OFF"
-                            if (active && ends != null && ends.time <= System.currentTimeMillis()) {
+                            if (active && endMillis > 0L) {
                                 groupRef.update(mapOf("liveShareActive" to false, "groupTripActive" to false,
                                     "groupTripUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
                                     .addOnSuccessListener {
@@ -1895,15 +1966,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                adminWorkspaceListeners.add(groupRef.addSnapshotListener { doc, err ->
+                    if (err == null && doc != null && doc.exists()) {
+                        groupDocs[key] = doc
+                        trackingStatus.removeCallbacks(countdown)
+                        trackingStatus.post(countdown)
+                    }
                 })
             }
             cards.addView(schoolCard)
             cards.addView(space(12))
         }
-        body.addView(dutyOutlineButton("MANAGE SHIFTS & STUDENTS") {
-            renderDutyManagementLegacy(emptyList())
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-        body.addView(space(100))
+        body.addView(space(12))
     }
 
     private fun openSchoolGroup(schoolName: String, keys: List<String>, title: String) {
