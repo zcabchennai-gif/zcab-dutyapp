@@ -4318,6 +4318,22 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "User Approvals"
         approvalsListener?.remove()
         renderShell("APPROVAL CENTRE", "Approve Parent, College Student and Driver accounts, then enable or disable access.", true)
+        val approvalsThemeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        approvalsThemeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true), LinearLayout.LayoutParams(0, dp(42), 1f))
+        approvalsThemeRow.addView(Switch(this).apply {
+            isChecked = !composeNightMode
+            contentDescription = "Light mode on, dark mode off"
+            setOnCheckedChangeListener { _, lightModeOn ->
+                composeNightMode = !lightModeOn
+                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", !lightModeOn).apply()
+                val barColor = if (lightModeOn) Color.rgb(245, 255, 249) else Color.rgb(11, 21, 17)
+                window.statusBarColor = barColor; window.navigationBarColor = barColor
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
+                renderUserApprovals()
+            }
+        })
+        body.addView(approvalsThemeRow)
         val summary = card()
         summary.addView(label("ACCOUNT APPROVAL & ACCESS CONTROL", 14f, gold, true))
         summary.addView(label("Approve pending registrations. Use each approved account switch to enable or pause access.", 12f, Color.rgb(69, 107, 87)))
