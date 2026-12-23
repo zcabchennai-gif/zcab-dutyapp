@@ -1468,6 +1468,12 @@ class MainActivity : ComponentActivity() {
         container.addView(dutyOutlineButton("PICK FROM EXISTING APPROVED PARENTS / STUDENTS") {
             showExistingApprovedParentStudentPicker(selected.first, selected.second, selected.third, chosenDriver)
         }, LinearLayout.LayoutParams(-1, dp(46)))
+        container.addView(dutyOutlineButton("IMPORT FROM GOOGLE CONTACTS") {
+            AlertDialog.Builder(this).setTitle("Import one selected contact")
+                .setMessage("Android opens its contact picker. Z-CAB reads and saves only the contact you choose (name and phone number), checks matching phone numbers, and lets you link it to a Morning or Afternoon group. Your full phonebook is not uploaded or scanned.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CHOOSE CONTACT") { _, _ -> openCustomerContactPicker() }.show()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
         container.addView(space(5))
         container.addView(label("STEP 3 • ASSIGN SELECTED STUDENTS", 11f, Color.rgb(22, 132, 76), true))
         val assignButton = button("ASSIGN SELECTED TO GROUP")
