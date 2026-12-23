@@ -521,7 +521,7 @@ class MainActivity : ComponentActivity() {
         }
         row.addView(
             label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f,
-                if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(4, 100, 65), true),
+                if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(6, 95, 70), true),
             LinearLayout.LayoutParams(0, dp(42), 1f)
         )
         row.addView(Switch(this).apply {
@@ -530,7 +530,7 @@ class MainActivity : ComponentActivity() {
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             trackTintList = android.content.res.ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(Color.rgb(4, 112, 74), Color.rgb(125, 137, 131))
+                intArrayOf(Color.rgb(6, 112, 74), Color.rgb(125, 137, 131))
             )
             setOnCheckedChangeListener { _, lightModeOn ->
                 composeNightMode = !lightModeOn
@@ -959,7 +959,9 @@ class MainActivity : ComponentActivity() {
             Triple("anjuman_school_morning", "Anjuman School", "Morning"),
             Triple("anjuman_school_afternoon", "Anjuman School", "Afternoon"),
             Triple("siet_college_morning", "SIET College", "Morning"),
-            Triple("siet_college_afternoon", "SIET College", "Afternoon")
+            Triple("siet_college_afternoon", "SIET College", "Afternoon"),
+            Triple("al_hira_model_school_morning", "Al Hira Model School", "Morning"),
+            Triple("al_hira_model_school_afternoon", "Al Hira Model School", "Afternoon")
         )
         var selected = groupOptions[0]
         val groupButton = dutyOutlineButton("SELECT TARGET GROUP • " + selected.second + " • " + selected.third) { }
@@ -1006,6 +1008,36 @@ class MainActivity : ComponentActivity() {
         val selectedIds = linkedSetOf<String>()
         val checkRows = mutableListOf<Pair<com.google.firebase.firestore.DocumentSnapshot, android.widget.CheckBox>>()
         var chosenDriver: AccountOption? = null
+        var defaultOwnerDriver: AccountOption? = null
+        db.collection("users").whereIn("role", listOf("driver", "admin")).get()
+            .addOnSuccessListener { snap ->
+                val approved = snap.documents.filter { doc ->
+                    doc.getBoolean("accountDisabled") != true &&
+                        doc.getBoolean("accountEnabled") != false &&
+                        (doc.getString("role") == "driver" ||
+                            (doc.getString("role") == "admin" &&
+                                (doc.getBoolean("driverEnabled") == true ||
+                                    (doc.id == auth.currentUser?.uid && !doc.getString("driverId").isNullOrBlank()))))
+                }.map { doc ->
+                    AccountOption(
+                        doc.id,
+                        doc.getString("displayName") ?: "",
+                        doc.getString("email") ?: "",
+                        doc.getString("driverId")?.takeIf { it.isNotBlank() } ?: "driver"
+                    )
+                }
+                defaultOwnerDriver = approved.firstOrNull {
+                    it.role.equals("SPSXTN5N", true) ||
+                        it.name.equals("Mohamed Ziaulhaq", true) ||
+                        it.uid == auth.currentUser?.uid && currentDriverId.equals("SPSXTN5N", true)
+                }
+                if (defaultOwnerDriver != null) {
+                    chosenDriver = defaultOwnerDriver
+                    driverButton.text = "DRIVER • " + defaultOwnerDriver!!.display() + " • DEFAULT"
+                }
+            }.addOnFailureListener { e ->
+                toast("Default owner-driver could not load: " + e.localizedMessage)
+            }
 
         fun refreshCount() {
             countLabel.text = selectedIds.size.toString() + " STUDENTS SELECTED • MAXIMUM 10 PER GROUP"
@@ -1138,8 +1170,9 @@ class MainActivity : ComponentActivity() {
                 .setItems(groupOptions.map { it.second + " • " + it.third }.toTypedArray()) { _, index ->
                     selected = groupOptions[index]
                     groupButton.text = "TARGET GROUP • " + selected.second + " • " + selected.third
-                    chosenDriver = null
-                    driverButton.text = "SELECT APPROVED DRIVER"
+                    chosenDriver = defaultOwnerDriver
+                    driverButton.text = defaultOwnerDriver?.let { "DRIVER • " + it.display() + " • DEFAULT" }
+                        ?: "SELECT APPROVED DRIVER"
                     loadCandidates()
                 }.show()
         }
@@ -1187,6 +1220,10 @@ class MainActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
         container.addView(rosterScroll)
+        container.addView(dutyOutlineButton("PICK FROM EXISTING APPROVED PARENTS / STUDENTS") {
+            showExistingApprovedParentStudentPicker(selected.first, selected.second, selected.third, chosenDriver)
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        container.addView(space(5))
         container.addView(label("STEP 3 • ASSIGN SELECTED STUDENTS", 11f, Color.rgb(22, 132, 76), true))
         val assignButton = button("ASSIGN SELECTED TO GROUP")
         assignButton.setOnClickListener {
@@ -4347,6 +4384,11 @@ class MainActivity : ComponentActivity() {
         val summary = card()
         summary.addView(label("ACCOUNT APPROVAL & ACCESS CONTROL", 14f, gold, true))
         summary.addView(label("Approve pending registrations. Use each approved account switch to enable or pause access.", 12f, Color.rgb(69, 107, 87)))
+        if (currentDriverId.equals("SPSXTN5N", true) || currentName.equals("Mohamed Ziaulhaq", true)) {
+            summary.addView(space(6))
+            summary.addView(label("OWNER-DRIVER • Mohamed Ziaulhaq • SPSXTN5N • APPROVED / ACTIVE", 13f, Color.rgb(4, 120, 87), true))
+            summary.addView(label("Extra hired drivers appear here only after their own accounts are approved.", 11f, Color.rgb(69, 107, 87)))
+        }
         body.addView(summary); body.addView(space(10))
         body.addView(button("REFRESH APPROVALS").apply { setOnClickListener { renderUserApprovals() } }, LinearLayout.LayoutParams(-1, dp(44)))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -5406,7 +5448,7 @@ class MainActivity : ComponentActivity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
-            setPadding(0, 0, 0, dp(48))
+            setPadding(0, 0, 0, dp(104))
         }
         root.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
@@ -5464,6 +5506,13 @@ class MainActivity : ComponentActivity() {
         val dutyToggle = button("OFF  ○").apply { textSize = 14f; backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(120, 128, 134)) }
         dutyPanel.addView(dutyToggle, LinearLayout.LayoutParams(dp(126), dp(48)))
         content.addView(dutyPanel)
+
+        val assignedDutyPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        renderAssignedDutyGroups(assignedDutyPanel, onlyCurrentDriver = true, showHeading = true)
+        content.addView(assignedDutyPanel, LinearLayout.LayoutParams(-1, -2))
 
         val progress = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
