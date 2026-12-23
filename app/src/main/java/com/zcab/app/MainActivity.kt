@@ -920,31 +920,40 @@ class MainActivity : ComponentActivity() {
         val roster = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val countLabel = label("0 STUDENTS SELECTED • MAXIMUM 10 PER GROUP", 11f, if (composeNightMode) Color.rgb(190, 220, 202) else Color.rgb(69, 107, 87), true)
         val candidates = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
+        var groupHasTestEntries = false
         var reloadCandidates: (() -> Unit)? = null
         val removeTestButton = dutyOutlineButton("REMOVE TEST ENTRIES") { }
         removeTestButton.visibility = View.GONE
         removeTestButton.setOnClickListener {
-            val testDocs = candidates.filter { doc ->
-                (doc.getString("studentName") ?: doc.getString("passengerName") ?: "").contains("test", ignoreCase = true)
-            }
-            if (testDocs.isEmpty()) {
-                toast("No test entries found in this list.")
-            } else {
-                val names = testDocs.map { it.getString("studentName") ?: it.getString("passengerName") ?: "Test entry" }
-                AlertDialog.Builder(this)
-                    .setTitle("Remove test entries?")
-                    .setMessage("Only these test entries will be deleted:\\n" + names.joinToString("\\n"))
-                    .setPositiveButton("DELETE TEST ENTRIES") { _, _ ->
-                        val batch = db.batch()
-                        testDocs.forEach { batch.delete(it.reference) }
-                        batch.commit().addOnSuccessListener {
-                            toast(testDocs.size.toString() + " test entries removed.")
-                            reloadCandidates?.invoke()
-                        }.addOnFailureListener { e -> toast("Test entries were not removed: " + e.localizedMessage) }
-                    }
-                    .setNegativeButton("CANCEL", null)
-                    .show()
-            }
+            val groupRef = db.collection("dutyGroupControls").document(selected.first)
+            groupRef.collection("students").get().addOnSuccessListener { currentStudents ->
+                val groupTests = currentStudents.documents.filter {
+                    (it.getString("studentName") ?: "").contains("test", ignoreCase = true)
+                }
+                val sourceTests = candidates.filter {
+                    (it.getString("studentName") ?: it.getString("passengerName") ?: "").contains("test", ignoreCase = true)
+                }
+                val refs = (groupTests.map { it.reference } + sourceTests.map { it.reference }).distinctBy { it.path }
+                if (refs.isEmpty()) {
+                    toast("No test entries found for this duty.")
+                } else {
+                    val names = groupTests.map { it.getString("studentName") ?: "Test entry" } +
+                        sourceTests.map { it.getString("studentName") ?: it.getString("passengerName") ?: "Test entry" }
+                    AlertDialog.Builder(this)
+                        .setTitle("Remove test entries?")
+                        .setMessage("Only these test entries will be deleted:\\n" + names.joinToString("\\n"))
+                        .setPositiveButton("DELETE TEST ENTRIES") { _, _ ->
+                            val batch = db.batch()
+                            refs.forEach { batch.delete(it) }
+                            batch.commit().addOnSuccessListener {
+                                toast(refs.size.toString() + " test entries removed.")
+                                reloadCandidates?.invoke()
+                            }.addOnFailureListener { e -> toast("Test entries were not removed: " + e.localizedMessage) }
+                        }
+                        .setNegativeButton("CANCEL", null)
+                        .show()
+                }
+            }.addOnFailureListener { e -> toast("Could not check test entries: " + e.localizedMessage) }
         }
         val selectedIds = linkedSetOf<String>()
         val checkRows = mutableListOf<Pair<com.google.firebase.firestore.DocumentSnapshot, android.widget.CheckBox>>()
@@ -954,7 +963,7 @@ class MainActivity : ComponentActivity() {
             countLabel.text = selectedIds.size.toString() + " STUDENTS SELECTED • MAXIMUM 10 PER GROUP"
         }
         fun refreshTestDeleteVisibility() {
-            removeTestButton.visibility = if (candidates.any {
+            removeTestButton.visibility = if (groupHasTestEntries || candidates.any {
                 (it.getString("studentName") ?: it.getString("passengerName") ?: "").contains("test", ignoreCase = true)
             }) View.VISIBLE else View.GONE
         }
@@ -967,6 +976,7 @@ class MainActivity : ComponentActivity() {
         fun loadCandidates() {
             roster.removeAllViews()
             candidates.clear()
+            groupHasTestEntries = false
             removeTestButton.visibility = View.GONE
             selectedIds.clear()
             checkRows.clear()
@@ -978,6 +988,9 @@ class MainActivity : ComponentActivity() {
             db.collection("dutySchedules").whereIn("scheduleKey", scheduleKeys).get()
                 .addOnSuccessListener { schedules ->
                     groupRef.collection("students").get().addOnSuccessListener { current ->
+                        groupHasTestEntries = current.documents.any {
+                            (it.getString("studentName") ?: "").contains("test", ignoreCase = true)
+                        }
                         val alreadyAdded = current.documents.mapNotNull { it.getString("sourceScheduleId") }.toSet()
                         val available = schedules.documents.distinctBy { it.id }.filter { it.id !in alreadyAdded }
                         candidates.clear()
@@ -1908,7 +1921,7 @@ class MainActivity : ComponentActivity() {
                 navigation.addView(homeNav, LinearLayout.LayoutParams(0, dp(46), 1f))
                 panel.addView(space(6))
                 panel.addView(navigation)
-                val trackingStatus = label("Live location is OFF", 11f, Color.rgb(5, 126, 91), true)
+                val trackingStatus = label("Live location is OFF", 11f, if (composeNightMode) Color.rgb(110, 231, 183) else Color.rgb(5, 126, 91), true)
                 panel.addView(space(5))
                 panel.addView(trackingStatus)
                 val trackingActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
