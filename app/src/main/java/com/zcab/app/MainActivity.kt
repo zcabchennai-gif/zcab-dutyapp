@@ -2186,13 +2186,13 @@ class MainActivity : ComponentActivity() {
                     row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + student.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
                     if (canPost) {
                         val quickUpdates = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-                        val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") { }
+                        val schoolUpdate = dutyOutlineButton("🔔 REACHED SCHOOL") { }
                         schoolUpdate.setOnClickListener {
                             schoolUpdate.isEnabled = false
-                            logDutyHistory(key, "CHILD_REACHED_SCHOOL", student.reference, "Student reached college. Thank you!")
+                            logDutyHistory(key, "CHILD_REACHED_SCHOOL", student.reference, "Student reached school. Thank you!")
                             schoolUpdate.postDelayed({ if (schoolUpdate.isAttachedToWindow) schoolUpdate.isEnabled = true }, 1200L)
                         }
-                        val homeUpdate = dutyOutlineButton("REACHED HOME") { }
+                        val homeUpdate = dutyOutlineButton("🔔 REACHED HOME") { }
                         homeUpdate.setOnClickListener {
                             homeUpdate.isEnabled = false
                             logDutyHistory(key, "CHILD_REACHED_HOME", student.reference, "Student reached home. Thank you!")
@@ -2348,14 +2348,14 @@ class MainActivity : ComponentActivity() {
         body.addView(space(8))
 
         val groups = mutableListOf(
-            Triple("anjuman_school_morning", "ANJUMAN SCHOOL GROUP", "Morning pick-up • 7:30 AM"),
-            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL SECOND MORNING PICK-UP", "SECOND MORNING PICK-UP • 8:20 AM"),
-            Triple("siet_college_morning", "SIET-COLLEGE GROUP", "First shift • 7:00 AM"),
-            Triple("siet_college_afternoon", "SIET-COLLEGE GROUP", "Afternoon shift • 1:00 PM"),
-            Triple("ahi_academy_morning", "AHI ACADEMY GROUP", "Morning pickup"),
-            Triple("ahi_academy_afternoon", "AHI ACADEMY GROUP", "Afternoon shift"),
-            Triple("al_hira_model_school_morning", "AL HIRA MODEL SCHOOL GROUP", "Morning pickup"),
-            Triple("al_hira_model_school_afternoon", "AL HIRA MODEL SCHOOL GROUP", "Afternoon shift")
+            Triple("anjuman_school_morning", "ANJUMAN SCHOOL", "Morning shift"),
+            Triple("anjuman_school_afternoon", "ANJUMAN SCHOOL", "Afternoon shift"),
+            Triple("siet_college_morning", "SIET COLLEGE", "Morning shift"),
+            Triple("siet_college_afternoon", "SIET COLLEGE", "Afternoon shift"),
+            Triple("ahi_academy_morning", "AHI ACADEMY FOR WOMEN", "Morning shift"),
+            Triple("ahi_academy_afternoon", "AHI ACADEMY FOR WOMEN", "Afternoon shift"),
+            Triple("al_hira_model_school_morning", "AL HIRA MODEL SCHOOL", "Morning shift"),
+            Triple("al_hira_model_school_afternoon", "AL HIRA MODEL SCHOOL", "Afternoon shift")
         )
         // Extra unused CUSTOM groups are hidden from the everyday school list. Saved records remain untouched.
         // Assignments are intentionally individual; bulk-assigning every duty is disabled.
@@ -2369,11 +2369,11 @@ class MainActivity : ComponentActivity() {
                     setPadding(dp(10), dp(10), dp(10), dp(10))
                     elevation = dp(1).toFloat()
                     addView(label(title, 16f, gold, true))
-                    addView(label(key.replace('_', ' ').uppercase(Locale.getDefault()), 10f, Color.rgb(69, 107, 87), true))
                 }
             }
             groupCard.addView(space(5))
-            groupCard.addView(label("SHIFT • " + subtitle.uppercase(), 12f, Color.rgb(20, 145, 62), true))
+            val shiftLabel = label("SHIFT • " + subtitle, 12f, Color.rgb(20, 145, 62), true)
+            groupCard.addView(shiftLabel)
             // Dedicated editable TIME column for this duty shift. Unknown schedules stay visibly unset.
             val timeColumn = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -2577,6 +2577,8 @@ class MainActivity : ComponentActivity() {
                     ))
                 }
                 val savedTime = if (resetUnknownAhiTime) "" else storedTime
+                val savedTimeDisplay = displayIndiaTime(savedTime).takeUnless { it == "Not set" }.orEmpty()
+                shiftLabel.text = "SHIFT • $subtitle" + if (savedTimeDisplay.isBlank()) "" else " • $savedTimeDisplay"
                 timeValue.tag = savedTime
                 timeValue.text = if (savedTime.isBlank()) "SET TIME" else runCatching {
                     SimpleDateFormat("hh:mm a", Locale.getDefault()).format(
