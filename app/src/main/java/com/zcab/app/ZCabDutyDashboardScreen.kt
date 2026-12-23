@@ -356,139 +356,33 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        if (!isAdmin || selectedWorkspace != "ADMIN_DRIVER") {
-        // Compact day and availability status pills
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                color = if (isNightMode) Color(0xFF183B2A) else Color(0xFFFFF9E8),
-                shape = RoundedCornerShape(50),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF10B981) else Color(0xFFFDE68A)),
-                modifier = Modifier.clickable {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggleNightMode(!isNightMode)
-                }
-            ) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (isNightMode) "☾" else "☀", color = if (isNightMode) Color(0xFF6EE7B7) else Color(0xFFB45309), fontSize = 16.sp)
-                    Text(if (isNightMode) "Night" else "Sun", color = if (isNightMode) Color.White else Color(0xFF854D0E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Switch(checked = isNightMode, onCheckedChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleNightMode(it)
-                    }, modifier = Modifier.height(27.dp),
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF06704A),
-                            uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF8C9B95), uncheckedBorderColor = Color(0xFF4F5E58)))
-                }
-            }
-            Surface(
-                color = if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
-                shape = RoundedCornerShape(50),
-                border = androidx.compose.foundation.BorderStroke(
-                    2.dp,
-                    if (isDutyOn) Color(0xFF86E6C1) else Color(0xFFFCA5A5)
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 68.dp)
-                    .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleDuty(!isDutyOn)
-                    }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+        if ((!isAdmin && !parentRole) || (isAdmin && selectedWorkspace == "DRIVER")) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = if (isNightMode) Color(0xFF183B2A) else Color(0xFFFFF9E8),
+                    shape = RoundedCornerShape(50),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF10B981) else Color(0xFFFDE68A)),
+                    modifier = Modifier.clickable { onToggleNightMode(!isNightMode) }
                 ) {
-                    Box(
-                        Modifier.size(14.dp)
-                            .background(
-                                if (isDutyOn) Color(0xFF10B981) else Color(0xFFDC2626),
-                                RoundedCornerShape(50)
-                            )
-                    )
-                    Text(
-                        if (isDutyOn) "Online" else "Offline",
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isNightMode) "Night" else "Day", color = if (isNightMode) Color.White else Color(0xFF854D0E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = isNightMode, onCheckedChange = onToggleNightMode)
+                    }
+                }
+                Surface(
+                    color = if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f).clickable { onToggleDuty(!isDutyOn) }
+                ) {
+                    Text(if (isDutyOn) "● DUTY ON" else "○ DUTY OFF",
                         color = if (isDutyOn) Color(0xFF047857) else Color(0xFFB91C1C),
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(width = 78.dp, height = 48.dp)
-                            .background(
-                                if (isDutyOn) Color(0xFF10B981) else Color(0xFFDC2626),
-                                RoundedCornerShape(50)
-                            )
-                            .padding(horizontal = 5.dp),
-                        contentAlignment = if (isDutyOn) Alignment.CenterEnd else Alignment.CenterStart
-                    ) {
-                        Box(
-                            Modifier.size(38.dp)
-                                .background(Color.White, RoundedCornerShape(50))
-                        )
-                    }
+                        fontSize = 18.sp, fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(16.dp))
                 }
             }
         }
 
-        // One clear hero panel with a simple transport illustration
-        Surface(
-            color = ZCabGreen,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(24.dp))
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 18.dp, top = 16.dp, end = 10.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(
-                        when {
-                            isAdmin -> "YOUR FLEET, ONE PLACE"
-                            parentRole -> "YOUR CHILD'S JOURNEY"
-                            else -> "TODAY'S DUTY"
-                        },
-                        color = Color(0xFFD1FAE5), fontSize = 10.sp, fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        when {
-                            isAdmin -> "Manage Z-CAB easily"
-                            parentRole -> "Stay informed at every step"
-                            else -> if (isDutyOn) "You are on duty" else "Ready when you are"
-                        },
-                        color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, lineHeight = 25.sp
-                    )
-                    Text(
-                        when {
-                            isAdmin -> "$pending approvals • ${trips.size} cloud trips"
-                            parentRole -> "Bookings, updates and live vehicle"
-                            else -> "Driver ID: ${driverId.ifBlank { "—" }} • ${assignedDutyGroups.size} assigned duties"
-                        },
-                        color = Color(0xFFE7FFF1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
-                    )
-                    if (!isAdmin && !parentRole) {
-                        Surface(color = if (isDutyOn) Color(0xFFBBF7D0) else Color.White, shape = RoundedCornerShape(50)) {
-                            Text(if (isDutyOn) "● DUTY ON" else "● DUTY OFF",
-                                color = if (isDutyOn) Color(0xFF14532D) else ZCabBlack,
-                                fontSize = 10.sp, fontWeight = FontWeight.Black,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.width(6.dp))
-                ZCabVanIllustration(Modifier.size(width = 116.dp, height = 104.dp))
-            }
-        }
-
-        }
-
+        
         when {
             isAdmin && selectedWorkspace == "ADMIN_DRIVER" -> {
                 // New Admin + Driver home: keep this page focused only on assigning and managing duties.
