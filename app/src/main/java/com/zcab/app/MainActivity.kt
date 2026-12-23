@@ -4415,7 +4415,7 @@ class MainActivity : ComponentActivity() {
                     val testAccountNames = setOf("test parent 2", "test parent", "test driver 2", "test driver")
                     if (displayName.lowercase(Locale.ROOT) in testAccountNames && doc.id != auth.currentUser?.uid) {
                         item.addView(space(6))
-                        item.addView(dutyOutlineButton("DELETE TEST ACCOUNT DATA").apply {
+                        item.addView(dutyOutlineButton("DELETE TEST ACCOUNT DATA") { }.apply {
                             setOnClickListener {
                                 AlertDialog.Builder(this@MainActivity)
                                     .setTitle("Delete this test account?")
@@ -5397,7 +5397,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
         }
-        root.addView(content, ScrollView.LayoutParams(-1, -2))
+        root.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
             val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(view.paddingLeft, systemBars.top, view.paddingRight, systemBars.bottom)
