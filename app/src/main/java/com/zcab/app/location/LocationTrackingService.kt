@@ -166,8 +166,7 @@ class LocationTrackingService : Service() {
                                 group.reference.update(mapOf(
                                     "liveShareActive" to false,
                                     "groupTripActive" to false,
-                                    "groupTripUpdatedAt" to Timestamp.now(),
-                                    "updatedAt" to Timestamp.now()
+                                    "groupTripUpdatedAt" to Timestamp.now()
                                 ))
                             }
                             group.getBoolean("enabled") == true &&
