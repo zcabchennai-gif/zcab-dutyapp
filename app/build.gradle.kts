@@ -25,8 +25,8 @@ android {
         applicationId = "com.zcab.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 101
-        versionName = "9.9.2"
+        versionCode = 102
+        versionName = "9.9.3"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
