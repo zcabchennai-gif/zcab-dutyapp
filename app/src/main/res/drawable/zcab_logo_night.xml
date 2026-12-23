@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="512dp"
+    android:height="512dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- Transparent background: dark-mode crown mark without a white square. -->
+    <path
+        android:fillColor="#D6F5E5"
+        android:pathData="M55,255 L30,112 L145,185 L256,54 L367,185 L482,112 L457,255 Z" />
+    <path
+        android:fillColor="#087F5B"
+        android:pathData="M76,270 L436,270 L418,315 L94,315 Z" />
+    <path
+        android:fillColor="#D6F5E5"
+        android:pathData="M132,340 L380,340 L380,370 L210,480 L380,480 L380,510 L132,510 L132,480 L302,370 L132,370 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M55,255 L457,255 L436,270 L76,270 Z" />
+</vector>
