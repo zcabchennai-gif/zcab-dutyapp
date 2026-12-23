@@ -840,6 +840,7 @@ class MainActivity : ComponentActivity() {
                     onCallAdmin = { dialPhone("9940071351") },
                     onWhatsAppAdmin = { openAdminWhatsApp() },
                     onOpenAbout = { renderAbout() },
+                    onOpenDedicatedDriverHome = { renderDriver() },
                     onSignOut = { signOut() },
                     isNightMode = composeNightMode,
                     onToggleNightMode = { enabled ->
