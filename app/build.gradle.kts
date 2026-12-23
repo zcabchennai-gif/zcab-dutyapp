@@ -5,6 +5,17 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+val generateZCabLauncherLogo by tasks.registering {
+    val encodedLogo = layout.projectDirectory.file("src/main/assets/zcab_launcher_logo.b64")
+    val generatedLogo = layout.buildDirectory.file("generated/zcabLauncherRes/drawable/zcab_launcher_logo.png")
+    outputs.file(generatedLogo)
+    doLast {
+        val output = generatedLogo.get().asFile
+        output.parentFile.mkdirs()
+        output.writeBytes(java.util.Base64.getDecoder().decode(encodedLogo.asFile.readText().trim()))
+    }
+}
+
 android {
     namespace = "com.zcab.app"
     compileSdk = 36
@@ -21,6 +32,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+android.sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/zcabLauncherRes"))
+tasks.named("preBuild").configure { dependsOn(generateZCabLauncherLogo) }
 
 kotlin {
     compilerOptions {
