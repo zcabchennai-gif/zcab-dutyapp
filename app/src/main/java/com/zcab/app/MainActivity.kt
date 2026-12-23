@@ -4308,7 +4308,7 @@ class MainActivity : ComponentActivity() {
         val patterns = listOf("HH:mm", "H:mm", "hh:mm a", "h:mm a")
         for (pattern in patterns) {
             val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).parse(normalized) }.getOrNull()
-            if (parsed != null) return SimpleDateFormat("hh:mm a", Locale.US).format(parsed)
+            if (parsed != null) return SimpleDateFormat("h:mm a", Locale.US).format(parsed)
         }
         return raw
     }
