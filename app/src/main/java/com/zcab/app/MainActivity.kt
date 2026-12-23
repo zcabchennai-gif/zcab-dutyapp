@@ -1706,98 +1706,156 @@ class MainActivity : ComponentActivity() {
     private fun renderDutyManagement() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Admin Workplace"
-        renderShell("ADMIN WORKPLACE", "Your four school and college groups.", true)
+        renderShell("ADMIN WORKPLACE", "Manage school duties and group updates.", true)
+        body.addView(label("DUTY ASSIGNMENT", 17f, ink, true))
+        body.addView(dutyOutlineButton("ASSIGN STUDENTS TO MORNING / AFTERNOON DUTIES") {
+            renderQuickStudentAssignment(body)
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(12))
         val schools = listOf(
-            Triple("SIET College", listOf("siet_college_morning", "siet_college_afternoon"), "SIET College"),
             Triple("Anjuman School", listOf("anjuman_school_morning", "anjuman_school_afternoon"), "Anjuman School"),
-            Triple("Al Hira Model School", listOf("al_hira_model_school_morning", "al_hira_model_school_afternoon"), "Al Hira Model School"),
-            Triple("AHI Academy for Women", listOf("ahi_academy_morning", "ahi_academy_afternoon"), "AHI Academy for Women")
+            Triple("SIET College", listOf("siet_college_morning", "siet_college_afternoon"), "SIET College"),
+            Triple("AHI Academy for Women", listOf("ahi_academy_morning", "ahi_academy_afternoon"), "AHI Academy for Women"),
+            Triple("Al Hira Model School", listOf("al_hira_model_school_morning", "al_hira_model_school_afternoon"), "Al Hira Model School")
         )
-        body.addView(label("SCHOOL GROUPS", 18f, ink, true))
-        body.addView(label("Tap a school to open its group.", 12f, Color.rgb(69, 107, 87)))
+        body.addView(label("SCHOOL / COLLEGE GROUPS", 17f, ink, true))
         val cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(cards)
-        schools.forEach { (schoolName, keys, title) ->
+        schools.forEach { (schoolName, keys, _) ->
             val schoolCard = card().apply {
-                setPadding(dp(18), dp(16), dp(18), dp(16))
-                isClickable = true
-                isFocusable = true
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                isClickable = false
+                isFocusable = false
             }
-            val name = label(schoolName, 19f, ink, true)
-            val service = label("Two-Way Services", 12f, Color.rgb(5, 150, 105), true)
-            val count = label("Students: loading…", 12f, Color.rgb(69, 107, 87))
-            val driver = label("Driver not assigned", 12f, Color.rgb(69, 107, 87), true)
-            val latest = label("No group messages yet", 12f, Color.rgb(69, 107, 87))
-            val live = label("", 11f, Color.rgb(5, 126, 91), true)
-            schoolCard.addView(name); schoolCard.addView(space(4)); schoolCard.addView(service)
-            schoolCard.addView(space(6)); schoolCard.addView(count); schoolCard.addView(driver)
-            schoolCard.addView(latest); schoolCard.addView(live)
-            // Direct access to the existing morning and afternoon duty records.
-            val shiftActions = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val morningAction = dutyOutlineButton("MORNING DUTY") {
-                renderDutyGroup(keys.first(), schoolName + " • Morning duty")
-            }
-            val afternoonAction = dutyOutlineButton("AFTERNOON DUTY") {
-                renderDutyGroup(keys.last(), schoolName + " • Afternoon duty")
-            }
-            morningAction.textSize = 11f
-            afternoonAction.textSize = 11f
-            shiftActions.addView(morningAction, LinearLayout.LayoutParams(0, dp(46), 1f))
-            shiftActions.addView(space(6))
-            shiftActions.addView(afternoonAction, LinearLayout.LayoutParams(0, dp(46), 1f))
+            schoolCard.addView(label(schoolName, 19f, ink, true))
             schoolCard.addView(space(8))
-            schoolCard.addView(shiftActions)
-            schoolCard.addView(space(7))
-            schoolCard.addView(dutyOutlineButton("OPEN GROUP • DUTY & MESSAGES") {
-                openSchoolGroup(schoolName, keys, title)
-            }, LinearLayout.LayoutParams(-1, dp(46)))
-            cards.addView(schoolCard); cards.addView(space(12))
-            val totals = mutableMapOf<String, Int>()
-            val driverNames = mutableMapOf<String, String>()
+            val groupDocs = mutableMapOf<String, com.google.firebase.firestore.DocumentSnapshot>()
+            val shiftPanels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            schoolCard.addView(shiftPanels)
             keys.forEach { key ->
+                val shiftName = if (key.endsWith("_morning")) "MORNING" else "AFTERNOON"
                 val groupRef = db.collection("dutyGroupControls").document(key)
-                adminWorkspaceListeners.add(groupRef.collection("students").addSnapshotListener { roster, err ->
-                    if (err == null && roster != null) {
-                        totals[key] = roster.documents.size
-                        count.text = "Students: " + totals.values.sum()
-                    } else if (err != null) count.text = "Student count unavailable"
-                })
+                val panel = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    background = GradientDrawable().apply {
+                        setColor(if (isNightModeEnabled()) Color.rgb(31, 41, 37) else Color.rgb(240, 253, 244))
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Color.rgb(110, 231, 183))
+                    }
+                }
+                panel.addView(label("$shiftName DUTY", 14f, ink, true))
+                val messageInput = input("$shiftName group message")
+                messageInput.maxLines = 2
+                panel.addView(messageInput)
+                panel.addView(dutyOutlineButton("SEND $shiftName MESSAGE") {
+                    val message = messageInput.text.toString().trim()
+                    if (message.isBlank()) toast("Type a group message first.")
+                    else {
+                        val send = it
+                    }
+                }.apply {
+                    setOnClickListener {
+                        val message = messageInput.text.toString().trim()
+                        if (message.isBlank()) toast("Type a group message first.")
+                        else {
+                            isEnabled = false
+                            logDutyHistory(key, "IMPORTANT_MESSAGE", status = message)
+                            messageInput.setText("")
+                            toast("$shiftName message sent.")
+                            postDelayed({ if (isAttachedToWindow) isEnabled = true }, 1200L)
+                        }
+                    }
+                }, LinearLayout.LayoutParams(-1, dp(44)))
+                val navigation = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val schoolNav = dutyOutlineButton("SCHOOL NAVIGATION") {
+                    val doc = groupDocs[key]
+                    openScheduleLocation(doc?.getString("dropMapUrl").orEmpty().ifBlank { doc?.getString("dropAddress").orEmpty() }, "school")
+                }
+                val homeNav = dutyOutlineButton("HOME NAVIGATION") {
+                    val doc = groupDocs[key]
+                    openScheduleLocation(doc?.getString("pickupMapUrl").orEmpty().ifBlank { doc?.getString("pickupAddress").orEmpty() }, "home")
+                }
+                navigation.addView(schoolNav, LinearLayout.LayoutParams(0, dp(46), 1f))
+                navigation.addView(space(5))
+                navigation.addView(homeNav, LinearLayout.LayoutParams(0, dp(46), 1f))
+                panel.addView(space(6))
+                panel.addView(navigation)
+                val trackingStatus = label("Live location is OFF", 11f, Color.rgb(5, 126, 91), true)
+                panel.addView(space(5))
+                panel.addView(trackingStatus)
+                val trackingActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val startLive = dutyOutlineButton("START 1-HOUR LIVE") {
+                    val endAt = Timestamp(Date(System.currentTimeMillis() + 60L * 60L * 1000L))
+                    groupRef.update(mapOf(
+                        "liveShareActive" to true, "liveShareStartedAt" to Timestamp.now(),
+                        "liveShareEndsAt" to endAt, "groupTripActive" to true,
+                        "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""),
+                        "updatedAt" to Timestamp.now()
+                    )).addOnSuccessListener {
+                        requestGroupGpsForDuty(key, "$schoolName • $shiftName")
+                        logDutyHistory(key, "LIVE_LOCATION_STARTED", status = "$shiftName live location shared for 1 hour.")
+                    }.addOnFailureListener { e -> toast("Live location could not start: " + e.localizedMessage) }
+                }
+                val stopLive = dutyOutlineButton("STOP LIVE") {
+                    groupRef.update(mapOf(
+                        "liveShareActive" to false, "groupTripActive" to false,
+                        "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""),
+                        "updatedAt" to Timestamp.now()
+                    )).addOnSuccessListener {
+                        stopGroupGpsSharing(key)
+                        logDutyHistory(key, "LIVE_LOCATION_STOPPED", status = "$shiftName live location stopped.")
+                    }.addOnFailureListener { e -> toast("Live location could not stop: " + e.localizedMessage) }
+                }
+                trackingActions.addView(startLive, LinearLayout.LayoutParams(0, dp(44), 1f))
+                trackingActions.addView(space(5))
+                trackingActions.addView(stopLive, LinearLayout.LayoutParams(0, dp(44), 1f))
+                panel.addView(trackingActions)
+                val alertActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val homeAlert = dutyOutlineButton("🔔 REACHED HOME") {
+                    logDutyHistory(key, "CHILD_REACHED_HOME", status = "$shiftName: Student reached home. Please notify parent.")
+                    toast("Reached Home alert recorded.")
+                }
+                val schoolAlert = dutyOutlineButton("🔔 REACHED SCHOOL") {
+                    logDutyHistory(key, "CHILD_REACHED_SCHOOL", status = "$shiftName: Student reached school. Please notify parent.")
+                    toast("Reached School alert recorded.")
+                }
+                alertActions.addView(homeAlert, LinearLayout.LayoutParams(0, dp(48), 1f))
+                alertActions.addView(space(5))
+                alertActions.addView(schoolAlert, LinearLayout.LayoutParams(0, dp(48), 1f))
+                panel.addView(space(5))
+                panel.addView(alertActions)
+                shiftPanels.addView(panel)
+                shiftPanels.addView(space(8))
                 adminWorkspaceListeners.add(groupRef.addSnapshotListener { doc, err ->
                     if (err == null && doc != null && doc.exists()) {
-                        driverNames[key] = doc.getString("driverName").orEmpty()
-                        val names = driverNames.values.filter { it.isNotBlank() }.distinct()
-                        driver.text = if (names.isEmpty()) "Driver not assigned" else "Driver: " + names.joinToString(" / ")
-                        if (doc.getBoolean("liveShareActive") == true) {
-                            val ends = doc.getTimestamp("liveShareEndsAt")?.toDate()
-                            live.text = if (ends != null && ends.time > System.currentTimeMillis()) "● LIVE" else ""
-                        } else live.text = ""
-                    }
-                })
-                adminWorkspaceListeners.add(db.collection("dutyHistory").whereEqualTo("groupKey", key)
-                    .orderBy("eventAt", Query.Direction.DESCENDING).limit(1)
-                    .addSnapshotListener { history, historyError ->
-                        if (historyError == null && history != null) {
-                            val newest = history.documents.maxByOrNull { it.getTimestamp("eventAt")?.toDate()?.time ?: 0L }
-                            if (newest != null) {
-                                val stamp = newest.getTimestamp("eventAt")?.toDate()?.let { formatIst(it) } ?: ""
-                                val message = newest.getString("status").orEmpty().ifBlank { newest.getString("eventType").orEmpty() }
-                                latest.text = (if (message.length > 42) message.take(39) + "…" else message) + if (stamp.isBlank()) "" else " • $stamp"
+                        groupDocs[key] = doc
+                        val active = doc.getBoolean("liveShareActive") == true
+                        val ends = doc.getTimestamp("liveShareEndsAt")?.toDate()
+                        if (active && ends != null && ends.time > System.currentTimeMillis()) {
+                            val mins = ((ends.time - System.currentTimeMillis() + 59999L) / 60000L).coerceAtLeast(0L)
+                            trackingStatus.text = "● LIVE • $mins min remaining"
+                        } else {
+                            trackingStatus.text = "Live location is OFF"
+                            if (active && ends != null && ends.time <= System.currentTimeMillis()) {
+                                groupRef.update(mapOf("liveShareActive" to false, "groupTripActive" to false,
+                                    "groupTripUpdatedAt" to Timestamp.now(), "updatedAt" to Timestamp.now()))
+                                    .addOnSuccessListener {
+                                        stopGroupGpsSharing(key)
+                                        logDutyHistory(key, "LIVE_LOCATION_ENDED", status = "$shiftName live location ended after 1 hour.")
+                                    }
                             }
                         }
-                    })
+                    }
+                })
             }
-            schoolCard.setOnClickListener { openSchoolGroup(schoolName, keys, title) }
+            cards.addView(schoolCard)
+            cards.addView(space(12))
         }
         body.addView(dutyOutlineButton("MANAGE SHIFTS & STUDENTS") {
             renderDutyManagementLegacy(emptyList())
-        }, LinearLayout.LayoutParams(-1, dp(52)))
-        body.addView(space(24))
-        body.addView(space(8))
-        body.addView(label("Your shift times, student lists, CSV export and print tools are kept safe in Manage Shifts & Students.", 11f, Color.rgb(69, 107, 87)))
-        body.addView(space(112))
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(space(100))
     }
 
     private fun openSchoolGroup(schoolName: String, keys: List<String>, title: String) {
