@@ -317,12 +317,12 @@ fun ZCabDutyDashboardScreen(
                     )
                 }
                 Surface(
-                    color = if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
+                    color = if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFE5E7EB),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.weight(1f).clickable { onToggleDuty(!isDutyOn) }
                 ) {
                     Text(if (isDutyOn) "● DUTY ON" else "○ DUTY OFF",
-                        color = if (isDutyOn) Color(0xFF047857) else Color(0xFFB91C1C),
+                        color = if (isDutyOn) Color(0xFF047857) else Color(0xFF4B5563),
                         fontSize = 18.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(16.dp))
                 }
