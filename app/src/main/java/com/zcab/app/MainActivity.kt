@@ -111,6 +111,8 @@ class MainActivity : ComponentActivity() {
         private const val APP_PERMISSION_REQUEST = 732
         private const val PHONE_CALL_PERMISSION_REQUEST = 733
         private const val CONTACT_PICK_REQUEST = 734
+        private const val CUSTOMER_BACKUP_REQUEST = 735
+        private const val CUSTOMER_RESTORE_REQUEST = 736
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -137,6 +139,121 @@ class MainActivity : ComponentActivity() {
     }
 
 
+
+    private fun startCustomerBackup() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "Z-CAB-Customer-Backup.json")
+        }
+        try { startActivityForResult(intent, CUSTOMER_BACKUP_REQUEST) }
+        catch (_: Exception) { toast("File saving is not available on this phone.") }
+    }
+
+    private fun startCustomerRestore() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+        }
+        try { startActivityForResult(intent, CUSTOMER_RESTORE_REQUEST) }
+        catch (_: Exception) { toast("File opening is not available on this phone.") }
+    }
+
+    private fun writeCustomerBackup(uri: android.net.Uri) {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        val keys = listOf(
+            "anjuman_school_morning", "anjuman_school_afternoon",
+            "siet_college_morning", "siet_college_afternoon",
+            "ahi_academy_morning", "ahi_academy_afternoon",
+            "al_hira_model_school_morning", "al_hira_model_school_afternoon"
+        )
+        val rows = org.json.JSONArray()
+        var index = 0
+        fun loadNext() {
+            if (index >= keys.size) {
+                try {
+                    val root = org.json.JSONObject().put("format", "zcab-customer-list-v1").put("customers", rows)
+                    contentResolver.openOutputStream(uri)?.use { it.write(root.toString(2).toByteArray(Charsets.UTF_8)) }
+                    toast("Customer backup saved. Keep this file safe.")
+                } catch (e: Exception) { toast("Backup could not be saved: " + e.localizedMessage) }
+                return
+            }
+            val key = keys[index++]
+            db.collection("dutyGroupControls").document(key).collection("students").get()
+                .addOnSuccessListener { snapshot ->
+                    snapshot.documents.forEach { doc ->
+                        rows.put(org.json.JSONObject()
+                            .put("groupKey", key)
+                            .put("studentName", doc.getString("studentName").orEmpty())
+                            .put("parentName", doc.getString("parentName").orEmpty())
+                            .put("parentPhone", doc.getString("parentPhone").orEmpty())
+                            .put("pickupAddress", doc.getString("pickupAddress").orEmpty())
+                            .put("dropAddress", doc.getString("dropAddress").orEmpty())
+                            .put("pickupTime", doc.getString("pickupTime").orEmpty())
+                            .put("dropTime", doc.getString("dropTime").orEmpty()))
+                    }
+                    loadNext()
+                }.addOnFailureListener { e -> toast("Backup stopped; no records were changed: " + e.localizedMessage) }
+        }
+        loadNext()
+    }
+
+    private fun readCustomerBackup(uri: android.net.Uri) {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        try {
+            val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: throw IllegalStateException("The selected file could not be opened.")
+            val root = org.json.JSONObject(raw)
+            if (root.optString("format") != "zcab-customer-list-v1") {
+                toast("This is not a Z-CAB customer backup file.")
+                return
+            }
+            val rows = root.optJSONArray("customers") ?: org.json.JSONArray()
+            val allowed = setOf(
+                "anjuman_school_morning", "anjuman_school_afternoon", "siet_college_morning", "siet_college_afternoon",
+                "ahi_academy_morning", "ahi_academy_afternoon", "al_hira_model_school_morning", "al_hira_model_school_afternoon"
+            )
+            var index = 0
+            var restored = 0
+            fun restoreNext() {
+                if (index >= rows.length()) {
+                    toast("Restore finished. Added " + restored + " missing customer records. Existing records were kept.")
+                    return
+                }
+                val item = rows.optJSONObject(index++) ?: run { restoreNext(); return }
+                val key = item.optString("groupKey")
+                val phone = item.optString("parentPhone")
+                val phoneKey = normalizedCustomerPhone(phone)
+                if (key !in allowed || phoneKey.length < 10) { restoreNext(); return }
+                val students = db.collection("dutyGroupControls").document(key).collection("students")
+                students.get().addOnSuccessListener { snapshot ->
+                    val exists = snapshot.documents.any { normalizedCustomerPhone(it.getString("parentPhone").orEmpty()) == phoneKey }
+                    if (exists || snapshot.size() >= 10) { restoreNext(); return@addOnSuccessListener }
+                    val row = hashMapOf<String, Any>(
+                        "studentName" to item.optString("studentName", "Customer"),
+                        "parentName" to item.optString("parentName"),
+                        "parentPhone" to phone,
+                        "pickupAddress" to item.optString("pickupAddress"),
+                        "dropAddress" to item.optString("dropAddress"),
+                        "pickupTime" to item.optString("pickupTime"),
+                        "dropTime" to item.optString("dropTime"),
+                        "source" to "customer_backup_restore", "active" to true,
+                        "createdBy" to (auth.currentUser?.uid ?: ""),
+                        "createdAt" to Timestamp.now(), "updatedAt" to Timestamp.now()
+                    )
+                    students.add(row).addOnSuccessListener { restored++; restoreNext() }
+                        .addOnFailureListener { e -> toast("Restore paused: " + e.localizedMessage) }
+                }.addOnFailureListener { e -> toast("Restore paused: " + e.localizedMessage) }
+            }
+            AlertDialog.Builder(this).setTitle("Restore Z-CAB customer list")
+                .setMessage("This will add only customers whose phone numbers are not already saved in the selected group. Existing records will not be replaced or deleted.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("RESTORE") { _, _ -> restoreNext() }.show()
+        } catch (e: Exception) {
+            toast("Backup file could not be read: " + e.localizedMessage)
+        }
+    }
+
     // Android's system picker grants access only to the contact the owner selects.
     // No full phonebook permission or background contact scan is used.
     private fun openCustomerContactPicker() {
@@ -148,8 +265,17 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Uses the system contact picker so only the selected contact is read.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != CONTACT_PICK_REQUEST || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == CUSTOMER_BACKUP_REQUEST) {
+            writeCustomerBackup(uri)
+            return
+        }
+        if (requestCode == CUSTOMER_RESTORE_REQUEST) {
+            readCustomerBackup(uri)
+            return
+        }
+        if (requestCode != CONTACT_PICK_REQUEST) return
         var contactName = ""
         var contactPhone = ""
         val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
@@ -1714,6 +1840,15 @@ class MainActivity : ComponentActivity() {
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("CHOOSE CONTACT") { _, _ -> openCustomerContactPicker() }.show()
         }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(8))
+        val backupActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        backupActions.addView(dutyOutlineButton("BACKUP CUSTOMER LIST") { startCustomerBackup() },
+            LinearLayout.LayoutParams(0, dp(46), 1f))
+        backupActions.addView(space(6))
+        backupActions.addView(dutyOutlineButton("RESTORE CUSTOMER LIST") { startCustomerRestore() },
+            LinearLayout.LayoutParams(0, dp(46), 1f))
+        body.addView(backupActions)
+        body.addView(label("Backup saves the Z-CAB customer roster to a file or Google Drive. Restore adds missing customers only; it never deletes existing records.", 10f, Color.rgb(69, 107, 87)))
         body.addView(space(8))
 
         // Reuse the existing Admin-wide school roster renderer: all eight school shifts,
