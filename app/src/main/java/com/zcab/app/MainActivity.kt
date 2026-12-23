@@ -3774,7 +3774,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 activeStudents.forEach { student ->
                                     val row = card().apply {
-                                        setPadding(dp(16), dp(16), dp(16), dp(16))
+                                        setPadding(dp(11), dp(10), dp(11), dp(10))
                                         elevation = dp(2).toFloat()
                                         tag = student.id
                                         setOnLongClickListener {
@@ -3833,7 +3833,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     cardHeader.addView(timeChip)
                                     row.addView(cardHeader)
-                                    row.addView(space(12))
+                                    row.addView(space(6))
                                     val studentTitleRow = LinearLayout(this).apply {
                                         orientation = LinearLayout.HORIZONTAL
                                         gravity = Gravity.CENTER_VERTICAL
@@ -3877,7 +3877,7 @@ class MainActivity : ComponentActivity() {
                                         if (parentPhone.isBlank()) Color.rgb(180, 83, 9) else Color.rgb(51, 65, 85),
                                         true
                                     ))
-                                    row.addView(space(4))
+                                    row.addView(space(2))
                                     row.addView(label(
                                         "Pickup: " + displayIndiaTime(student.getString("pickupTime").orEmpty()).ifBlank { "Time not set" } +
                                             " • " + readableLocation(student.getString("pickupAddress").orEmpty()).ifBlank { "Location not set" },
@@ -3888,6 +3888,36 @@ class MainActivity : ComponentActivity() {
                                             " • " + readableLocation(student.getString("dropAddress").orEmpty()).ifBlank { "Location not set" },
                                         13f, Color.rgb(51, 65, 85), true
                                     ))
+                                    // Show data-quality warnings only. Never move, edit, or delete a student automatically.
+                                    val pickupAddressRaw = student.getString("pickupAddress").orEmpty().trim()
+                                    val dropAddressRaw = student.getString("dropAddress").orEmpty().trim()
+                                    val dropTimeRaw = student.getString("dropTime").orEmpty().trim().uppercase(Locale.ROOT)
+                                    val groupMismatch = key.startsWith("siet_college") &&
+                                        dropAddressRaw.contains("ahi academy", ignoreCase = true)
+                                    val suspiciousDropTime = dropTimeRaw.contains("01:00 AM") ||
+                                        (key == "siet_college_morning" && dropTimeRaw.contains("03:15 PM"))
+                                    val warnings = mutableListOf<String>()
+                                    if (groupMismatch) warnings.add("Check school: this SIET student has an AHI Academy drop location.")
+                                    if (pickupAddressRaw.isBlank()) warnings.add("Pickup location is missing.")
+                                    if (dropAddressRaw.isBlank()) warnings.add("Drop location is missing.")
+                                    if (suspiciousDropTime) warnings.add("Check drop time: this saved time may have the wrong AM/PM.")
+                                    if (warnings.isNotEmpty()) {
+                                        val warningPanel = LinearLayout(this).apply {
+                                            orientation = LinearLayout.VERTICAL
+                                            setPadding(dp(10), dp(7), dp(10), dp(7))
+                                            background = GradientDrawable().apply {
+                                                setColor(Color.rgb(255, 247, 237))
+                                                cornerRadius = dp(10).toFloat()
+                                                setStroke(dp(1), Color.rgb(253, 186, 116))
+                                            }
+                                        }
+                                        warningPanel.addView(label("⚠ PLEASE CHECK • NO RECORDS CHANGED", 10f, Color.rgb(154, 52, 18), true))
+                                        warnings.forEach { warning ->
+                                            warningPanel.addView(label("• " + warning, 11f, Color.rgb(124, 45, 18)))
+                                        }
+                                        row.addView(space(5))
+                                        row.addView(warningPanel)
+                                    }
                                     val progressPanel = card().apply {
                                         setBackgroundColor(Color.rgb(236, 253, 245))
                                         setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -3939,7 +3969,7 @@ class MainActivity : ComponentActivity() {
                                     callButton.isEnabled = phoneNumber.isNotBlank()
                                     callButton.textSize = 9f
                                     callButton.typeface = Typeface.DEFAULT_BOLD
-                                    actions.addView(callButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    actions.addView(callButton, LinearLayout.LayoutParams(0, dp(54), 1f))
                                     actions.addView(space(4))
                                     val whatsAppButton = dutyOutlineButton("◉\nWhatsApp") {
                                         if (phoneNumber.isNotBlank()) openParentWhatsApp(phoneNumber, studentName, pickupStatus, dropStatus) else toast("Parent phone number is not available.")
@@ -3952,7 +3982,7 @@ class MainActivity : ComponentActivity() {
                                         setColor(Color.rgb(22, 163, 74))
                                         cornerRadius = dp(16).toFloat()
                                     }
-                                    actions.addView(whatsAppButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    actions.addView(whatsAppButton, LinearLayout.LayoutParams(0, dp(54), 1f))
                                     actions.addView(space(4))
                                     val homeNavButton = dutyOutlineButton("⌂\nHOME NAV") {
                                         openScheduleLocation(homeUrl.ifBlank { homeAddress }, "home")
@@ -3963,7 +3993,7 @@ class MainActivity : ComponentActivity() {
                                             cornerRadius = dp(16).toFloat()
                                         }
                                     }
-                                    actions.addView(homeNavButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    actions.addView(homeNavButton, LinearLayout.LayoutParams(0, dp(54), 1f))
                                     actions.addView(space(4))
                                     val schoolNavButton = dutyOutlineButton("➤\nSCHOOL NAV") {
                                         openScheduleLocation(schoolUrl.ifBlank { schoolAddress }, "school")
@@ -3976,7 +4006,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     schoolNavButton.textSize = 9f
                                     schoolNavButton.typeface = Typeface.DEFAULT_BOLD
-                                    actions.addView(schoolNavButton, LinearLayout.LayoutParams(0, dp(66), 1f))
+                                    actions.addView(schoolNavButton, LinearLayout.LayoutParams(0, dp(54), 1f))
                                     row.addView(actions)
                                     val reminderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                                     val reminderTime = student.getString("reminderTime").orEmpty()
