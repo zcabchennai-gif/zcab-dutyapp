@@ -4600,6 +4600,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }.setNegativeButton("CANCEL", null).show()
                         }, LinearLayout.LayoutParams(-1, dp(40)))
+                        section.addView(dutyOutlineButton("MANAGE GROUP • ADD STUDENTS") {
+                            renderDutyGroup(group.key, group.title)
+                        }, LinearLayout.LayoutParams(-1, dp(42)))
                         if (students.isEmpty()) {
                             section.addView(empty("No students added to this group yet."))
                         }
