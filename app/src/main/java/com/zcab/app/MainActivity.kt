@@ -920,6 +920,7 @@ class MainActivity : ComponentActivity() {
         val roster = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val countLabel = label("0 STUDENTS SELECTED • MAXIMUM 10 PER GROUP", 11f, if (composeNightMode) Color.rgb(190, 220, 202) else Color.rgb(69, 107, 87), true)
         val candidates = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
+        var reloadCandidates: (() -> Unit)? = null
         val removeTestButton = dutyOutlineButton("REMOVE TEST ENTRIES") { }
         removeTestButton.visibility = View.GONE
         removeTestButton.setOnClickListener {
@@ -938,7 +939,7 @@ class MainActivity : ComponentActivity() {
                         testDocs.forEach { batch.delete(it.reference) }
                         batch.commit().addOnSuccessListener {
                             toast(testDocs.size.toString() + " test entries removed.")
-                            loadCandidates()
+                            reloadCandidates?.invoke()
                         }.addOnFailureListener { e -> toast("Test entries were not removed: " + e.localizedMessage) }
                     }
                     .setNegativeButton("CANCEL", null)
@@ -966,6 +967,7 @@ class MainActivity : ComponentActivity() {
         fun loadCandidates() {
             roster.removeAllViews()
             candidates.clear()
+            removeTestButton.visibility = View.GONE
             selectedIds.clear()
             checkRows.clear()
             refreshCount()
@@ -1003,7 +1005,7 @@ class MainActivity : ComponentActivity() {
                                         roster.addView(label(pending.size.toString() + " PENDING BOOKING STUDENTS", 10f, Color.rgb(69, 107, 87), true))
                                         pending.forEach { doc ->
                                             val check = android.widget.CheckBox(this).apply {
-                                                text = (doc.getString("passengerName") ?: "Student") + " • " + (doc.getString("pickupTime") ?: "Pickup time not set")
+                                                text = (doc.getString("passengerName") ?: "Student") + " • " + (displayIndiaTime(doc.getString("pickupTime").orEmpty()).let { if (it == "Not set") "Pickup time not set" else it })
                                                 textSize = 14f
                                                 minHeight = dp(48)
                                                 setPadding(dp(10), dp(7), dp(10), dp(7))
@@ -1033,7 +1035,7 @@ class MainActivity : ComponentActivity() {
                             available.forEach { doc ->
                                 val name = doc.getString("studentName") ?: "Student"
                                 val check = android.widget.CheckBox(this).apply {
-                                    text = name + "  •  " + (doc.getString("pickupTime") ?: "Pickup time not set")
+                                    text = name + "  •  " + (displayIndiaTime(doc.getString("pickupTime").orEmpty()).let { if (it == "Not set") "Pickup time not set" else it })
                                     textSize = 14f
                                     minHeight = dp(48)
                                     setPadding(dp(10), dp(7), dp(10), dp(7))
@@ -1069,6 +1071,7 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
+        reloadCandidates = { loadCandidates() }
         groupButton.setOnClickListener {
             AlertDialog.Builder(this).setTitle("Step 1 • Target group")
                 .setItems(groupOptions.map { it.second + " • " + it.third }.toTypedArray()) { _, index ->
@@ -4288,9 +4291,10 @@ class MainActivity : ComponentActivity() {
     private fun displayIndiaTime(value: String): String {
         val raw = value.trim()
         if (raw.isBlank()) return "Not set"
+        val normalized = raw.replace(Regex("(?i)(\\d)(am|pm)$"), "$1 $2")
         val patterns = listOf("HH:mm", "H:mm", "hh:mm a", "h:mm a")
         for (pattern in patterns) {
-            val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).parse(raw) }.getOrNull()
+            val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).parse(normalized) }.getOrNull()
             if (parsed != null) return SimpleDateFormat("hh:mm a", Locale.US).format(parsed)
         }
         return raw
