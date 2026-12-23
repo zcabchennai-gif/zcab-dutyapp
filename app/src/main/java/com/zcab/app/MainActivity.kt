@@ -4489,7 +4489,7 @@ class MainActivity : ComponentActivity() {
         fun applyFilter() {
             list.removeAllViews()
             val matches = rows.filter { it.first.contains(filter, true) }
-            if (matches.isEmpty()) list.addView(empty("No matching students."))
+            if (matches.isEmpty()) list.addView(empty("No matching groups or students."))
             matches.forEach { list.addView(it.second); list.addView(space(7)) }
         }
         search.addTextChangedListener(object : android.text.TextWatcher {
@@ -4510,6 +4510,7 @@ class MainActivity : ComponentActivity() {
                     val school = schoolName.text.toString().trim()
                     val highlight = groupHighlight.text.toString().trim()
                     if (title.isBlank() || school.isBlank()) { toast("Enter group and school names."); return@setPositiveButton }
+                    if (highlight.length > 280) { toast("Keep the highlight under 280 characters."); return@setPositiveButton }
                     val key = (school + "_" + title).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_') + "_" + System.currentTimeMillis().toString().takeLast(6)
                     val uid = auth.currentUser?.uid ?: ""
                     db.collection("dutyGroupControls").document(key).set(mapOf(
@@ -4523,7 +4524,15 @@ class MainActivity : ComponentActivity() {
         }
         db.collection("dutyGroupControls").get().addOnSuccessListener { saved ->
             saved.documents.forEach { doc ->
-                if (groups.none { it.key == doc.id }) {
+                val existingIndex = groups.indexOfFirst { it.key == doc.id }
+                if (existingIndex >= 0) {
+                    val current = groups[existingIndex]
+                    groups[existingIndex] = current.copy(
+                        title = doc.getString("dutyTitle") ?: current.title,
+                        school = doc.getString("schoolName") ?: current.school,
+                        highlight = doc.getString("highlight").orEmpty()
+                    )
+                } else {
                     val school = doc.getString("schoolName") ?: doc.id.replace("_", " ")
                     groups.add(Group(doc.id, doc.getString("dutyTitle") ?: (school + " Group"), school, doc.getString("highlight").orEmpty()))
                 }
@@ -4560,16 +4569,34 @@ class MainActivity : ComponentActivity() {
                             highlightInput.setText(group.highlight)
                             AlertDialog.Builder(this).setTitle("Group highlight").setView(highlightInput)
                                 .setPositiveButton("SAVE") { _, _ ->
+                                    val highlight = highlightInput.text.toString().trim()
+                                    if (highlight.length > 280) {
+                                        toast("Keep the highlight under 280 characters.")
+                                        return@setPositiveButton
+                                    }
                                     val uid = auth.currentUser?.uid ?: ""
-                                    db.collection("dutyGroupControls").document(group.key).update(mapOf(
-                                        "highlight" to highlightInput.text.toString().trim(),
-                                        "updatedBy" to uid,
-                                        "updatedAt" to Timestamp.now()
-                                    )).addOnSuccessListener {
-                                        toast("Group highlight saved")
-                                        renderStudentGroupsDirectory()
+                                    val groupRef = db.collection("dutyGroupControls").document(group.key)
+                                    groupRef.get().addOnSuccessListener { existingGroup ->
+                                        val values = hashMapOf<String, Any>(
+                                            "highlight" to highlight,
+                                            "updatedBy" to uid,
+                                            "updatedAt" to Timestamp.now()
+                                        )
+                                        if (!existingGroup.exists()) {
+                                            values["dutyKey"] = group.key
+                                            values["dutyTitle"] = group.title
+                                            values["schoolName"] = group.school
+                                            values["enabled"] = true
+                                        }
+                                        groupRef.set(values, com.google.firebase.firestore.SetOptions.merge())
+                                            .addOnSuccessListener {
+                                                toast("Group highlight saved")
+                                                renderStudentGroupsDirectory()
+                                            }.addOnFailureListener { error ->
+                                                toast("Highlight could not be saved: " + error.localizedMessage)
+                                            }
                                     }.addOnFailureListener { error ->
-                                        toast("Highlight could not be saved: " + error.localizedMessage)
+                                        toast("Group could not be checked: " + error.localizedMessage)
                                     }
                                 }.setNegativeButton("CANCEL", null).show()
                         }, LinearLayout.LayoutParams(-1, dp(40)))
