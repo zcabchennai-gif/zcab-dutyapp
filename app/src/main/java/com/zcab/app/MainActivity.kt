@@ -1703,6 +1703,23 @@ class MainActivity : ComponentActivity() {
 
 
     // Clean school catalog. The existing eight shift records remain behind Manage Shifts & Students.
+    private fun sendParentArrivalAlert(groupKey: String, eventType: String, shiftName: String) {
+        val studentsRef = db.collection("dutyGroupControls").document(groupKey).collection("students")
+        studentsRef.get().addOnSuccessListener { roster ->
+            if (roster.isEmpty) { toast("Add students to this duty before sending an arrival alert."); return@addOnSuccessListener }
+            val students = roster.documents
+            val names = students.map { it.getString("studentName").orEmpty().ifBlank { "Student" } }.toTypedArray()
+            val reached = if (eventType == "CHILD_REACHED_HOME") "home" else "school"
+            AlertDialog.Builder(this).setTitle("Choose student • reached " + reached)
+                .setItems(names) { _, index ->
+                    val selected = students[index]
+                    val studentName = selected.getString("studentName").orEmpty().ifBlank { "Student" }
+                    val status = if (eventType == "CHILD_REACHED_HOME") "$shiftName: $studentName reached home. Please notify parent." else "$shiftName: $studentName reached school. Please notify parent."
+                    logDutyHistory(groupKey, eventType, selected.reference, status)
+                    toast("Arrival alert saved for " + studentName + ".")
+                }.setNegativeButton("CANCEL", null).show()
+        }.addOnFailureListener { error -> toast("Student list unavailable: " + error.localizedMessage) }
+    }
     private fun renderDutyManagement() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Admin Workplace"
@@ -1806,14 +1823,8 @@ class MainActivity : ComponentActivity() {
                 trackingActions.addView(stopLive, LinearLayout.LayoutParams(0, dp(44), 1f))
                 panel.addView(trackingActions)
                 val alertActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val homeAlert = dutyOutlineButton("🔔 REACHED HOME") {
-                    logDutyHistory(key, "CHILD_REACHED_HOME", status = "$shiftName: Student reached home. Please notify parent.")
-                    toast("Reached Home alert recorded.")
-                }
-                val schoolAlert = dutyOutlineButton("🔔 REACHED SCHOOL") {
-                    logDutyHistory(key, "CHILD_REACHED_SCHOOL", status = "$shiftName: Student reached school. Please notify parent.")
-                    toast("Reached School alert recorded.")
-                }
+                val homeAlert = dutyOutlineButton("🔔 REACHED HOME") { sendParentArrivalAlert(key, "CHILD_REACHED_HOME", shiftName) }
+                val schoolAlert = dutyOutlineButton("🔔 REACHED SCHOOL") { sendParentArrivalAlert(key, "CHILD_REACHED_SCHOOL", shiftName) }
                 alertActions.addView(homeAlert, LinearLayout.LayoutParams(0, dp(48), 1f))
                 alertActions.addView(space(5))
                 alertActions.addView(schoolAlert, LinearLayout.LayoutParams(0, dp(48), 1f))
