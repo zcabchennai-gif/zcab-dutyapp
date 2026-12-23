@@ -486,64 +486,35 @@ fun ZCabDutyDashboardScreen(
 
         when {
             isAdmin && selectedWorkspace == "ADMIN_DRIVER" -> {
-                SectionTitle("OWNER HOME", "All Z-CAB schedules and student journeys")
-                // Keep the first screen short and understandable; open detailed duty settings only on request.
-                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("TODAY AT A GLANCE", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
-                            fontSize = 15.sp, fontWeight = FontWeight.Black)
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                            WorkspaceSummaryCard("DUTY GROUPS", assignedDutyGroups.size.toString(), Modifier.weight(1f))
-                            WorkspaceSummaryCard("ACTIVE", assignedDutyGroups.count { it.enabled }.toString(), Modifier.weight(1f), valueColor = ZCabGreen)
-                            WorkspaceSummaryCard("PENDING", pending.toString(), Modifier.weight(1f))
+                // New Admin + Driver home: keep this page focused only on assigning and managing duties.
+                SectionTitle("DUTY ASSIGNMENT", "Create, assign and manage today's Z-CAB duties")
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth(),
+                    factory = { context ->
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(0, 0, 0, 0)
+                            onRenderQuickStudentAssignment(this)
                         }
-                        Text("Manage your Z-CAB fleet and daily duties in one place.",
-                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
+                    },
+                    update = { view ->
+                        if (view.childCount == 0) onRenderQuickStudentAssignment(view)
                     }
-                }
-                Surface(color = if (isNightMode) Color(0xFF13231D) else ZCabWhite,
-                    shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else ZCabBorder),
-                    modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("MY DRIVER DUTY", color = if (isNightMode) Color(0xFFE6F2EC) else ZCabBlack,
-                            fontSize = 15.sp, fontWeight = FontWeight.Black)
-                        Text("Driver ID • ${driverId.ifBlank { "—" }}",
-                            color = if (isNightMode) Color(0xFFA9C4B8) else Color(0xFF1F3B31),
-                            fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(if (isDutyOn) "You are currently on duty." else "You are currently off duty.",
-                            color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 12.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (isDutyOn) {
-                                OutlinedButton(onClick = {}, enabled = false,
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                    Text("START DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                }
-                                Button(onClick = { onToggleDuty(false) },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB42318), contentColor = Color.White)) {
-                                    Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                }
-                            } else {
-                                Button(onClick = { onToggleDuty(true) },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color.White)) {
-                                    Text("START DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                }
-                                OutlinedButton(onClick = {}, enabled = false,
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                    Text("END DUTY", fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
+                )
+                SectionTitle("MY DRIVER DUTIES", "Duties assigned to your own driver account")
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth(),
+                    factory = { context ->
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(0, 0, 0, 0)
+                            onRenderHomeDutyGroups(this, true)
                         }
-                        ActionButton("OPEN TODAY'S DUTY SCHEDULE  →", onOpenDutySchedules, Modifier.fillMaxWidth())
+                    },
+                    update = { view ->
+                        if (view.childCount == 0) onRenderHomeDutyGroups(view, true)
                     }
-                }
-
-
+                )
             }
 
             parentRole -> {
