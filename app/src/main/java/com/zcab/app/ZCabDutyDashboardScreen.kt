@@ -261,9 +261,9 @@ fun ZCabDutyDashboardScreen(
                 Text(if (isNightMode) "DARK MODE" else "LIGHT MODE",
                     color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(6.dp))
-                Switch(checked = isNightMode, onCheckedChange = {
+                Switch(checked = !isNightMode, onCheckedChange = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggleNightMode(it)
+                    onToggleNightMode(!it)
                 }, modifier = Modifier.height(28.dp),
                     colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF06704A),
                         uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF8C9B95), uncheckedBorderColor = Color(0xFF4F5E58)))
