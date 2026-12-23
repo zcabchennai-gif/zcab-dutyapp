@@ -509,7 +509,7 @@ class MainActivity : ComponentActivity() {
 
     private fun redSwitch(): Switch = Switch(this).apply {
         val zCabGreen = Color.rgb(0, 200, 83)
-        val zCabRed = Color.rgb(229, 57, 53)
+        val zCabRed = Color.rgb(120, 128, 134)
         thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
         trackTintList = android.content.res.ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
