@@ -259,7 +259,7 @@ fun ZCabDutyDashboardScreen(
         if (isAdmin && selectedWorkspace == "ADMIN_DRIVER") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (isNightMode) "DARK MODE" else "LIGHT MODE",
-                    color = if (isNightMode) Color(0xFFA9C4B8) else ZCabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    color = if (isNightMode) Color(0xFFD1E5DA) else Color(0xFF344054), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(6.dp))
                 Switch(checked = !isNightMode, onCheckedChange = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -566,8 +566,8 @@ private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
 private fun SectionTitle(title: String, subtitle: String) {
     val night = LocalZCabNightMode.current
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = if (night) Color.White else ZCabBlack, fontSize = 15.sp, fontWeight = FontWeight.Black)
-        Text(subtitle, color = if (night) Color(0xFFD1E5DA) else ZCabMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = if (night) Color.White else Color(0xFF101820), fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Text(subtitle, color = if (night) Color(0xFFD1E5DA) else Color(0xFF475569), fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
