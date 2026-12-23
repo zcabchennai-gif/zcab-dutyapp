@@ -136,6 +136,26 @@ fun ZCabDutyDashboardScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Full Z-CAB identity is shown before the workspace tabs on the Admin + Driver page.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.zcab_logo),
+                contentDescription = "Z-CAB crown logo",
+                modifier = Modifier.size(58.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Z-CAB", color = if (isNightMode) Color.White else ZCabGreen,
+                    fontSize = 25.sp, fontWeight = FontWeight.Black)
+                Text("Z-CAB DUTY MANAGEMENT",
+                    color = if (isNightMode) Color(0xFFB8E6D0) else Color(0xFF075B42),
+                    fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+
         // Approved Z-CAB Workspace navigation: compact horizontal four-segment bar.
         Surface(
             color = if (isNightMode) Color(0xFF18251F) else Color(0xFFF0F3F8),
