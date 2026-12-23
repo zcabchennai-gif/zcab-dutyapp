@@ -323,9 +323,9 @@ fun ZCabDutyDashboardScreen(
                             ) {
                                 Text(
                                     when (tab) {
-                                        "ADMIN_DRIVER" -> "OWNER\nADMIN\nDRIVER"
+                                        "ADMIN_DRIVER" -> "ADMIN +\nDRIVER"
                                         "ADMIN_WORKPLACE" -> "ADMIN\nWORKPLACE"
-                                        "PARENT_APPROVALS" -> "PARENT"
+                                        "PARENT_APPROVALS" -> "PARENT\nAPPROVALS"
                                         else -> tab
                                     },
                                     color = if (active) Color.White else if (isNightMode) Color(0xFFE4ECE7) else Color(0xFF344054),
