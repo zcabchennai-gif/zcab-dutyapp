@@ -1750,6 +1750,10 @@ class MainActivity : ComponentActivity() {
             shiftActions.addView(afternoonAction, LinearLayout.LayoutParams(0, dp(46), 1f))
             schoolCard.addView(space(8))
             schoolCard.addView(shiftActions)
+            schoolCard.addView(space(7))
+            schoolCard.addView(dutyOutlineButton("OPEN GROUP • DUTY & MESSAGES") {
+                openSchoolGroup(schoolName, keys, title)
+            }, LinearLayout.LayoutParams(-1, dp(46)))
             cards.addView(schoolCard); cards.addView(space(12))
             val totals = mutableMapOf<String, Int>()
             val driverNames = mutableMapOf<String, String>()
