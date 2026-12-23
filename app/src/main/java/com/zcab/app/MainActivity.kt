@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = if (composeNightMode) SystemBarStyle.dark(android.graphics.Color.rgb(11, 21, 17))
                 else SystemBarStyle.light(background, android.graphics.Color.TRANSPARENT)
         )
+        applySystemBarTheme()
         val user = auth.currentUser
         if (user == null) renderAuth() else loadProfile(user.uid)
     }
@@ -661,13 +662,13 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.rgb(240, 243, 248))
+                setColor(if (composeNightMode) Color.rgb(24, 37, 31) else Color.rgb(240, 243, 248))
                 cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), Color.rgb(225, 232, 239))
+                setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(225, 232, 239))
             }
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        panel.addView(label("Z-CAB WORKSPACE", 17f, Color.rgb(5, 126, 91), true).apply {
+        panel.addView(label("Z-CAB WORKSPACE", 17f, if (composeNightMode) Color.rgb(72, 201, 154) else Color.rgb(5, 126, 91), true).apply {
             gravity = Gravity.CENTER
         })
         panel.addView(space(6))
@@ -690,9 +691,9 @@ class MainActivity : ComponentActivity() {
                 maxLines = 2
                 setLineSpacing(0f, 0.95f)
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(if (selected) Color.WHITE else Color.rgb(52, 64, 84))
+                setTextColor(if (selected) Color.WHITE else if (composeNightMode) Color.rgb(228, 236, 231) else Color.rgb(52, 64, 84))
                 background = GradientDrawable().apply {
-                    setColor(if (selected) Color.rgb(5, 126, 91) else Color.WHITE)
+                    setColor(if (selected) Color.rgb(5, 126, 91) else if (composeNightMode) Color.rgb(38, 53, 46) else Color.WHITE)
                     cornerRadius = dp(22).toFloat()
                 }
                 contentDescription = description
@@ -775,11 +776,7 @@ class MainActivity : ComponentActivity() {
                 composeNightMode = !lightModeOn
                 getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE)
                     .edit().putBoolean("night_mode", !lightModeOn).apply()
-                val barColor = if (lightModeOn) Color.rgb(245, 255, 249) else Color.rgb(11, 21, 17)
-                window.statusBarColor = barColor
-                window.navigationBarColor = barColor
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
+                applySystemBarTheme()
                 refresh()
             }
         })
@@ -832,7 +829,7 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val brandLogo = android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.zcab_logo)
+            setImageResource(if (composeNightMode) R.drawable.zcab_logo_night else R.drawable.zcab_logo)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             contentDescription = "Z-CAB crown and Z logo"
         }
@@ -946,12 +943,20 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-        // The shell uses a pale mint/white surface; request dark status-bar glyphs for contrast.
-        window.statusBarColor = Color.rgb(245, 255, 249)
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
+        // Re-apply the selected theme after attaching each shell, including Sign in and approvals.
+        applySystemBarTheme()
         body.addView(label(title, 25f, ink, true))
         body.addView(label(subtitle, 14f, Color.rgb(55, 78, 68)))
         body.addView(space(18))
+    }
+
+    private fun applySystemBarTheme() {
+        val barColor = if (composeNightMode) Color.rgb(11, 21, 17) else Color.rgb(245, 255, 249)
+        window.statusBarColor = barColor
+        window.navigationBarColor = barColor
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !composeNightMode
+        controller.isAppearanceLightNavigationBars = !composeNightMode
     }
 
     private fun applyDesktopMode() {
@@ -1173,11 +1178,7 @@ class MainActivity : ComponentActivity() {
                         composeNightMode = enabled
                         getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE)
                             .edit().putBoolean("night_mode", enabled).apply()
-                        val barColor = if (enabled) android.graphics.Color.rgb(11, 21, 17) else android.graphics.Color.rgb(245, 255, 249)
-                        window.statusBarColor = barColor
-                        window.navigationBarColor = barColor
-                        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !enabled
-                        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !enabled
+                        applySystemBarTheme()
                     }
                 )
             }
@@ -3547,8 +3548,8 @@ class MainActivity : ComponentActivity() {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(12), dp(8), dp(12), dp(8))
                         background = GradientDrawable().apply {
-                            setColor(Color.WHITE)
-                            setStroke(dp(1), Color.rgb(209, 232, 218))
+                            setColor(panel)
+                            setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(209, 232, 218))
                             cornerRadius = dp(20).toFloat()
                         }
                     }
@@ -3561,7 +3562,7 @@ class MainActivity : ComponentActivity() {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                     }
-                    pickerHeader.addView(label("SELECT INSTITUTION", 10f, Color.rgb(69, 107, 87), true),
+                    pickerHeader.addView(label("SELECT INSTITUTION", 10f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(69, 107, 87), true),
                         LinearLayout.LayoutParams(0, -2, 1f))
                     val up = dutyOutlineButton("▲") { institutionScroll.fullScroll(View.FOCUS_UP) }.apply { textSize = 10f }
                     val down = dutyOutlineButton("▼") { institutionScroll.fullScroll(View.FOCUS_DOWN) }.apply { textSize = 10f }
@@ -3588,10 +3589,10 @@ class MainActivity : ComponentActivity() {
                         }
                         institutionButtons.forEach { (key, button) ->
                             val selected = key == selectedInstitution
-                            button.setTextColor(if (selected) Color.WHITE else Color.rgb(6, 78, 59))
+                            button.setTextColor(if (selected) Color.WHITE else if (composeNightMode) Color.rgb(228, 236, 231) else Color.rgb(6, 78, 59))
                             button.background = GradientDrawable().apply {
-                                setColor(if (selected) Color.rgb(4, 120, 87) else Color.rgb(245, 250, 247))
-                                setStroke(dp(1), Color.rgb(209, 232, 218))
+                                setColor(if (selected) Color.rgb(4, 120, 87) else if (composeNightMode) Color.rgb(38, 53, 46) else Color.rgb(245, 250, 247))
+                                setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(209, 232, 218))
                                 cornerRadius = dp(16).toFloat()
                             }
                         }
@@ -4940,7 +4941,7 @@ class MainActivity : ComponentActivity() {
                     list.addView(space(6)); list.addView(label(category + " • " + docs.size, 12f, gold, true))
                     docs.forEach { doc ->
                         val item = card()
-                        item.addView(label(doc.getString("displayName") ?: "New account", 15f, Color.rgb(6, 59, 37), true))
+                        item.addView(label(doc.getString("displayName") ?: "New account", 15f, if (composeNightMode) Color.WHITE else Color.rgb(6, 59, 37), true))
                         item.addView(label(doc.getString("email") ?: "", 11f, Color.rgb(69, 107, 87)))
                         item.addView(button("APPROVE " + category).apply {
                             setOnClickListener {
@@ -4968,7 +4969,7 @@ class MainActivity : ComponentActivity() {
                     val item = card()
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                     val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                    info.addView(label(doc.getString("displayName") ?: "Account", 14f, Color.rgb(6, 59, 37), true))
+                    info.addView(label(doc.getString("displayName") ?: "Account", 14f, if (composeNightMode) Color.WHITE else Color.rgb(6, 59, 37), true))
                     info.addView(label(doc.getString("email") ?: "", 10f, Color.rgb(69, 107, 87)))
                     val enabled = doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false
                     info.addView(label(if (enabled) "ACCESS ENABLED" else "ACCESS DISABLED", 10f, if (enabled) Color.rgb(0, 210, 100) else Color.RED, true))
@@ -5992,7 +5993,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(18), dp(12), dp(14), dp(10))
         }
         val driverLogo = android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.zcab_logo)
+            setImageResource(if (composeNightMode) R.drawable.zcab_logo_night else R.drawable.zcab_logo)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             contentDescription = "Z-CAB crown logo"
         }
@@ -6010,7 +6011,7 @@ class MainActivity : ComponentActivity() {
 
         val driverIdentity = card()
         driverIdentity.addView(label("DRIVER WORKSPACE", 13f, gold, true))
-        driverIdentity.addView(label(currentName.ifBlank { "Driver" }, 21f, Color.rgb(6, 59, 37), true))
+        driverIdentity.addView(label(currentName.ifBlank { "Driver" }, 21f, if (composeNightMode) Color.WHITE else Color.rgb(6, 59, 37), true))
         driverIdentity.addView(label("Driver ID: " + currentDriverId.ifBlank { "—" }, 12f, Color.rgb(69, 107, 87)))
         val dutyStatusBanner = label("●  LOADING DUTY STATUS", 14f, Color.rgb(69, 107, 87), true)
         driverIdentity.addView(space(6))
@@ -6061,17 +6062,17 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.rgb(236, 253, 245))
+                setColor(if (composeNightMode) Color.rgb(23, 37, 30) else Color.rgb(236, 253, 245))
                 cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.rgb(167, 243, 208))
+                setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(167, 243, 208))
             }
             setPadding(dp(16), dp(20), dp(16), dp(20))
         }
         mapFrame.addView(label("LIVE DRIVER LOCATION", 13f, gold, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("●  YOUR LOCATION", 19f, ink, true).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("●  YOUR LOCATION", 19f, if (composeNightMode) Color.WHITE else ink, true).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
-        mapFrame.addView(label("Open your location in Google Maps.", 12f, Color.rgb(35, 70, 52)).apply { gravity = Gravity.CENTER })
+        mapFrame.addView(label("Open your location in Google Maps.", 12f, if (composeNightMode) Color.rgb(190, 205, 196) else Color.rgb(35, 70, 52)).apply { gravity = Gravity.CENTER })
         mapFrame.addView(space(16))
         mapFrame.addView(button("◎  OPEN IN GOOGLE MAPS").apply { setOnClickListener { openDriverMap() } },
             LinearLayout.LayoutParams(-1, dp(48)))
@@ -6126,8 +6127,7 @@ class MainActivity : ComponentActivity() {
         }
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
-        window.statusBarColor = Color.rgb(245, 255, 249)
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
+        applySystemBarTheme()
 
         fun paintDuty() {
             dutyText.text = if (dutyOn) "DUTY ON" else "DUTY OFF"
