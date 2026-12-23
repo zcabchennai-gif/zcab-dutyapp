@@ -3193,8 +3193,13 @@ class MainActivity : ComponentActivity() {
                                         orientation = LinearLayout.HORIZONTAL
                                         gravity = Gravity.CENTER_VERTICAL
                                     }
+                                    val savedPickupTime = student.getString("pickupTime").orEmpty()
+                                        .ifBlank { group.getString("scheduleTime").orEmpty() }
+                                    val pickupTimeDisplay = displayIndiaTime(savedPickupTime)
+                                        .takeUnless { it == "Not set" }.orEmpty()
+                                        .ifBlank { "TIME NOT SET" }
                                     val stopChip = TextView(this).apply {
-                                        text = "STOP #${activeStudents.indexOfFirst { it.id == student.id } + 1} • ${(group.getString("dutyTitle") ?: key).uppercase(Locale.getDefault())}"
+                                        text = "STOP #${activeStudents.indexOfFirst { it.id == student.id } + 1} • $pickupTimeDisplay"
                                         textSize = 11f
                                         typeface = Typeface.DEFAULT_BOLD
                                         setTextColor(Color.rgb(6, 78, 59))
@@ -3206,7 +3211,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     cardHeader.addView(stopChip, LinearLayout.LayoutParams(0, -2, 1f))
                                     val timeChip = TextView(this).apply {
-                                        text = student.getString("pickupTime").orEmpty().ifBlank { "TIME NOT SET" }
+                                        text = pickupTimeDisplay
                                         textSize = 12f
                                         typeface = Typeface.DEFAULT_BOLD
                                         setTextColor(Color.rgb(120, 53, 15))
