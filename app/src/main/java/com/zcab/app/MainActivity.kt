@@ -528,8 +528,9 @@ class MainActivity : ComponentActivity() {
             isChecked = !composeNightMode
             contentDescription = "Light mode on, dark mode off"
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            trackTintList = android.content.res.ColorStateList.valueOf(
-                if (isChecked) Color.rgb(4, 112, 74) else Color.rgb(125, 137, 131)
+            trackTintList = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(Color.rgb(4, 112, 74), Color.rgb(125, 137, 131))
             )
             setOnCheckedChangeListener { _, lightModeOn ->
                 composeNightMode = !lightModeOn
@@ -3376,7 +3377,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     reminderRow.addView(reminderLabel, LinearLayout.LayoutParams(0, dp(36), 1f))
-                                    val reminderButton = dutyOutlineButton("♧ REMINDER") {
+                                    val reminderButton = dutyOutlineButton("🔔 REMINDER") {
                                         val current = java.util.Calendar.getInstance()
                                         android.app.TimePickerDialog(this, { _, hour, minute ->
                                             val chosen = String.format(Locale.ENGLISH, "%02d:%02d", hour, minute)
