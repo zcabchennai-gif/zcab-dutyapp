@@ -168,6 +168,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['highlight'])
           || (request.resource.data.highlight is string && request.resource.data.highlight.size() <= 280))
         && (!request.resource.data.keys().hasAny(['createdBy'])
+          || request.method != 'create'
           || request.resource.data.createdBy == request.auth.uid)
         && (!request.resource.data.keys().hasAny(['createdAt'])
           || request.resource.data.createdAt is timestamp)
