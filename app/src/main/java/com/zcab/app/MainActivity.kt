@@ -1310,6 +1310,260 @@ class MainActivity : ComponentActivity() {
         loadCandidates()
     }
 
+    private fun showExistingApprovedParentStudentPicker(
+        targetGroupKey: String,
+        targetGroupTitle: String,
+        shiftName: String,
+        selectedDriver: AccountOption?
+    ) {
+        if (currentRole != "admin") {
+            toast("Admin access required.")
+            return
+        }
+        val sourceGroupKeys = listOf(
+            "anjuman_school_morning", "anjuman_school_afternoon",
+            "siet_college_morning", "siet_college_afternoon",
+            "ahi_academy_morning", "ahi_academy_afternoon",
+            "al_hira_model_school_morning", "al_hira_model_school_afternoon"
+        ).filter { it != targetGroupKey }
+        val choices = mutableListOf<Pair<String, () -> Unit>>()
+        val seenSourcePaths = mutableSetOf<String>()
+        var pendingLoads = sourceGroupKeys.size + 1
+
+        fun finishOneLoad() {
+            pendingLoads--
+            if (pendingLoads != 0) return
+            if (choices.isEmpty()) {
+                toast("No approved parent or existing student records were found.")
+                return
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Pick an existing parent or student")
+                .setItems(choices.map { it.first }.toTypedArray()) { _, index ->
+                    choices.getOrNull(index)?.second?.invoke()
+                }
+                .setNegativeButton("CANCEL", null)
+                .show()
+        }
+
+        sourceGroupKeys.forEach { sourceGroupKey ->
+            db.collection("dutyGroupControls").document(sourceGroupKey).collection("students").get()
+                .addOnSuccessListener { snapshot ->
+                    snapshot.documents.forEach { student ->
+                        val sourcePath = student.reference.path
+                        if (seenSourcePaths.add(sourcePath)) {
+                            val studentName = student.getString("studentName").orEmpty().ifBlank { "Student" }
+                            val parentName = student.getString("parentName").orEmpty()
+                            val labelText = "STUDENT • $studentName" +
+                                (if (parentName.isBlank()) "" else " • Parent: $parentName") +
+                                " • Saved in " + sourceGroupKey.replace('_', ' ')
+                            choices.add(labelText to {
+                                addExistingRosterStudentToGroup(
+                                    student, sourceGroupKey, targetGroupKey, targetGroupTitle, shiftName, selectedDriver
+                                )
+                            })
+                        }
+                    }
+                    finishOneLoad()
+                }
+                .addOnFailureListener { error ->
+                    toast("Could not read one existing student list: " + error.localizedMessage)
+                    finishOneLoad()
+                }
+        }
+
+        db.collection("users").whereIn("role", listOf("parent", "student")).get()
+            .addOnSuccessListener { snapshot ->
+                snapshot.documents.filter { doc ->
+                    doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false
+                }.forEach { account ->
+                    val accountName = account.getString("displayName").orEmpty().ifBlank { "Approved account" }
+                    val role = account.getString("role").orEmpty()
+                    val kind = if (role == "parent") "PARENT ACCOUNT" else "STUDENT ACCOUNT"
+                    choices.add("$kind • $accountName" to {
+                        addApprovedAccountToDutyGroup(
+                            account, targetGroupKey, targetGroupTitle, shiftName, selectedDriver
+                        )
+                    })
+                }
+                finishOneLoad()
+            }
+            .addOnFailureListener { error ->
+                toast("Could not load approved parent/student accounts: " + error.localizedMessage)
+                finishOneLoad()
+            }
+    }
+
+    private fun addExistingRosterStudentToGroup(
+        source: com.google.firebase.firestore.DocumentSnapshot,
+        sourceGroupKey: String,
+        targetGroupKey: String,
+        targetGroupTitle: String,
+        shiftName: String,
+        selectedDriver: AccountOption?
+    ) {
+        val targetStudents = db.collection("dutyGroupControls").document(targetGroupKey).collection("students")
+        targetStudents.get().addOnSuccessListener { existing ->
+            if (existing.size() >= 10) {
+                toast("This group already has 10 students.")
+                return@addOnSuccessListener
+            }
+            val sourcePath = source.reference.path
+            val studentName = source.getString("studentName").orEmpty()
+            val parentUid = source.getString("parentUid").orEmpty()
+            val duplicate = existing.documents.any { row ->
+                row.getString("sourceExistingPath") == sourcePath ||
+                    (studentName.isNotBlank() && row.getString("studentName").equals(studentName, true) &&
+                        parentUid.isNotBlank() && row.getString("parentUid") == parentUid)
+            }
+            if (duplicate) {
+                toast("This student is already in the selected group.")
+                return@addOnSuccessListener
+            }
+            val row = (source.data ?: emptyMap<String, Any>()).toMutableMap()
+            row["source"] = "existing_roster"
+            row["sourceExistingPath"] = sourcePath
+            row["sourceExistingGroupKey"] = sourceGroupKey
+            row["shiftName"] = shiftName
+            row["active"] = true
+            row["createdBy"] = auth.currentUser?.uid ?: ""
+            row["createdAt"] = Timestamp.now()
+            row["updatedAt"] = Timestamp.now()
+            targetStudents.add(row).addOnSuccessListener { newStudent ->
+                ensureDefaultDriverForGroup(targetGroupKey, targetGroupTitle, shiftName, selectedDriver)
+                logDutyHistory(targetGroupKey, "STUDENT_ADDED", newStudent, "Existing student copied from " + sourceGroupKey)
+                toast(studentName.ifBlank { "Student" } + " added. Original saved record was kept.")
+            }.addOnFailureListener { error ->
+                toast("Could not add existing student: " + error.localizedMessage)
+            }
+        }.addOnFailureListener { error ->
+            toast("Could not check group capacity: " + error.localizedMessage)
+        }
+    }
+
+    private fun addApprovedAccountToDutyGroup(
+        account: com.google.firebase.firestore.DocumentSnapshot,
+        targetGroupKey: String,
+        targetGroupTitle: String,
+        shiftName: String,
+        selectedDriver: AccountOption?
+    ) {
+        val accountName = account.getString("displayName").orEmpty().ifBlank { "Approved parent" }
+        val role = account.getString("role").orEmpty()
+        val savedStudentName = account.getString("studentName").orEmpty()
+        val nameInput = EditText(this).apply {
+            hint = "Student full name"
+            setText(savedStudentName)
+            setSingleLine(true)
+        }
+        val needsStudentName = role == "parent" && savedStudentName.isBlank()
+        if (needsStudentName) {
+            AlertDialog.Builder(this)
+                .setTitle("Student name • " + accountName)
+                .setMessage("Enter the student name linked to this approved parent. The existing parent account will not be changed.")
+                .setView(nameInput)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CONTINUE") { _, _ ->
+                    val entered = nameInput.text.toString().trim()
+                    if (entered.isBlank()) toast("Enter the student name.")
+                    else saveApprovedAccountStudentRow(account, entered, targetGroupKey, targetGroupTitle, shiftName, selectedDriver)
+                }
+                .show()
+        } else {
+            val studentName = savedStudentName.ifBlank { accountName }
+            saveApprovedAccountStudentRow(account, studentName, targetGroupKey, targetGroupTitle, shiftName, selectedDriver)
+        }
+    }
+
+    private fun saveApprovedAccountStudentRow(
+        account: com.google.firebase.firestore.DocumentSnapshot,
+        studentName: String,
+        targetGroupKey: String,
+        targetGroupTitle: String,
+        shiftName: String,
+        selectedDriver: AccountOption?
+    ) {
+        val targetStudents = db.collection("dutyGroupControls").document(targetGroupKey).collection("students")
+        targetStudents.get().addOnSuccessListener { existing ->
+            if (existing.size() >= 10) {
+                toast("This group already has 10 students.")
+                return@addOnSuccessListener
+            }
+            val accountRole = account.getString("role").orEmpty()
+            val parentUid = if (accountRole == "parent") account.id
+                else account.getString("parentUid").orEmpty().ifBlank { account.id }
+            val parentName = if (accountRole == "parent") account.getString("displayName").orEmpty()
+                else account.getString("parentName").orEmpty().ifBlank { account.getString("displayName").orEmpty() }
+            val phone = account.getString("phoneNumber").orEmpty()
+                .ifBlank { account.getString("phone").orEmpty() }
+                .ifBlank { account.getString("contactNumber").orEmpty() }
+            val duplicate = existing.documents.any { row ->
+                row.getString("parentUid") == parentUid &&
+                    row.getString("studentName").equals(studentName, true)
+            }
+            if (duplicate) {
+                toast("This student is already in the selected group.")
+                return@addOnSuccessListener
+            }
+            val row = hashMapOf<String, Any>(
+                "studentName" to studentName,
+                "parentName" to parentName,
+                "parentPhone" to phone,
+                "parentUid" to parentUid,
+                "pickupAddress" to account.getString("pickupAddress").orEmpty(),
+                "pickupMapUrl" to account.getString("pickupMapUrl").orEmpty(),
+                "dropAddress" to account.getString("dropAddress").orEmpty(),
+                "dropMapUrl" to account.getString("dropMapUrl").orEmpty(),
+                "pickupTime" to account.getString("pickupTime").orEmpty(),
+                "dropTime" to account.getString("dropTime").orEmpty(),
+                "shiftName" to shiftName,
+                "source" to "approved_account",
+                "sourceAccountUid" to account.id,
+                "active" to true,
+                "createdBy" to (auth.currentUser?.uid ?: ""),
+                "createdAt" to Timestamp.now(),
+                "updatedAt" to Timestamp.now()
+            )
+            targetStudents.add(row).addOnSuccessListener { newStudent ->
+                ensureDefaultDriverForGroup(targetGroupKey, targetGroupTitle, shiftName, selectedDriver)
+                logDutyHistory(targetGroupKey, "STUDENT_ADDED", newStudent, "Existing approved account linked")
+                toast(studentName + " added using the existing approved account. No account was duplicated.")
+            }.addOnFailureListener { error ->
+                toast("Could not add approved account: " + error.localizedMessage)
+            }
+        }.addOnFailureListener { error ->
+            toast("Could not check group capacity: " + error.localizedMessage)
+        }
+    }
+
+    private fun ensureDefaultDriverForGroup(
+        groupKey: String,
+        groupTitle: String,
+        shiftName: String,
+        selectedDriver: AccountOption?
+    ) {
+        if (selectedDriver == null) {
+            toast("Student added. Choose an approved driver in Step 1 to assign this group.")
+            return
+        }
+        db.collection("dutyGroupControls").document(groupKey).set(
+            mapOf(
+                "dutyKey" to groupKey,
+                "dutyTitle" to groupTitle.uppercase(Locale.getDefault()) + " GROUP",
+                "driverUid" to selectedDriver.uid,
+                "driverName" to selectedDriver.display(),
+                "enabled" to true,
+                "shiftName" to shiftName,
+                "scheduleDays" to "EVERY_DAY",
+                "updatedBy" to (auth.currentUser?.uid ?: ""),
+                "updatedAt" to Timestamp.now()
+            ),
+            com.google.firebase.firestore.SetOptions.merge()
+        ).addOnFailureListener { error ->
+            toast("Student added, but driver assignment needs retry: " + error.localizedMessage)
+        }
+    }
+
     private fun renderAllGroupsAndStudents() {
         if (currentRole != "admin") {
             toast("Admin access required.")
