@@ -23,3 +23,25 @@ Updated on 2026-12-23. This record separates code changes from checks that still
 ## Safety gate
 
 Keep PR #34 open and Draft. Do not merge until the owner tests the new APK and explicitly approves.
+
+
+## Build #608 screenshot follow-up — requested corrections (2026-12-23)
+
+### Saved source changes in this PR #34 update
+- Added the crown logo and full Z-CAB DUTY MANAGEMENT brand line to the Admin + Driver screen.
+- Added the crown logo beside the Z-CAB DRIVER DUTY title on the Driver screen.
+- Standardized the Light/Dark switch appearance and moved it directly below the menu on the legacy Driver, Admin Workplace, Parent Approvals and All Groups & Students pages. The Admin + Driver switch remains below its menu.
+- Removed the extra HOME button and the extra BACK TO ADMIN HOME button from All Groups & Students. Its top header now uses the menu-only layout; PERMISSIONS remains in the menu.
+- Added bottom scrolling space to the Driver screen.
+- Changed student pickup/drop display to readable text instead of exposing long raw map URLs; existing map actions remain available.
+- Changed the student navigation label to SCHOOL NAV.
+- Existing Reached Home / Reached School controls already use bell symbols; existing reminder control is being kept as a bell-style action.
+- No account deletion code, Firebase login, location permissions, GPS service or Firestore security rules are changed in this update.
+
+### Still requires verification
+- Review all four workspace screens in Light and Dark mode on the Infinix GT 30 Pro, including status-bar clock/battery contrast and the Driver footer.
+- Verify all four institutions and their shift labels/times against live Firestore records; no schedule records are rewritten by this UI cleanup.
+- Verify parent arrival alerts on a separate Parent phone and verify one-hour GPS auto-stop after a full hour, including background/app-closed conditions.
+- Run regression tests for login, GPS/live tracking, permissions, Call, WhatsApp, Maps and account approval controls.
+
+**PR #34 must remain Draft and unmerged. No real account, including Asma Siddiqa, may be deleted.**
