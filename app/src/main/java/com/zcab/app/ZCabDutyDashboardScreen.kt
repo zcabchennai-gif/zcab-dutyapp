@@ -279,7 +279,7 @@ fun ZCabDutyDashboardScreen(
         if (isAdmin && selectedWorkspace == "ADMIN_DRIVER") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (isNightMode) "DARK MODE" else "LIGHT MODE",
-                    color = if (isNightMode) Color(0xFFD1E5DA) else Color(0xFF344054), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    color = if (isNightMode) Color(0xFFD1E5DA) else Color(0xFF065F46), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.width(6.dp))
                 Switch(checked = !isNightMode, onCheckedChange = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -292,16 +292,29 @@ fun ZCabDutyDashboardScreen(
 
         if ((!isAdmin && !parentRole) || (isAdmin && selectedWorkspace == "DRIVER")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    color = if (isNightMode) Color(0xFF183B2A) else Color(0xFFFFF9E8),
-                    shape = RoundedCornerShape(50),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF10B981) else Color(0xFFFDE68A)),
-                    modifier = Modifier.clickable { onToggleNightMode(!isNightMode) }
+                Row(
+                    Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (isNightMode) "Night" else "Day", color = if (isNightMode) Color.White else Color(0xFF854D0E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = isNightMode, onCheckedChange = onToggleNightMode)
-                    }
+                    Text(
+                        if (isNightMode) "DARK MODE" else "LIGHT MODE",
+                        color = if (isNightMode) Color(0xFFD1E5DA) else Color(0xFF065F46),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Switch(
+                        checked = !isNightMode,
+                        onCheckedChange = { onToggleNightMode(!it) },
+                        modifier = Modifier.height(28.dp),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF06704A),
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Color(0xFF8C9B95),
+                            uncheckedBorderColor = Color(0xFF4F5E58)
+                        )
+                    )
                 }
                 Surface(
                     color = if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFFFF0F0),
