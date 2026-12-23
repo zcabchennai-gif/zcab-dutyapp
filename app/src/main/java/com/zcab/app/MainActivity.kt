@@ -5389,10 +5389,15 @@ class MainActivity : ComponentActivity() {
     private fun renderDriver() {
         currentWorkspace = "Driver"
         tripListener?.remove()
-        val root = LinearLayout(this).apply {
+        val root = ScrollView(this).apply {
+            isFillViewport = false
+            setBackgroundColor(this@MainActivity.background)
+        }
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
         }
+        root.addView(content, ScrollView.LayoutParams(-1, -2))
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
             val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(view.paddingLeft, systemBars.top, view.paddingRight, systemBars.bottom)
@@ -5410,7 +5415,7 @@ class MainActivity : ComponentActivity() {
         header.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }.apply { textSize = 10f; minWidth = dp(104); isSingleLine = true })
         header.addView(space(6))
         header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
-        root.addView(header)
+        content.addView(header)
         // Re-apply safe-area padding after the driver screen is attached.
         ViewCompat.requestApplyInsets(root)
 
@@ -5421,12 +5426,12 @@ class MainActivity : ComponentActivity() {
         val dutyStatusBanner = label("●  LOADING DUTY STATUS", 14f, Color.rgb(69, 107, 87), true)
         driverIdentity.addView(space(6))
         driverIdentity.addView(dutyStatusBanner)
-        root.addView(driverIdentity, LinearLayout.LayoutParams(-1, -2).apply {
+        content.addView(driverIdentity, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(dp(14), dp(4), dp(14), dp(8))
         })
 
         // Keep the same four destinations available from the dedicated Driver screen.
-        if (currentRole == "admin") addWorkspaceSwitcher(root, "DRIVER")
+        if (currentRole == "admin") addWorkspaceSwitcher(content, "DRIVER")
         val driverThemeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(2), dp(16), dp(2)) }
         driverThemeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true), LinearLayout.LayoutParams(0, dp(42), 1f))
         driverThemeRow.addView(Switch(this).apply {
@@ -5442,8 +5447,8 @@ class MainActivity : ComponentActivity() {
                 renderDriver()
             }
         })
-        root.addView(driverThemeRow)
-        addHamburgerMenu(root)
+        content.addView(driverThemeRow)
+        addHamburgerMenu(content)
 
         var dutyOn = false
         val dutyPanel = LinearLayout(this).apply {
@@ -5456,7 +5461,7 @@ class MainActivity : ComponentActivity() {
         dutyPanel.addView(dutyText, LinearLayout.LayoutParams(0, -2, 1f))
         val dutyToggle = button("OFF  ○").apply { textSize = 14f; backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(120, 128, 134)) }
         dutyPanel.addView(dutyToggle, LinearLayout.LayoutParams(dp(126), dp(48)))
-        root.addView(dutyPanel)
+        content.addView(dutyPanel)
 
         val progress = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -5469,7 +5474,7 @@ class MainActivity : ComponentActivity() {
         listOf(offDutyStep, onDutyStep, goToStep).forEach { step ->
             progress.addView(step, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
-        root.addView(progress)
+        content.addView(progress)
 
         val mapFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -5493,7 +5498,7 @@ class MainActivity : ComponentActivity() {
         mapFrame.addView(button("START / VIEW LIVE GROUP VEHICLE").apply { textSize = 12f; isAllCaps = false; setOnClickListener { openDriverLiveMapPicker() } },
             LinearLayout.LayoutParams(-1, dp(54)))
         mapFrame.minimumHeight = dp(250)
-        root.addView(mapFrame, LinearLayout.LayoutParams(-1, -2))
+        content.addView(mapFrame, LinearLayout.LayoutParams(-1, -2))
 
         val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -5505,8 +5510,8 @@ class MainActivity : ComponentActivity() {
         quick.addView(button("HELP • WHATSAPP").apply {
             setOnClickListener { openAdminWhatsApp() }
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        root.addView(quick)
-        root.addView(button("♛  SUBSCRIPTION PLANS  ›").apply {
+        content.addView(quick)
+        content.addView(button("♛  SUBSCRIPTION PLANS  ›").apply {
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity).setTitle("Subscription Plans")
                     .setMessage("Ride at 0% commission. Contact Z-CAB administration for available plans.")
@@ -5536,7 +5541,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
-            root.addView(nav)
+            content.addView(nav)
         }
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
