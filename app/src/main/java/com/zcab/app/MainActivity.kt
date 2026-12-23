@@ -2,6 +2,7 @@ package com.zcab.app
 
 import android.Manifest
 import android.content.Intent
+import android.provider.ContactsContract
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
     private var pendingGpsGroupKey: String? = null
     private var pendingGpsGroupTitle: String = ""
     private var pendingPhoneCall: String? = null
+    private var pendingContactImportGroup: String? = null
     private var parentNoticeListener: ListenerRegistration? = null
     private var parentGroupDutiesListener: ListenerRegistration? = null
     private var dutyHistoryListener: ListenerRegistration? = null
@@ -108,6 +110,7 @@ class MainActivity : ComponentActivity() {
         private const val GPS_PERMISSION_REQUEST = 731
         private const val APP_PERMISSION_REQUEST = 732
         private const val PHONE_CALL_PERMISSION_REQUEST = 733
+        private const val CONTACT_PICK_REQUEST = 734
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -131,6 +134,110 @@ class MainActivity : ComponentActivity() {
         } else if (requestCode == APP_PERMISSION_REQUEST) {
             if (currentWorkspace == "App Permissions") renderAppPermissions()
         }
+    }
+
+
+    // Android's system picker grants access only to the contact the owner selects.
+    // No full phonebook permission or background contact scan is used.
+    private fun openCustomerContactPicker() {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), CONTACT_PICK_REQUEST)
+        } catch (_: Exception) { toast("Android contact picker is not available on this phone.") }
+    }
+
+    @Deprecated("Uses the system contact picker so only the selected contact is read.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != CONTACT_PICK_REQUEST || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        var contactName = ""
+        var contactPhone = ""
+        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+        contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                contactName = cursor.getString(0).orEmpty().trim()
+                contactPhone = cursor.getString(1).orEmpty().trim()
+            }
+        }
+        if (contactName.isBlank() || contactPhone.isBlank()) { toast("That contact has no saved name or phone number."); return }
+        chooseContactImportGroup(contactName, contactPhone)
+    }
+
+    private fun chooseContactImportGroup(contactName: String, contactPhone: String) {
+        val groups = listOf(
+            "anjuman_school_morning" to "Anjuman School • Morning",
+            "anjuman_school_afternoon" to "Anjuman School • Afternoon",
+            "siet_college_morning" to "SIET College • Morning",
+            "siet_college_afternoon" to "SIET College • Afternoon",
+            "ahi_academy_morning" to "AHI Academy for Women • Morning",
+            "ahi_academy_afternoon" to "AHI Academy for Women • Afternoon",
+            "al_hira_model_school_morning" to "Al Hira Model School • Morning",
+            "al_hira_model_school_afternoon" to "Al Hira Model School • Afternoon"
+        )
+        AlertDialog.Builder(this).setTitle("Link " + contactName + " to a duty group")
+            .setItems(groups.map { it.second }.toTypedArray()) { _, index ->
+                importSelectedContactIntoGroup(groups[index].first, groups[index].second, contactName, contactPhone)
+            }.setNegativeButton("CANCEL", null).show()
+    }
+
+    private fun normalizedCustomerPhone(value: String): String = value.filter { it.isDigit() }.takeLast(10)
+
+    private fun importSelectedContactIntoGroup(groupKey: String, groupTitle: String, contactName: String, contactPhone: String) {
+        if (currentRole != "admin") { toast("Admin access required."); return }
+        val phoneKey = normalizedCustomerPhone(contactPhone)
+        if (phoneKey.length < 10) { toast("Please choose a contact with a valid phone number."); return }
+        val groupKeys = listOf(
+            "anjuman_school_morning", "anjuman_school_afternoon", "siet_college_morning", "siet_college_afternoon",
+            "ahi_academy_morning", "ahi_academy_afternoon", "al_hira_model_school_morning", "al_hira_model_school_afternoon"
+        )
+        val matches = mutableListOf<String>()
+        var index = 0
+        fun checkNext() {
+            if (index >= groupKeys.size) {
+                if (matches.isNotEmpty()) {
+                    AlertDialog.Builder(this).setTitle("Customer already saved")
+                        .setMessage(contactName + " with this phone number is already saved in: " + matches.joinToString() + ". No duplicate was added.")
+                        .setPositiveButton("OK", null).show()
+                    return
+                }
+                val target = db.collection("dutyGroupControls").document(groupKey)
+                target.collection("students").get().addOnSuccessListener { roster ->
+                    if (roster.size() >= 10) { toast("This group already has 10 students."); return@addOnSuccessListener }
+                    db.collection("users").document(auth.currentUser?.uid ?: "").get().addOnSuccessListener { profile ->
+                        val driverId = profile.getString("driverId").orEmpty()
+                        val row = hashMapOf<String, Any>(
+                            "studentName" to contactName, "parentName" to contactName, "parentPhone" to contactPhone,
+                            "pickupAddress" to "", "dropAddress" to "", "pickupTime" to "", "dropTime" to "",
+                            "source" to "google_contacts_selected", "active" to true,
+                            "createdBy" to (auth.currentUser?.uid ?: ""), "createdAt" to Timestamp.now(), "updatedAt" to Timestamp.now()
+                        )
+                        target.collection("students").add(row).addOnSuccessListener {
+                            val groupUpdate = hashMapOf<String, Any>(
+                                "dutyKey" to groupKey, "dutyTitle" to groupTitle.uppercase(Locale.getDefault()) + " GROUP",
+                                "shiftName" to if (groupKey.endsWith("_morning")) "Morning" else "Afternoon",
+                                "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()
+                            )
+                            if (driverId.isNotBlank() && (profile.getBoolean("driverEnabled") == true || profile.getString("role") == "admin")) {
+                                groupUpdate["driverUid"] = auth.currentUser?.uid ?: ""
+                                groupUpdate["driverName"] = profile.getString("displayName") ?: currentName
+                                groupUpdate["enabled"] = true
+                            }
+                            target.set(groupUpdate, com.google.firebase.firestore.SetOptions.merge())
+                                .addOnSuccessListener { toast(contactName + " added to " + groupTitle + ". Only the selected contact details were saved.") }
+                                .addOnFailureListener { e -> toast("Customer saved, but driver link needs checking: " + e.localizedMessage) }
+                        }.addOnFailureListener { e -> toast("Could not save customer: " + e.localizedMessage) }
+                    }.addOnFailureListener { e -> toast("Could not check the default driver: " + e.localizedMessage) }
+                }.addOnFailureListener { e -> toast("Could not check existing customers: " + e.localizedMessage) }
+                return
+            }
+            val key = groupKeys[index++]
+            db.collection("dutyGroupControls").document(key).collection("students").get()
+                .addOnSuccessListener { snapshot ->
+                    if (snapshot.documents.any { normalizedCustomerPhone(it.getString("parentPhone").orEmpty()) == phoneKey }) matches.add(key.replace('_', ' '))
+                    checkNext()
+                }.addOnFailureListener { e -> toast("Could not check customer duplicates: " + e.localizedMessage) }
+        }
+        checkNext()
     }
 
     private fun requestGpsForTrip(tripId: String, studentName: String) {
@@ -556,6 +663,12 @@ class MainActivity : ComponentActivity() {
     private fun renderShell(title: String, subtitle: String, showBack: Boolean) {
         adminWorkspaceListeners.forEach { it.remove() }
         adminWorkspaceListeners.clear()
+
+        val barColor = if (composeNightMode) Color.rgb(11, 21, 17) else Color.rgb(245, 255, 249)
+        window.statusBarColor = barColor
+        window.navigationBarColor = barColor
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !composeNightMode
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !composeNightMode
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
@@ -1593,6 +1706,14 @@ class MainActivity : ComponentActivity() {
         val add = button("+ ADD / MANAGE INSTITUTION & DUTIES")
         add.setOnClickListener { renderDutyManagement() }
         body.addView(add, LinearLayout.LayoutParams(-1, dp(48)))
+
+        body.addView(space(8))
+        body.addView(dutyOutlineButton("IMPORT FROM GOOGLE CONTACTS") {
+            AlertDialog.Builder(this).setTitle("Import one selected contact")
+                .setMessage("Android will open its contact picker. Z-CAB reads and saves only the contact you choose (name and phone number), then checks existing customer numbers before adding it. Your full phonebook is not uploaded or scanned.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CHOOSE CONTACT") { _, _ -> openCustomerContactPicker() }.show()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(space(8))
 
         // Reuse the existing Admin-wide school roster renderer: all eight school shifts,
@@ -2639,9 +2760,16 @@ class MainActivity : ComponentActivity() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Duty Management"
         renderShell("MANAGE SHIFTS & STUDENTS", "Edit school shifts and student records here. Your main Admin Workplace stays a simple four-school list.", true)
+
         body.addView(dutyOutlineButton("← BACK TO FOUR SCHOOL CARDS") {
             renderDutyManagement()
         }, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(dutyOutlineButton("IMPORT FROM GOOGLE CONTACTS") {
+            AlertDialog.Builder(this).setTitle("Import one selected contact")
+                .setMessage("Android will open its contact picker. Z-CAB reads and saves only the contact you choose (name and phone number), then checks existing customer numbers before adding it. Your full phonebook is not uploaded or scanned.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CHOOSE CONTACT") { _, _ -> openCustomerContactPicker() }.show()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
         body.addView(space(8))
 
         val groups = mutableListOf(
