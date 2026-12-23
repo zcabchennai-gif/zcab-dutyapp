@@ -578,7 +578,7 @@ class MainActivity : ComponentActivity() {
         }
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(space(8))
-            if (title == "ADMIN WORKPLACE") {
+            if (title == "ADMIN WORKPLACE" || title == "APPROVAL CENTRE") {
                 addHamburgerMenu(heading)
             } else {
             val navigation = LinearLayout(this).apply {
@@ -1839,15 +1839,15 @@ class MainActivity : ComponentActivity() {
         themeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true),
             LinearLayout.LayoutParams(0, dp(42), 1f))
         themeRow.addView(Switch(this).apply {
-            isChecked = composeNightMode
-            setOnCheckedChangeListener { _, enabled ->
-                composeNightMode = enabled
-                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", enabled).apply()
-                val barColor = if (enabled) android.graphics.Color.rgb(11, 21, 17) else android.graphics.Color.rgb(245, 255, 249)
-                window.statusBarColor = barColor
-                window.navigationBarColor = barColor
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !enabled
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !enabled
+            isChecked = !composeNightMode
+            contentDescription = "Light mode on, dark mode off"
+            setOnCheckedChangeListener { _, lightModeOn ->
+                composeNightMode = !lightModeOn
+                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", !lightModeOn).apply()
+                val barColor = if (!lightModeOn) android.graphics.Color.rgb(11, 21, 17) else android.graphics.Color.rgb(245, 255, 249)
+                window.statusBarColor = barColor; window.navigationBarColor = barColor
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
                 renderDutyManagement()
             }
         })
@@ -4394,12 +4394,30 @@ class MainActivity : ComponentActivity() {
                             toast("Account status update failed: " + e.localizedMessage)
                         }
                     }
-                    row.addView(toggle); item.addView(row); list.addView(item); list.addView(space(7))
+                    row.addView(toggle); item.addView(row)
+                    val displayName = doc.getString("displayName").orEmpty().trim()
+                    val testAccountNames = setOf("test parent 2", "test parent", "test driver 2", "test driver")
+                    if (displayName.lowercase(Locale.ROOT) in testAccountNames && doc.id != auth.currentUser?.uid) {
+                        item.addView(space(6))
+                        item.addView(dutyOutlineButton("DELETE TEST ACCOUNT DATA").apply {
+                            setOnClickListener {
+                                AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Delete this test account?")
+                                    .setMessage("Only the exact test account named \\\"$displayName\\\" will be removed from Z-CAB account records. Real accounts are not eligible for this action.")
+                                    .setPositiveButton("DELETE TEST ACCOUNT") { _, _ ->
+                                        db.collection("users").document(doc.id).delete()
+                                            .addOnSuccessListener { toast("Test account record deleted.") }
+                                            .addOnFailureListener { e -> toast("Could not delete test account: " + e.localizedMessage) }
+                                    }
+                                    .setNegativeButton("CANCEL", null).show()
+                            }
+                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                    }
+                    list.addView(item); list.addView(space(7))
                 }
             }
         }
         body.addView(space(10))
-        body.addView(dutyOutlineButton("BACK TO ADMIN DASHBOARD") { renderHome() }, LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun renderBookingApprovals() {
@@ -5393,6 +5411,22 @@ class MainActivity : ComponentActivity() {
 
         // Keep the same four destinations available from the dedicated Driver screen.
         if (currentRole == "admin") addWorkspaceSwitcher(root, "DRIVER")
+        val driverThemeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(2), dp(16), dp(2)) }
+        driverThemeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true), LinearLayout.LayoutParams(0, dp(42), 1f))
+        driverThemeRow.addView(Switch(this).apply {
+            isChecked = !composeNightMode
+            contentDescription = "Light mode on, dark mode off"
+            setOnCheckedChangeListener { _, lightModeOn ->
+                composeNightMode = !lightModeOn
+                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", !lightModeOn).apply()
+                val barColor = if (lightModeOn) Color.rgb(245, 255, 249) else Color.rgb(11, 21, 17)
+                window.statusBarColor = barColor; window.navigationBarColor = barColor
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
+                renderDriver()
+            }
+        })
+        root.addView(driverThemeRow)
         addHamburgerMenu(root)
 
         var dutyOn = false
@@ -5404,7 +5438,7 @@ class MainActivity : ComponentActivity() {
         }
         val dutyText = label("DUTY OFF", 15f, gold, true)
         dutyPanel.addView(dutyText, LinearLayout.LayoutParams(0, -2, 1f))
-        val dutyToggle = button("OFF  ○").apply { textSize = 14f }
+        val dutyToggle = button("OFF  ○").apply { textSize = 14f; backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(120, 128, 134)) }
         dutyPanel.addView(dutyToggle, LinearLayout.LayoutParams(dp(126), dp(48)))
         root.addView(dutyPanel)
 
@@ -5440,9 +5474,10 @@ class MainActivity : ComponentActivity() {
         mapFrame.addView(button("◎  OPEN IN GOOGLE MAPS").apply { setOnClickListener { openDriverMap() } },
             LinearLayout.LayoutParams(-1, dp(48)))
         mapFrame.addView(space(6))
-        mapFrame.addView(button("START / VIEW LIVE GROUP VEHICLE").apply { setOnClickListener { openDriverLiveMapPicker() } },
-            LinearLayout.LayoutParams(-1, dp(48)))
-        root.addView(mapFrame, LinearLayout.LayoutParams(-1, 0, 1f))
+        mapFrame.addView(button("START / VIEW LIVE GROUP VEHICLE").apply { textSize = 12f; isAllCaps = false; setOnClickListener { openDriverLiveMapPicker() } },
+            LinearLayout.LayoutParams(-1, dp(54)))
+        mapFrame.minimumHeight = dp(250)
+        root.addView(mapFrame, LinearLayout.LayoutParams(-1, -2))
 
         val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -5498,6 +5533,7 @@ class MainActivity : ComponentActivity() {
             dutyStatusBanner.text = if (dutyOn) "●  DUTY ON" else "○  DUTY OFF"
             dutyStatusBanner.setTextColor(if (dutyOn) Color.rgb(80, 210, 130) else gold)
             dutyToggle.text = if (dutyOn) "ON  ●" else "OFF  ○"
+            dutyToggle.backgroundTintList = android.content.res.ColorStateList.valueOf(if (dutyOn) Color.rgb(5, 150, 105) else Color.rgb(120, 128, 134))
             offDutyStep.setTextColor(if (dutyOn) Color.rgb(69, 107, 87) else Color.rgb(22, 132, 76))
             onDutyStep.setTextColor(if (dutyOn) Color.rgb(22, 132, 76) else Color.rgb(69, 107, 87))
         }
