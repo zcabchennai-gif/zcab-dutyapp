@@ -484,6 +484,9 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    private fun readableLocation(raw: String): String =
+        raw.replace(Regex("""https?://\S+""", RegexOption.IGNORE_CASE), "Map location saved").trim()
+
     private fun addHamburgerMenu(container: LinearLayout) {
         val menuButton = dutyOutlineButton("☰ MENU") { }
         menuButton.setOnClickListener {
@@ -508,6 +511,39 @@ class MainActivity : ComponentActivity() {
             popup.show()
         }
         container.addView(menuButton, LinearLayout.LayoutParams(-1, dp(44)))
+    }
+
+    private fun addThemeSwitchRow(container: LinearLayout, refresh: () -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(2), dp(16), dp(2))
+        }
+        row.addView(
+            label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f,
+                if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(4, 100, 65), true),
+            LinearLayout.LayoutParams(0, dp(42), 1f)
+        )
+        row.addView(Switch(this).apply {
+            isChecked = !composeNightMode
+            contentDescription = "Light mode on, dark mode off"
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            trackTintList = android.content.res.ColorStateList.valueOf(
+                if (isChecked) Color.rgb(4, 112, 74) else Color.rgb(125, 137, 131)
+            )
+            setOnCheckedChangeListener { _, lightModeOn ->
+                composeNightMode = !lightModeOn
+                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE)
+                    .edit().putBoolean("night_mode", !lightModeOn).apply()
+                val barColor = if (lightModeOn) Color.rgb(245, 255, 249) else Color.rgb(11, 21, 17)
+                window.statusBarColor = barColor
+                window.navigationBarColor = barColor
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
+                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
+                refresh()
+            }
+        })
+        container.addView(row, LinearLayout.LayoutParams(-1, dp(44)))
     }
 
     private fun renderShell(title: String, subtitle: String, showBack: Boolean) {
@@ -578,7 +614,8 @@ class MainActivity : ComponentActivity() {
         }
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(space(8))
-            if (title == "ADMIN WORKPLACE" || title == "APPROVAL CENTRE") {
+            if (title == "ADMIN WORKPLACE" || title == "APPROVAL CENTRE" ||
+                title == "ALL GROUPS & STUDENTS") {
                 addHamburgerMenu(heading)
             } else {
             val navigation = LinearLayout(this).apply {
@@ -623,6 +660,16 @@ class MainActivity : ComponentActivity() {
             }
             heading.addView(navigation, LinearLayout.LayoutParams(-1, -2))
             addHamburgerMenu(heading)
+            }
+            addThemeSwitchRow(heading) {
+                when (currentWorkspace) {
+                    "Admin Workplace" -> renderDutyManagement()
+                    "User Approvals" -> renderUserApprovals()
+                    "All groups & students", "All Groups & Students" -> renderAllGroupsAndStudents()
+                    "Duty Group" -> currentDutyGroupKey?.let { renderDutyGroup(it, currentDutyGroupTitle) } ?: renderHome()
+                    "Driver" -> renderDriver()
+                    else -> renderHome()
+                }
             }
         }
         root.addView(heading); root.addView(space(20))
@@ -1233,12 +1280,6 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "All groups & students"
         renderShell("ALL GROUPS & STUDENTS", "Manage institutions • student roster and daily operations.", true)
 
-        val homeAction = dutyOutlineButton("⌂  HOME") { renderHome() }.apply {
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        body.addView(homeAction, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
-
         val accountCard = card()
                 val driverIdLabel = label("Driver ID: Loading…", 12f, Color.rgb(69, 107, 87))
         accountCard.addView(driverIdLabel)
@@ -1260,8 +1301,6 @@ class MainActivity : ComponentActivity() {
         // live student records, attendance, parent contact, pickup/drop details and edit actions.
         renderAssignedDutyGroups(body, onlyCurrentDriver = false)
         body.addView(space(8))
-        body.addView(dutyOutlineButton("← BACK TO ADMIN HOME") { renderHome() },
-            LinearLayout.LayoutParams(-1, dp(48)))
     }
 
     private fun showAddStudentDialog(groupKey: String, groupTitle: String) {
@@ -1832,27 +1871,6 @@ class MainActivity : ComponentActivity() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Admin Workplace"
         renderShell("ADMIN WORKPLACE", "Manage school duties and group updates.", true)
-        val themeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        themeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true),
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        themeRow.addView(Switch(this).apply {
-            isChecked = !composeNightMode
-            contentDescription = "Light mode on, dark mode off"
-            setOnCheckedChangeListener { _, lightModeOn ->
-                composeNightMode = !lightModeOn
-                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", !lightModeOn).apply()
-                val barColor = if (!lightModeOn) android.graphics.Color.rgb(11, 21, 17) else android.graphics.Color.rgb(245, 255, 249)
-                window.statusBarColor = barColor; window.navigationBarColor = barColor
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
-                renderDutyManagement()
-            }
-        })
-        body.addView(themeRow)
-        body.addView(space(6))
         body.addView(label("DUTY ASSIGNMENT", 17f, ink, true))
         body.addView(dutyOutlineButton("ASSIGN STUDENTS TO MORNING / AFTERNOON DUTIES") {
             renderHome()
@@ -3245,13 +3263,13 @@ class MainActivity : ComponentActivity() {
                                     ))
                                     row.addView(space(4))
                                     row.addView(label(
-                                        "Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Time not set" } +
-                                            " • " + student.getString("pickupAddress").orEmpty().ifBlank { "Location not set" },
+                                        "Pickup: " + displayIndiaTime(student.getString("pickupTime").orEmpty()).ifBlank { "Time not set" } +
+                                            " • " + readableLocation(student.getString("pickupAddress").orEmpty()).ifBlank { "Location not set" },
                                         13f, Color.rgb(51, 65, 85), true
                                     ))
                                     row.addView(label(
-                                        "Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Time not set" } +
-                                            " • " + student.getString("dropAddress").orEmpty().ifBlank { "Location not set" },
+                                        "Drop: " + displayIndiaTime(student.getString("dropTime").orEmpty()).ifBlank { "Time not set" } +
+                                            " • " + readableLocation(student.getString("dropAddress").orEmpty()).ifBlank { "Location not set" },
                                         13f, Color.rgb(51, 65, 85), true
                                     ))
                                     val progressPanel = card().apply {
@@ -3331,7 +3349,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     actions.addView(homeNavButton, LinearLayout.LayoutParams(0, dp(66), 1f))
                                     actions.addView(space(4))
-                                    val schoolNavButton = dutyOutlineButton("➤\nCOLLEGE NAV") {
+                                    val schoolNavButton = dutyOutlineButton("➤\nSCHOOL NAV") {
                                         openScheduleLocation(schoolUrl.ifBlank { schoolAddress }, "school")
                                     }.apply {
                                         setTextColor(Color.WHITE)
@@ -3358,7 +3376,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     reminderRow.addView(reminderLabel, LinearLayout.LayoutParams(0, dp(36), 1f))
-                                    val reminderButton = dutyOutlineButton("🔔 REMINDER") {
+                                    val reminderButton = dutyOutlineButton("♧ REMINDER") {
                                         val current = java.util.Calendar.getInstance()
                                         android.app.TimePickerDialog(this, { _, hour, minute ->
                                             val chosen = String.format(Locale.ENGLISH, "%02d:%02d", hour, minute)
@@ -4318,22 +4336,6 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "User Approvals"
         approvalsListener?.remove()
         renderShell("APPROVAL CENTRE", "Approve Parent, College Student and Driver accounts, then enable or disable access.", true)
-        val approvalsThemeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        approvalsThemeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true), LinearLayout.LayoutParams(0, dp(42), 1f))
-        approvalsThemeRow.addView(Switch(this).apply {
-            isChecked = !composeNightMode
-            contentDescription = "Light mode on, dark mode off"
-            setOnCheckedChangeListener { _, lightModeOn ->
-                composeNightMode = !lightModeOn
-                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", !lightModeOn).apply()
-                val barColor = if (lightModeOn) Color.rgb(245, 255, 249) else Color.rgb(11, 21, 17)
-                window.statusBarColor = barColor; window.navigationBarColor = barColor
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
-                renderUserApprovals()
-            }
-        })
-        body.addView(approvalsThemeRow)
         val summary = card()
         summary.addView(label("ACCOUNT APPROVAL & ACCESS CONTROL", 14f, gold, true))
         summary.addView(label("Approve pending registrations. Use each approved account switch to enable or pause access.", 12f, Color.rgb(69, 107, 87)))
@@ -5396,6 +5398,7 @@ class MainActivity : ComponentActivity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
+            setPadding(0, 0, 0, dp(48))
         }
         root.addView(content, android.view.ViewGroup.LayoutParams(-1, -2))
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
@@ -5408,9 +5411,15 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(12), dp(14), dp(10))
         }
+        val driverLogo = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.zcab_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Z-CAB crown logo"
+        }
+        header.addView(driverLogo, LinearLayout.LayoutParams(dp(52), dp(52)))
+        header.addView(space(8))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(label("Z-CAB", 29f, gold, true))
-        brand.addView(label("DRIVER DUTY", 11f, Color.rgb(69, 107, 87), true))
+        brand.addView(label("Z-CAB DRIVER DUTY", 18f, gold, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }.apply { textSize = 10f; minWidth = dp(104); isSingleLine = true })
         header.addView(space(6))
@@ -5432,23 +5441,8 @@ class MainActivity : ComponentActivity() {
 
         // Keep the same four destinations available from the dedicated Driver screen.
         if (currentRole == "admin") addWorkspaceSwitcher(content, "DRIVER")
-        val driverThemeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(2), dp(16), dp(2)) }
-        driverThemeRow.addView(label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f, ink, true), LinearLayout.LayoutParams(0, dp(42), 1f))
-        driverThemeRow.addView(Switch(this).apply {
-            isChecked = !composeNightMode
-            contentDescription = "Light mode on, dark mode off"
-            setOnCheckedChangeListener { _, lightModeOn ->
-                composeNightMode = !lightModeOn
-                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("night_mode", !lightModeOn).apply()
-                val barColor = if (lightModeOn) Color.rgb(245, 255, 249) else Color.rgb(11, 21, 17)
-                window.statusBarColor = barColor; window.navigationBarColor = barColor
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = lightModeOn
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = lightModeOn
-                renderDriver()
-            }
-        })
-        content.addView(driverThemeRow)
         addHamburgerMenu(content)
+        addThemeSwitchRow(content) { renderDriver() }
 
         var dutyOn = false
         val dutyPanel = LinearLayout(this).apply {
