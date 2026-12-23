@@ -142,7 +142,7 @@ fun ZCabDutyDashboardScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painter = painterResource(id = R.drawable.zcab_logo),
+                painter = painterResource(id = if (isNightMode) R.drawable.zcab_logo_night else R.drawable.zcab_logo),
                 contentDescription = "Z-CAB crown logo",
                 modifier = Modifier.size(58.dp)
             )
