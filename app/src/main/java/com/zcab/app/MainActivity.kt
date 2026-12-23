@@ -3195,8 +3195,8 @@ class MainActivity : ComponentActivity() {
                                         orientation = LinearLayout.HORIZONTAL
                                         gravity = Gravity.CENTER_VERTICAL
                                     }
-                                    val savedPickupTime = student.getString("pickupTime").orEmpty()
-                                        .ifBlank { group.getString("scheduleTime").orEmpty() }
+                                    val savedPickupTime = group.getString("scheduleTime").orEmpty()
+                                        .ifBlank { student.getString("pickupTime").orEmpty() }
                                     val pickupTimeDisplay = displayIndiaTime(savedPickupTime)
                                         .takeUnless { it == "Not set" }.orEmpty()
                                         .ifBlank { "TIME NOT SET" }
