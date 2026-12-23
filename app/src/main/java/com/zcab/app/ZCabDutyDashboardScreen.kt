@@ -108,7 +108,7 @@ fun ZCabDutyDashboardScreen(
     onToggleNightMode: (Boolean) -> Unit
 ) {
     CompositionLocalProvider(LocalZCabNightMode provides isNightMode) {
-    val pending = users.count { it.role.equals("pending", true) }
+    val pending = users.count { it.role.equals("pending", true) && (it.requestedRole.isBlank() || it.requestedRole.equals("parent", true)) }
     val parentRole = userRole.equals("parent", true) || userRole.equals("student", true)
     val roleLabel = if (isAdmin) "ADMIN" else if (parentRole) "PARENT" else "DRIVER"
     val haptic = LocalHapticFeedback.current
@@ -119,6 +119,8 @@ fun ZCabDutyDashboardScreen(
     }
     var selectedBottomNav by rememberSaveable { mutableStateOf("HOME") }
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
+    var quickHelpExpanded by rememberSaveable { mutableStateOf(true) }
+    var highlightNextButton by rememberSaveable { mutableStateOf(true) }
     val homeWorkspace = if (isAdmin) "ADMIN_DRIVER" else if (parentRole) "PARENT" else "DRIVER"
 
     // Android system Back returns from the secondary workspace to the account's home workspace.
@@ -231,6 +233,15 @@ fun ZCabDutyDashboardScreen(
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     maxLines = 3
                                 )
+                                if (tab == "PARENT_APPROVALS" && pending > 0) {
+                                    Surface(color = Color(0xFFE07800), shape = RoundedCornerShape(50),
+                                        modifier = Modifier.align(Alignment.TopEnd).size(21.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(pending.coerceAtMost(99).toString(), color = Color.White,
+                                                fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -334,6 +345,39 @@ fun ZCabDutyDashboardScreen(
             isAdmin && selectedWorkspace == "ADMIN_DRIVER" -> {
                 // New Admin + Driver home: keep this page focused only on assigning and managing duties.
                 SectionTitle("DUTY ASSIGNMENT", "Create, assign and manage today's Z-CAB duties")
+                Surface(
+                    color = if (isNightMode) Color(0xFF17372C) else Color(0xFFE7F5F0),
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ZCabGreen),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().clickable { quickHelpExpanded = !quickHelpExpanded },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("QUICK HELP: HOW TO ADD STUDENT & CREATE GROUP",
+                                color = if (isNightMode) Color(0xFF75E0B5) else ZCabGreen,
+                                fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                            Text(if (quickHelpExpanded) "▴" else "▾",
+                                color = if (isNightMode) Color(0xFF75E0B5) else ZCabGreen,
+                                fontSize = 18.sp, fontWeight = FontWeight.Black)
+                        }
+                        if (quickHelpExpanded) {
+                            listOf(
+                                "1   Tap + ADD / MANAGE GROUPS & STUDENTS below (or approve a request in PARENT APPROVALS).",
+                                "2   Save a Student or create a New Group.",
+                                "3   Pick students in Step 2 and tap ASSIGN SELECTED TO GROUP."
+                            ).forEach { step ->
+                                Text(step, color = if (isNightMode) Color(0xFFE8F3ED) else Color(0xFF17251E),
+                                    fontSize = 12.sp, lineHeight = 17.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Highlight Next Button", color = if (isNightMode) Color(0xFFE8F3ED) else Color(0xFF245344),
+                                    fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Switch(checked = highlightNextButton, onCheckedChange = { highlightNextButton = it })
+                            }
+                        }
+                    }
+                }
                 AndroidView(
                     modifier = Modifier.fillMaxWidth(),
                     factory = { context ->
@@ -410,6 +454,27 @@ fun ZCabDutyDashboardScreen(
                         Text("DRIVER VIEW • LIVE ACCOUNT", color = if (isNightMode) Color(0xFFB7C9BF) else Color(0xFF477466),
                             fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text("READY", color = ZCabGreen, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                if (assignedDutyGroups.none { it.driverUid == currentUserUid && it.enabled }) {
+                    Surface(color = ZCabWhite, shape = RoundedCornerShape(20.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+                        modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("🚐", fontSize = 28.sp)
+                            Text("No Assigned Duties Yet", color = ZCabBlack,
+                                fontSize = 18.sp, fontWeight = FontWeight.Black)
+                            Text("Once you add and assign students in ADMIN + DRIVER, your daily pickup groups will appear here automatically.",
+                                color = ZCabMuted, fontSize = 12.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            ActionButton("GO TO ADMIN + DRIVER TO ASSIGN STUDENTS", {
+                                selectedWorkspace = "ADMIN_DRIVER"
+                                selectedBottomNav = "HOME"
+                                homeScope.launch { homeScrollState.animateScrollTo(0) }
+                            }, Modifier.fillMaxWidth())
+                        }
                     }
                 }
                 SectionTitle("DRIVER HOME", "Your daily duties and controls")
