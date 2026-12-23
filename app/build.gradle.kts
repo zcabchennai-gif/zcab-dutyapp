@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,7 +14,7 @@ val generateZCabLauncherLogo by tasks.registering {
     doLast {
         val output = generatedLogo.get().asFile
         output.parentFile.mkdirs()
-        output.writeBytes(java.util.Base64.getDecoder().decode(encodedLogo.asFile.readText().trim()))
+        output.writeBytes(Base64.getDecoder().decode(encodedLogo.asFile.readText().trim()))
     }
 }
 
