@@ -469,7 +469,7 @@ class MainActivity : ComponentActivity() {
                         "DRIVER" -> renderDriver()
                         "ADMIN_DRIVER" -> renderHome()
                         "ADMIN_WORKPLACE" -> renderDutyManagement()
-                        "PARENT_APPROVALS" -> renderParentCheck()
+                        "PARENT_APPROVALS" -> renderUserApprovals()
                     }
                 }
             }
@@ -481,6 +481,32 @@ class MainActivity : ComponentActivity() {
         container.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(dp(14), dp(4), dp(14), dp(8))
         })
+    }
+
+    private fun addHamburgerMenu(container: LinearLayout) {
+        val menuButton = dutyOutlineButton("☰ MENU") { }
+        menuButton.setOnClickListener {
+            val popup = android.widget.PopupMenu(this, menuButton)
+            if (currentRole == "admin") {
+                popup.menu.add("Admin + Driver Home").setOnMenuItemClickListener { renderHome(); true }
+                popup.menu.add("Driver").setOnMenuItemClickListener { renderDriver(); true }
+                popup.menu.add("Admin Workplace").setOnMenuItemClickListener { renderDutyManagement(); true }
+                popup.menu.add("Parent Approvals").setOnMenuItemClickListener { renderUserApprovals(); true }
+            } else if (currentRole == "driver") {
+                popup.menu.add("Driver Home").setOnMenuItemClickListener { renderDriver(); true }
+                popup.menu.add("Assigned Duties").setOnMenuItemClickListener { showDriverDutySchedules(); true }
+                popup.menu.add("Live Vehicle Map").setOnMenuItemClickListener { openDriverLiveMapPicker(); true }
+            } else {
+                popup.menu.add("Parent Home").setOnMenuItemClickListener { renderParent(); true }
+                popup.menu.add("My Child's Trips").setOnMenuItemClickListener { renderParent(); true }
+                popup.menu.add("Live Vehicle Map").setOnMenuItemClickListener { renderParentLiveGroupPicker(); true }
+            }
+            popup.menu.add("App Permissions").setOnMenuItemClickListener { renderAppPermissions(); true }
+            popup.menu.add("About Z-CAB").setOnMenuItemClickListener { renderAbout(); true }
+            popup.menu.add("Sign Out").setOnMenuItemClickListener { signOut(); true }
+            popup.show()
+        }
+        container.addView(menuButton, LinearLayout.LayoutParams(-1, dp(44)))
     }
 
     private fun renderShell(title: String, subtitle: String, showBack: Boolean) {
@@ -544,7 +570,7 @@ class MainActivity : ComponentActivity() {
                 "Dashboard", "Admin" -> "ADMIN_DRIVER"
                 "Duty Group", "Duty Management", "Admin Workplace", "All groups & students", "All Groups & Students", "Student Groups", "School Group" -> "ADMIN_WORKPLACE"
                 "Assigned Driver Groups" -> "DRIVER"
-                "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_CHECK"
+                "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_APPROVALS"
                 else -> "ADMIN_DRIVER"
             }
             addWorkspaceSwitcher(heading, activeWorkspace)
@@ -592,6 +618,7 @@ class MainActivity : ComponentActivity() {
                 navigation.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } }, LinearLayout.LayoutParams(0, dp(44), 1f))
             }
             heading.addView(navigation, LinearLayout.LayoutParams(-1, -2))
+            addHamburgerMenu(heading)
         }
         root.addView(heading); root.addView(space(20))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(36)) }
@@ -826,7 +853,7 @@ class MainActivity : ComponentActivity() {
                     onOpenAssignedDutyGroups = { showDriverDutySchedules() },
                     onOpenBooking = { showBooking() },
                     onOpenBookingApprovals = { renderBookingApprovals() },
-                    onOpenUserApprovals = { renderParentCheck() },
+                    onOpenUserApprovals = { renderUserApprovals() },
                     onManageDutyGroups = { renderDutyManagement() },
                     onOpenAllGroupsStudents = { renderAllGroupsAndStudents() },
                     onAllTrips = {
@@ -1715,9 +1742,24 @@ class MainActivity : ComponentActivity() {
                 .setItems(names) { _, index ->
                     val selected = students[index]
                     val studentName = selected.getString("studentName").orEmpty().ifBlank { "Student" }
-                    val status = if (eventType == "CHILD_REACHED_HOME") "$shiftName: $studentName reached home. Please notify parent." else "$shiftName: $studentName reached school. Please notify parent."
-                    logDutyHistory(groupKey, eventType, selected.reference, status)
-                    toast("Arrival alert saved for " + studentName + ".")
+                    val status = if (eventType == "CHILD_REACHED_HOME") "$shiftName: $studentName reached home." else "$shiftName: $studentName reached school."
+                    // Update the student record as well as the history feed. The Parent
+                    // workspace listens to these status timestamps to show an arrival alert.
+                    val arrivedValue = if (eventType == "CHILD_REACHED_HOME") "Reached Home" else "Arrived"
+                    val now = Timestamp.now()
+                    selected.reference.update(mapOf(
+                        "dropStatus" to arrivedValue,
+                        "dropUpdatedAt" to now,
+                        "updatedAt" to now,
+                        "lastArrivalEvent" to eventType,
+                        "lastArrivalAt" to now,
+                        "lastArrivalBy" to (auth.currentUser?.uid ?: "")
+                    )).addOnSuccessListener {
+                        logDutyHistory(groupKey, eventType, selected.reference, status)
+                        toast("Arrival update saved for $studentName.")
+                    }.addOnFailureListener { error ->
+                        toast("Parent arrival update failed: " + error.localizedMessage)
+                    }
                 }.setNegativeButton("CANCEL", null).show()
         }.addOnFailureListener { error -> toast("Student list unavailable: " + error.localizedMessage) }
     }
@@ -4960,6 +5002,7 @@ class MainActivity : ComponentActivity() {
                     if (changedAt == 0L) return@forEach
                     val child = doc.getString("studentName") ?: "Your child"
                     val event = when {
+                        drop.equals("Reached Home", true) -> "home reached"
                         drop.equals("Arrived", true) || drop.equals("Dropped off", true) -> "school/destination reached"
                         pickup.equals("En Route", true) -> "child is en route to destination"
                         pickup.equals("Child onboard", true) -> "child onboard"
@@ -5258,6 +5301,7 @@ class MainActivity : ComponentActivity() {
 
         // Keep the same four destinations available from the dedicated Driver screen.
         if (currentRole == "admin") addWorkspaceSwitcher(root, "DRIVER")
+        addHamburgerMenu(root)
 
         var dutyOn = false
         val dutyPanel = LinearLayout(this).apply {

@@ -19,6 +19,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -155,11 +156,29 @@ class LocationTrackingService : Service() {
                 val location = result.lastLocation ?: return
                 db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
                     .addOnSuccessListener { groups ->
-                        val activeGroups = groups.documents.filter {
-                            it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true
+                        val nowMillis = System.currentTimeMillis()
+                        val activeGroups = groups.documents.filter { group ->
+                            val sharingIsTimed = group.getBoolean("liveShareActive") == true
+                            val endMillis = group.getTimestamp("liveShareEndsAt")?.toDate()?.time
+                                ?: group.getTimestamp("liveShareStartedAt")?.toDate()?.time?.plus(60L * 60L * 1000L)
+                            val expired = sharingIsTimed && endMillis != null && endMillis <= nowMillis
+                            if (expired) {
+                                group.reference.update(mapOf(
+                                    "liveShareActive" to false,
+                                    "groupTripActive" to false,
+                                    "groupTripUpdatedAt" to Timestamp.now(),
+                                    "updatedAt" to Timestamp.now()
+                                ))
+                            }
+                            group.getBoolean("enabled") == true &&
+                                group.getBoolean("groupTripActive") == true &&
+                                !expired
                         }
                         if (activeGroups.isEmpty()) {
-                            stopUpdates(); stopForegroundCompat(); stopSelf(); return@addOnSuccessListener
+                            stopUpdates()
+                            stopForegroundCompat()
+                            stopSelf()
+                            return@addOnSuccessListener
                         }
                         val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
                         activeGroups.forEach { group ->
