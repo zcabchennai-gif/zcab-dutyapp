@@ -3579,7 +3579,8 @@ class MainActivity : ComponentActivity() {
                     list.addView(label("$assignedGroupCount assigned of 8 groups", 13f, Color.rgb(4, 120, 87), true))
                     list.addView(space(6))
 
-                    // Rounded vertical institution picker. Only the selected institution's shifts and roster are shown.
+                    // Shared one-line school switch. This renderer is used by Driver, Admin + Driver,
+                    // Admin Workplace and assigned-duty views. Only the selected school's groups are shown.
                     val institutionOptions = listOf(
                         "siet_college" to "SIET College",
                         "anjuman_school" to "Anjuman School",
@@ -3598,24 +3599,23 @@ class MainActivity : ComponentActivity() {
                             cornerRadius = dp(20).toFloat()
                         }
                     }
-                    val institutionScroll = android.widget.ScrollView(this).apply {
-                        isVerticalScrollBarEnabled = true
-                        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-                        layoutParams = LinearLayout.LayoutParams(-1, dp(142))
-                    }
                     val pickerHeader = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                     }
-                    pickerHeader.addView(label("SELECT INSTITUTION", 10f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(69, 107, 87), true),
-                        LinearLayout.LayoutParams(0, -2, 1f))
-                    val up = dutyOutlineButton("▲") { institutionScroll.fullScroll(View.FOCUS_UP) }.apply { textSize = 10f }
-                    val down = dutyOutlineButton("▼") { institutionScroll.fullScroll(View.FOCUS_DOWN) }.apply { textSize = 10f }
-                    pickerHeader.addView(up, LinearLayout.LayoutParams(dp(42), dp(34)))
-                    pickerHeader.addView(space(4))
-                    pickerHeader.addView(down, LinearLayout.LayoutParams(dp(42), dp(34)))
+                    pickerHeader.addView(label("SELECT INSTITUTION", 11f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(69, 107, 87), true))
                     pickerCard.addView(pickerHeader)
-                    val institutionRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    val institutionScroll = android.widget.HorizontalScrollView(this).apply {
+                        isHorizontalScrollBarEnabled = false
+                        isFillViewport = false
+                        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                        isSmoothScrollingEnabled = true
+                        layoutParams = LinearLayout.LayoutParams(-1, dp(58))
+                    }
+                    val institutionRows = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
                     institutionScroll.addView(institutionRows)
                     val institutionButtons = linkedMapOf<String, TextView>()
                     fun refreshInstitutionPicker() {
@@ -3638,28 +3638,31 @@ class MainActivity : ComponentActivity() {
                             button.background = GradientDrawable().apply {
                                 setColor(if (selected) Color.rgb(4, 120, 87) else if (composeNightMode) Color.rgb(38, 53, 46) else Color.rgb(245, 250, 247))
                                 setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(209, 232, 218))
-                                cornerRadius = dp(16).toFloat()
+                                cornerRadius = dp(22).toFloat()
                             }
                         }
                     }
                     institutionOptions.forEach { (key, title) ->
                         val option = TextView(this).apply {
-                            text = (if (key == "anjuman_school") "▸  " else "     ") + title
-                            textSize = 14f
+                            text = title
+                            textSize = 13f
                             typeface = Typeface.DEFAULT_BOLD
-                            gravity = Gravity.CENTER_VERTICAL
-                            setPadding(dp(14), dp(13), dp(14), dp(13))
+                            gravity = Gravity.CENTER
+                            setSingleLine(true)
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            minWidth = dp(128)
+                            minimumHeight = dp(48)
+                            setPadding(dp(16), dp(10), dp(16), dp(10))
+                            isClickable = true
+                            isFocusable = true
                             setOnClickListener {
                                 selectedInstitution = key
-                                institutionOptions.forEach { (otherKey, otherTitle) ->
-                                    institutionButtons[otherKey]?.text = (if (otherKey == key) "▸  " else "     ") + otherTitle
-                                }
                                 refreshInstitutionPicker()
                             }
                         }
                         institutionButtons[key] = option
-                        institutionRows.addView(option, LinearLayout.LayoutParams(-1, dp(46)).apply {
-                            bottomMargin = dp(4)
+                        institutionRows.addView(option, LinearLayout.LayoutParams(-2, dp(48)).apply {
+                            marginEnd = dp(8)
                         })
                     }
                     pickerCard.addView(institutionScroll)
