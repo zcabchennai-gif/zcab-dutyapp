@@ -115,14 +115,14 @@ fun ZCabDutyDashboardScreen(
     val homeScrollState = rememberScrollState()
     val homeScope = rememberCoroutineScope()
     var selectedWorkspace by rememberSaveable {
-        mutableStateOf(if (isAdmin) "ADMIN_DRIVER" else if (parentRole) "PARENT" else "DRIVER")
+        mutableStateOf(if (parentRole) "PARENT" else "DRIVER")
     }
     var selectedBottomNav by rememberSaveable { mutableStateOf("HOME") }
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var quickHelpExpanded by rememberSaveable { mutableStateOf(true) }
     var highlightNextButton by rememberSaveable { mutableStateOf(true) }
-    val homeWorkspace = if (isAdmin) "ADMIN_DRIVER" else if (parentRole) "PARENT" else "DRIVER"
+    val homeWorkspace = if (parentRole) "PARENT" else "DRIVER"
 
     // Android system Back returns from the secondary workspace to the account's home workspace.
     BackHandler(enabled = menuExpanded) {
@@ -173,94 +173,16 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        // Approved Z-CAB Workspace navigation: compact horizontal four-segment bar.
-        Surface(
-            color = if (isNightMode) Color(0xFF18251F) else Color(0xFFF0F3F8),
-            shape = RoundedCornerShape(28.dp),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                if (isNightMode) Color(0xFF315342) else Color(0xFFE4EAF0)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    "Z-CAB WORKSPACE",
-                    color = if (isNightMode) Color(0xFF48C99A) else ZCabGreen,
-                    fontSize = 17.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Black,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val workspaceOptions = if (isAdmin) {
-                        listOf("ADMIN_DRIVER", "DRIVER", "ADMIN_WORKPLACE", "PARENT_APPROVALS")
-                    } else {
-                        listOf(if (parentRole) "PARENT" else "DRIVER")
-                    }
-                    workspaceOptions.forEach { tab ->
-                        val active = selectedWorkspace == tab
-                        Surface(
-                            color = if (active) ZCabGreen else if (isNightMode) Color(0xFF26352E) else Color.White,
-                            shape = RoundedCornerShape(22.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 66.dp).clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                when (tab) {
-                                    "ADMIN_WORKPLACE" -> {
-                                        selectedWorkspace = tab
-                                        onManageDutyGroups()
-                                    }
-                                    "PARENT_APPROVALS" -> {
-                                        selectedWorkspace = tab
-                                        onOpenUserApprovals()
-                                    }
-                                    "DRIVER" -> {
-                                        selectedWorkspace = tab
-                                        onOpenDedicatedDriverHome()
-                                    }
-                                    else -> selectedWorkspace = tab
-                                }
-                            }
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    when (tab) {
-                                        "ADMIN_DRIVER" -> "ADMIN +\nDRIVER"
-                                        "ADMIN_WORKPLACE" -> "ADMIN\nWORKPLACE"
-                                        "PARENT_APPROVALS" -> "PARENT\nAPPROVALS"
-                                        else -> tab
-                                    },
-                                    color = if (active) Color.White else if (isNightMode) Color(0xFFE4ECE7) else Color(0xFF344054),
-                                    fontSize = 8.sp,
-                                    lineHeight = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    maxLines = 3
-                                )
-                                if (tab == "PARENT_APPROVALS" && pending > 0) {
-                                    Surface(color = Color(0xFFE07800), shape = RoundedCornerShape(50),
-                                        modifier = Modifier.align(Alignment.TopEnd).size(21.dp)) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(pending.coerceAtMost(99).toString(), color = Color.White,
-                                                fontSize = 10.sp, fontWeight = FontWeight.Black)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        // Owner-only navigation: secondary admin pages are opened from MENU.
+        if (isAdmin) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isNightMode) Color(0xFF49C99A) else Color(0xFF087F5B)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = if (isNightMode) Color(0xFF8CF0C5) else Color(0xFF087F5B))
+                ) { Text("≡ MENU", fontWeight = FontWeight.Black, fontSize = 12.sp) }
             }
         }
 
@@ -283,7 +205,7 @@ fun ZCabDutyDashboardScreen(
                 if (menuExpanded) {
                     Box(
                         Modifier.fillMaxSize()
-                            .background(Color.Black.copy(alpha = if (isNightMode) 0.66f else 0.48f))
+                            .background(Color.Black.copy(alpha = 0.82f))
                             .clickable(
                                 indication = null,
                                 interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource()
@@ -304,7 +226,7 @@ fun ZCabDutyDashboardScreen(
                             ),
                             shadowElevation = 18.dp
                         ) {
-                            Column(Modifier.padding(vertical = 6.dp)) {
+                            Column(Modifier.padding(vertical = 2.dp)) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -322,12 +244,13 @@ fun ZCabDutyDashboardScreen(
                                         text = { Text(title, color = if (danger) Color(0xFFDC5555) else menuColor,
                                             fontWeight = if (danger) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp) },
                                         onClick = { menuExpanded = false; action() },
-                                        modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp)
+                                        modifier = Modifier.heightIn(min = 38.dp).padding(horizontal = 4.dp)
                                     )
                                 }
+                                MenuEntry("Admin + Driver", { selectedWorkspace = "ADMIN_DRIVER"; selectedBottomNav = "HOME" })
                                 MenuEntry("Admin Workplace", onManageDutyGroups)
-                                MenuEntry("Driver", onOpenDedicatedDriverHome)
                                 MenuEntry("Parent Approvals", onOpenUserApprovals)
+                                MenuEntry("Driver (Home)", onOpenDedicatedDriverHome)
                                 MenuEntry("Permissions", onOpenPermissions)
                                 MenuEntry("About Z-CAB", onOpenAbout)
                                 MenuEntry("Sign Out", { confirmSignOut = true }, danger = true)
@@ -336,6 +259,14 @@ fun ZCabDutyDashboardScreen(
                     }
                 }
             }
+        }
+
+        if (isAdmin && selectedWorkspace != "DRIVER") {
+            OutlinedButton(
+                onClick = { selectedWorkspace = "DRIVER"; selectedBottomNav = "HOME" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = if (isNightMode) Color(0xFF8CF0C5) else Color(0xFF087F5B))
+            ) { Text("← Back to Driver", fontWeight = FontWeight.Black) }
         }
 
         if (confirmSignOut) {

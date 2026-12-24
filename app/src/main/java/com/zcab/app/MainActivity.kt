@@ -771,8 +771,8 @@ class MainActivity : ComponentActivity() {
         menuButton.setOnClickListener {
             val popup = android.widget.PopupMenu(this, menuButton)
             if (currentRole == "admin") {
-                popup.menu.add("Admin + Driver Home").setOnMenuItemClickListener { renderHome(); true }
-                popup.menu.add("Driver").setOnMenuItemClickListener { renderDriver(); true }
+                popup.menu.add("Admin + Driver").setOnMenuItemClickListener { renderHome(); true }
+                popup.menu.add("Driver (Home)").setOnMenuItemClickListener { renderDriver(); true }
                 popup.menu.add("Admin Workplace").setOnMenuItemClickListener { renderDutyManagement(); true }
                 popup.menu.add("Parent Approvals").setOnMenuItemClickListener { renderUserApprovals(); true }
             } else if (currentRole == "driver") {
@@ -784,7 +784,7 @@ class MainActivity : ComponentActivity() {
                 popup.menu.add("My Child's Trips").setOnMenuItemClickListener { renderParent(); true }
                 popup.menu.add("Live Vehicle Map").setOnMenuItemClickListener { renderParentLiveGroupPicker(); true }
             }
-            popup.menu.add("App Permissions").setOnMenuItemClickListener { renderAppPermissions(); true }
+            popup.menu.add("Permissions").setOnMenuItemClickListener { renderAppPermissions(); true }
             popup.menu.add("About Z-CAB").setOnMenuItemClickListener { renderAbout(); true }
             popup.menu.add("Sign Out").setOnMenuItemClickListener { signOut(); true }
             popup.show()
@@ -889,17 +889,7 @@ class MainActivity : ComponentActivity() {
         brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(brand, LinearLayout.LayoutParams(-1, -2))
         // Shared four-workspace navigation across Admin, Driver, groups and approvals.
-        if (auth.currentUser != null && currentRole == "admin" && title != "Approval pending") {
-            val activeWorkspace = when (currentWorkspace) {
-                "Driver" -> "DRIVER"
-                "Dashboard", "Admin" -> "ADMIN_DRIVER"
-                "Duty Group", "Duty Management", "Admin Workplace", "All groups & students", "All Groups & Students", "Student Groups", "School Group" -> "ADMIN_WORKPLACE"
-                "Assigned Driver Groups" -> "DRIVER"
-                "User Approvals", "Booking Approvals", "Parent Check" -> "PARENT_APPROVALS"
-                else -> "ADMIN_DRIVER"
-            }
-            addWorkspaceSwitcher(heading, activeWorkspace)
-        }
+        // Workspace switcher intentionally removed; authorized admin pages are inside MENU.
         if (auth.currentUser != null && title != "Approval pending") {
             heading.addView(space(8))
             if (title == "ADMIN WORKPLACE" || title == "APPROVAL CENTRE" ||
@@ -2477,6 +2467,7 @@ class MainActivity : ComponentActivity() {
         if (currentRole != "admin") { toast("Admin access required."); return }
         currentWorkspace = "Admin Workplace"
         renderShell("ADMIN WORKPLACE", "Manage school duties and group updates.", true)
+        body.addView(button("← Back to Driver").apply { setOnClickListener { renderDriver() } }, LinearLayout.LayoutParams(-1, dp(44)))
         body.addView(label("DUTY ASSIGNMENT", 17f, ink, true))
         body.addView(dutyOutlineButton("ASSIGN STUDENTS TO MORNING / AFTERNOON DUTIES") {
             renderHome()
@@ -5057,6 +5048,7 @@ class MainActivity : ComponentActivity() {
         currentWorkspace = "User Approvals"
         approvalsListener?.remove()
         renderShell("APPROVAL CENTRE", "Approve Parent, College Student and Driver accounts, then enable or disable access.", true)
+        body.addView(button("← Back to Driver").apply { setOnClickListener { renderDriver() } }, LinearLayout.LayoutParams(-1, dp(44)))
         val summary = card()
         summary.addView(label("ACCOUNT APPROVAL & ACCESS CONTROL", 14f, gold, true))
         summary.addView(label("Approve pending registrations. Use each approved account switch to enable or pause access.", 12f, Color.rgb(69, 107, 87)))
@@ -6145,7 +6137,6 @@ class MainActivity : ComponentActivity() {
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(label("Z-CAB DRIVER DUTY", 18f, gold, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }.apply { textSize = 10f; minWidth = dp(104); isSingleLine = true })
         header.addView(space(6))
         header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
         content.addView(header)
@@ -6164,7 +6155,6 @@ class MainActivity : ComponentActivity() {
         })
 
         // Keep the same four destinations available from the dedicated Driver screen.
-        if (currentRole == "admin") addWorkspaceSwitcher(content, "DRIVER")
         addHamburgerMenu(content)
         addThemeSwitchRow(content) { renderDriver() }
 
