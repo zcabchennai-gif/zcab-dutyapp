@@ -1,7 +1,5 @@
 package com.zcab.app
 
-import android.widget.LinearLayout
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,17 +7,20 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -69,7 +70,17 @@ data class ZCabTripItem(
     val update: String
 )
 
-data class ZCabDutyGroupItem(val key: String, val title: String, val subtitle: String, val enabled: Boolean, val driverUid: String = "")
+data class ZCabDutyGroupItem(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val enabled: Boolean,
+    val driverUid: String = "",
+    val driverName: String = "",
+    val studentCount: Int = 0,
+    val tripActive: Boolean = false,
+    val liveShareEndsAtMillis: Long = 0L
+)
 
 @Composable
 fun ZCabDutyDashboardScreen(
@@ -83,12 +94,12 @@ fun ZCabDutyDashboardScreen(
     users: List<ZCabUserItem>,
     trips: List<ZCabTripItem>,
     assignedDutyGroups: List<ZCabDutyGroupItem>,
-    onRenderHomeDutyGroups: (LinearLayout, Boolean) -> Unit,
-    onRenderQuickStudentAssignment: (LinearLayout) -> Unit,
     onToggleDuty: (Boolean) -> Unit,
     onOpenMap: () -> Unit,
     onOpenDriverMap: () -> Unit,
     onOpenMyTrips: () -> Unit,
+    onOpenParentWorkspace: () -> Unit,
+    onOpenParentMap: () -> Unit,
     onOpenDutySchedules: () -> Unit,
     onOpenAssignedDutyGroups: () -> Unit,
     onOpenBooking: () -> Unit,
@@ -101,7 +112,12 @@ fun ZCabDutyDashboardScreen(
     onCallAdmin: () -> Unit,
     onWhatsAppAdmin: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenDedicatedDriverHome: () -> Unit,
+    onStartGroupTrip: (String, String) -> Unit,
+    onOpenGroupStudents: (String, String) -> Unit,
+    onAssignGroupDriver: (String, String) -> Unit,
+    onReachedSchool: (String) -> Unit,
+    onReachedHome: (String) -> Unit,
+    onWhatsAppGroupUpdate: (String, String) -> Unit,
     onSignOut: () -> Unit,
     onOpenPermissions: () -> Unit,
     isNightMode: Boolean,
@@ -115,13 +131,20 @@ fun ZCabDutyDashboardScreen(
     val homeScrollState = rememberScrollState()
     val homeScope = rememberCoroutineScope()
     var selectedWorkspace by rememberSaveable {
-        mutableStateOf(if (parentRole) "PARENT" else "DRIVER")
+        mutableStateOf(if (parentRole) "PARENT" else if (isAdmin) "ADMIN_DRIVER" else "DRIVER")
     }
     var selectedBottomNav by rememberSaveable { mutableStateOf("HOME") }
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
-    var quickHelpExpanded by rememberSaveable { mutableStateOf(true) }
-    var highlightNextButton by rememberSaveable { mutableStateOf(true) }
+    var manageGroupsDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedDriverGroupKey by rememberSaveable { mutableStateOf("") }
+    var clockNowMillis by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            clockNowMillis = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
     val homeWorkspace = if (parentRole) "PARENT" else "DRIVER"
 
     // Android system Back returns from the secondary workspace to the account's home workspace.
@@ -280,9 +303,9 @@ fun ZCabDutyDashboardScreen(
                     color = if (isNightMode) Color(0xFFE0F5E9) else Color(0xFF065F46),
                     fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.width(8.dp))
-                Switch(checked = !isNightMode, onCheckedChange = { lightModeOn ->
+                Switch(checked = isNightMode, onCheckedChange = { darkModeOn ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggleNightMode(!lightModeOn)
+                    onToggleNightMode(darkModeOn)
                 }, modifier = Modifier.height(32.dp),
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF06704A),
@@ -307,8 +330,8 @@ fun ZCabDutyDashboardScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Switch(
-                        checked = !isNightMode,
-                        onCheckedChange = { onToggleNightMode(!it) },
+                        checked = isNightMode,
+                        onCheckedChange = { onToggleNightMode(it) },
                         modifier = Modifier.height(28.dp),
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -323,81 +346,124 @@ fun ZCabDutyDashboardScreen(
             }
         }
 
-        
+        if (isAdmin) {
+            NavigationBar(
+                containerColor = if (isNightMode) Color(0xFF14231C) else Color.White,
+                contentColor = if (isNightMode) Color(0xFF8CF0C5) else ZCabGreen
+            ) {
+                NavigationBarItem(
+                    selected = selectedWorkspace == "ADMIN_DRIVER",
+                    onClick = { selectedWorkspace = "ADMIN_DRIVER"; selectedBottomNav = "GROUPS" },
+                    icon = { Text("▦") },
+                    label = { Text("Groups") }
+                )
+                NavigationBarItem(
+                    selected = selectedWorkspace == "DRIVER",
+                    onClick = { selectedWorkspace = "DRIVER"; selectedBottomNav = "DRIVER" },
+                    icon = { Text("⌖") },
+                    label = { Text("Driver") }
+                )
+                NavigationBarItem(
+                    selected = selectedWorkspace == "PARENT",
+                    onClick = { selectedWorkspace = "PARENT"; selectedBottomNav = "PARENT" },
+                    icon = { Text("⌂") },
+                    label = { Text("Parent") }
+                )
+            }
+        } else {
+            NavigationBar(
+                containerColor = if (isNightMode) Color(0xFF14231C) else Color.White,
+                contentColor = if (isNightMode) Color(0xFF8CF0C5) else ZCabGreen
+            ) {
+                NavigationBarItem(
+                    selected = true,
+                    onClick = { selectedWorkspace = if (parentRole) "PARENT" else "DRIVER" },
+                    icon = { Text(if (parentRole) "⌂" else "⌖") },
+                    label = { Text(if (parentRole) "Parent" else "Driver") }
+                )
+            }
+        }
+
         when {
             isAdmin && selectedWorkspace == "ADMIN_DRIVER" -> {
-                // New Admin + Driver home: keep this page focused only on assigning and managing duties.
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("DUTY ASSIGNMENT",
+                    Text("GROUPS",
                         color = if (isNightMode) Color.White else Color(0xFF101A16),
                         fontSize = 19.sp, fontWeight = FontWeight.Black)
-                    Text("Create, assign and manage today's Z-CAB duties",
+                    Text("Manage all school and college duty groups",
                         color = if (isNightMode) Color(0xFFE7F7EE) else Color(0xFF526174),
                         fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Surface(
-                    color = if (isNightMode) Color(0xFF101C16) else Color(0xFFE7F5F0),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF49C99A) else ZCabGreen),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth().clickable { quickHelpExpanded = !quickHelpExpanded },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text("QUICK HELP: HOW TO ADD STUDENT & CREATE GROUP",
-                                color = if (isNightMode) Color(0xFF75E0B5) else ZCabGreen,
-                                fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                            Text(if (quickHelpExpanded) "▴" else "▾",
-                                color = if (isNightMode) Color(0xFF75E0B5) else ZCabGreen,
-                                fontSize = 18.sp, fontWeight = FontWeight.Black)
-                        }
-                        if (quickHelpExpanded) {
-                            listOf(
-                                "1   Tap + ADD / MANAGE GROUPS & STUDENTS below (or approve a request in PARENT APPROVALS).",
-                                "2   Save a Student or create a New Group.",
-                                "3   Pick students in Step 2 and tap ASSIGN SELECTED TO GROUP."
-                            ).forEach { step ->
-                                Text(step, color = if (isNightMode) Color(0xFFF0FFF6) else Color(0xFF17251E),
-                                    fontSize = 12.sp, lineHeight = 17.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard("GROUPS", assignedDutyGroups.size.toString(), "Duty groups", Modifier.weight(1f))
+                    MetricCard("DRIVERS", users.count { it.role.equals("driver", true) }.toString(),
+                        "Approved accounts", Modifier.weight(1f))
+                    MetricCard("STUDENTS", assignedDutyGroups.sumOf { it.studentCount }.toString(),
+                        "Across groups", Modifier.weight(1f))
+                }
+                ActionButton("+ ADD / MANAGE DRIVERS", { manageGroupsDialog = true }, Modifier.fillMaxWidth())
+                if (manageGroupsDialog) {
+                    AlertDialog(
+                        onDismissRequest = { manageGroupsDialog = false },
+                        title = { Text("Manage Z-CAB") },
+                        text = { Text("Choose what to manage. Existing groups and student records are kept.") },
+                        confirmButton = {
+                            TextButton(onClick = { manageGroupsDialog = false; onOpenUserApprovals() }) {
+                                Text("DRIVERS")
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Highlight Next Button", color = if (isNightMode) Color(0xFFE8F3ED) else Color(0xFF245344),
-                                    fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                Switch(
-                                    checked = highlightNextButton,
-                                    onCheckedChange = { highlightNextButton = it },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF087F5B),
-                                        uncheckedThumbColor = Color.White, uncheckedTrackColor = if (isNightMode) Color(0xFF66736D) else Color(0xFF9AA8A1)
-                                    )
-                                )
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { manageGroupsDialog = false; onManageDutyGroups() }) {
+                                Text("GROUPS & STUDENTS")
+                            }
+                        },
+                        containerColor = if (isNightMode) Color(0xFF17251E) else Color.White,
+                        titleContentColor = if (isNightMode) Color.White else Color(0xFF17251E),
+                        textContentColor = if (isNightMode) Color(0xFFD7E5DC) else Color(0xFF40534A)
+                    )
+                }
+                assignedDutyGroups.forEach { group ->
+                    Surface(
+                        color = if (isNightMode) Color(0xFF111C18) else Color.White,
+                        shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(group.title, color = if (isNightMode) Color.White else ZCabBlack,
+                                fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            Text("${group.studentCount} students • ${group.driverName.ifBlank { "No driver assigned" }}",
+                                color = ZCabMuted, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { onStartGroupTrip(group.key, group.title) },
+                                    enabled = !group.tripActive,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(if (group.tripActive) "TRIP RUNNING" else "START TRIP", fontSize = 10.sp) }
+                                OutlinedButton(onClick = { onOpenGroupStudents(group.key, group.title) },
+                                    modifier = Modifier.weight(1f)) { Text("STUDENTS", fontSize = 10.sp) }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { onAssignGroupDriver(group.key, group.title) },
+                                    enabled = !group.tripActive,
+                                    modifier = Modifier.weight(1f)) { Text("ASSIGN DRIVER", fontSize = 10.sp) }
+                                OutlinedButton(onClick = { selectedWorkspace = "DRIVER"; selectedBottomNav = "DRIVER" },
+                                    modifier = Modifier.weight(1f)) { Text("OPEN DRIVER", fontSize = 10.sp) }
                             }
                         }
                     }
                 }
-                AndroidView(
-                    modifier = Modifier.fillMaxWidth(),
-                    factory = { context ->
-                        LinearLayout(context).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setPadding(0, 0, 0, 0)
-                            onRenderQuickStudentAssignment(this)
-                        }
-                    },
-                    update = { view ->
-                        if (view.childCount == 0) onRenderQuickStudentAssignment(view)
-                    }
-                )
-
             }
 
-            parentRole -> {
+            (parentRole || isAdmin) && selectedWorkspace == "PARENT" -> {
                 SectionTitle("PARENT HOME", "Everything about your transport in one place")
+                SectionTitle("4-STEP TRACKER", "Not Started → Started → Picked Up → School")
+                ActionButton("OPEN TRIP UPDATES FEED", onOpenParentWorkspace, Modifier.fillMaxWidth())
                 ActionGrid(
                     listOf(
                         ActionItem("Book transport", "School / college / office", "＋", onOpenBooking),
-                        ActionItem("My child's trips", "Journey updates", "⌖", onOpenMyTrips),
-                        ActionItem("Live vehicle", "When driver shares GPS", "↗", onOpenMap),
+                        ActionItem("My child's trips", "Journey updates", "⌖", onOpenParentWorkspace),
+                        ActionItem("Live vehicle", "When driver shares GPS", "↗", onOpenParentMap),
                         ActionItem("Call support", "Get help by phone", "☎", onCallAdmin),
                         ActionItem("WhatsApp support", "Message Z-CAB", "◉", onWhatsAppAdmin)
                     )
@@ -408,7 +474,7 @@ fun ZCabDutyDashboardScreen(
                 InfoCard("3. Contact support", "Call or WhatsApp Z-CAB if you need assistance.")
             }
 
-            else -> {
+            !parentRole && selectedWorkspace == "DRIVER" -> {
                 Surface(color = if (isNightMode) Color(0xFF153729) else Color(0xFFECFDF5),
                     shape = RoundedCornerShape(14.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF246448) else Color(0xFFB7F2D7)),
@@ -478,6 +544,53 @@ fun ZCabDutyDashboardScreen(
                             )
                         )
                     }
+                }
+                val driverGroups = assignedDutyGroups.filter {
+                    it.driverUid == currentUserUid && it.enabled
+                }
+                val selectedGroup = driverGroups.firstOrNull { it.key == selectedDriverGroupKey }
+                    ?: driverGroups.firstOrNull()
+                if (selectedGroup != null) {
+                    SectionTitle("TODAY'S GROUP", "Select the school shift you are driving")
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        driverGroups.forEach { group ->
+                            FilterChip(
+                                selected = selectedGroup.key == group.key,
+                                onClick = { selectedDriverGroupKey = group.key },
+                                label = { Text(group.subtitle, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    val remainingSeconds = ((selectedGroup.liveShareEndsAtMillis - clockNowMillis) / 1_000L)
+                        .coerceAtLeast(0L)
+                    InfoCard(
+                        if (selectedGroup.tripActive && remainingSeconds > 0L) "LIVE • %02d:%02d remaining".format(
+                            remainingSeconds / 60L, remainingSeconds % 60L
+                        ) else if (selectedGroup.tripActive) "TRIP RUNNING" else "Trip not started",
+                        selectedGroup.title
+                    )
+                    ActionButton(
+                        if (selectedGroup.tripActive) "TRIP RUNNING" else "START TRIP",
+                        { onStartGroupTrip(selectedGroup.key, selectedGroup.title) },
+                        Modifier.fillMaxWidth(),
+                        enabled = !selectedGroup.tripActive
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionButton("REACHED SCHOOL", { onReachedSchool(selectedGroup.key) }, Modifier.weight(1f))
+                        ActionButton("REACHED HOME", { onReachedHome(selectedGroup.key) }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionButton("WHATSAPP • TRIP STARTED",
+                            { onWhatsAppGroupUpdate(selectedGroup.key, "Trip Started") }, Modifier.weight(1f))
+                        ActionButton("WHATSAPP • AT SCHOOL",
+                            { onWhatsAppGroupUpdate(selectedGroup.key, "At School") }, Modifier.weight(1f))
+                        ActionButton("WHATSAPP • AT HOME",
+                            { onWhatsAppGroupUpdate(selectedGroup.key, "At Home") }, Modifier.weight(1f))
+                    }
+                    ActionButton("OPEN LIVE GPS / MAP", onOpenDriverMap, Modifier.fillMaxWidth())
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     MetricCard("ASSIGNED GROUPS", assignedDutyGroups.count { it.driverUid == currentUserUid }.toString(), "Assigned to this account", Modifier.weight(1f))
@@ -568,7 +681,12 @@ private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
                     Text(item.symbol, color = ZCabGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             }
-            Text(item.title, color = ZCabBlack, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(
+                item.title,
+                color = if (LocalZCabNightMode.current) Color.White else ZCabBlack,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black
+            )
             Text(item.subtitle, color = ZCabMuted, fontSize = 10.sp, lineHeight = 13.sp)
         }
     }
@@ -645,7 +763,12 @@ private fun TripSummary(trip: ZCabTripItem) {
 }
 
 @Composable
-private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
     val haptic = LocalHapticFeedback.current
     Button(
         onClick = {
@@ -653,6 +776,7 @@ private fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier =
             onClick()
         },
         modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = ZCabGreen, contentColor = Color.White),
         shape = RoundedCornerShape(14.dp)
     ) {
