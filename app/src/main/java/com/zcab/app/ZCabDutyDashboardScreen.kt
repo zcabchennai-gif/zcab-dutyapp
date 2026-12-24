@@ -311,9 +311,9 @@ fun ZCabDutyDashboardScreen(
                                 ) {
                                     Text("Z-CAB MENU", color = if (isNightMode) Color(0xFF8CF0C5) else Color(0xFF087F5B),
                                         fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                                    IconButton(onClick = { menuExpanded = false }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Close menu",
-                                            tint = if (isNightMode) Color.White else Color(0xFF17251E))
+                                    TextButton(onClick = { menuExpanded = false }) {
+                                        Text("X", color = if (isNightMode) Color.White else Color(0xFF17251E),
+                                            fontSize = 18.sp, fontWeight = FontWeight.Black)
                                     }
                                 }
                                 val menuColor = if (isNightMode) Color(0xFFEAF7F0) else Color(0xFF17251E)
