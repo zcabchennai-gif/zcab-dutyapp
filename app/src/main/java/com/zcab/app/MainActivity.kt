@@ -413,6 +413,33 @@ class MainActivity : ComponentActivity() {
                 }
                 try { ContextCompat.startForegroundService(this, intent); toast("Live vehicle sharing started for " + groupTitle) }
                 catch (e: Exception) { toast("Unable to start group GPS: " + e.localizedMessage) }
+
+                db.collection("dutyGroupControls").document(groupKey).collection("students").get()
+                    .addOnSuccessListener { roster ->
+                        if (!roster.isEmpty) {
+                            val batch = db.batch()
+                            val now = Timestamp.now()
+                            roster.documents.forEach { student ->
+                                batch.update(student.reference, mapOf(
+                                    "pickupStatus" to "Trip started",
+                                    "pickupUpdatedAt" to now,
+                                    "updatedAt" to now
+                                ))
+                            }
+                            batch.commit()
+                                .addOnSuccessListener {
+                                    android.util.Log.i("ZCAB_NOTICE", "Trip started sent to ${roster.size()} students for $groupKey")
+                                }
+                                .addOnFailureListener { error ->
+                                    android.util.Log.e("ZCAB_NOTICE", "Failed to send Trip started for $groupKey", error)
+                                    toast("Trip started update failed: " + (error.localizedMessage ?: "Unknown error"))
+                                }
+                        }
+                    }
+                    .addOnFailureListener { error ->
+                        android.util.Log.e("ZCAB_NOTICE", "Could not load students for Trip started in $groupKey", error)
+                        toast("Student trip update failed: " + (error.localizedMessage ?: "Unknown error"))
+                    }
             }.addOnFailureListener { e -> toast("Could not start group sharing: " + e.localizedMessage) }
     }
 
