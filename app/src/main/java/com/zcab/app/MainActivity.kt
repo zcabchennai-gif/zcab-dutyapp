@@ -431,11 +431,11 @@ class MainActivity : ComponentActivity() {
             }.addOnFailureListener { e -> toast("Could not stop group sharing: " + e.localizedMessage) }
     }
     private fun showLiveVehicleMap(title: String, reference: com.google.firebase.firestore.DocumentReference) {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(12)) }
         val status = label("Waiting for live vehicle GPS…", 12f, Color.rgb(171, 205, 185))
         panel.addView(status)
         val map = WebView(this).apply { settings.javaScriptEnabled = true; settings.domStorageEnabled = true; setBackgroundColor(Color.WHITE) }
-        panel.addView(map, LinearLayout.LayoutParams(-1, dp(430)))
+        panel.addView(map, LinearLayout.LayoutParams(-1, dp(310)))
         val html = "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\"><script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script><style>html,body,#map{height:100%;margin:0;font-family:sans-serif}</style></head><body><div id=\"map\"></div><script>var map=L.map(\"map\").setView([13.06,80.25],12);L.tileLayer(\"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png\",{maxZoom:19,attribution:\"© OpenStreetMap\"}).addTo(map);var marker=null;function updateVehicle(lat,lng){var p=[lat,lng];if(!marker){marker=L.marker(p).addTo(map).bindPopup(\"Z-CAB vehicle\");}else{marker.setLatLng(p);}map.setView(p,16);}function hideVehicle(){if(marker){map.removeLayer(marker);marker=null;}}</script></body></html>"
         map.loadDataWithBaseURL("https://unpkg.com", html, "text/html", "UTF-8", null)
         val dialog = AlertDialog.Builder(this).setTitle("LIVE VEHICLE • " + title).setView(panel).setPositiveButton("CLOSE", null).create()
@@ -514,7 +514,7 @@ class MainActivity : ComponentActivity() {
 
     private fun redSwitch(): Switch = Switch(this).apply {
         val zCabGreen = Color.rgb(0, 200, 83)
-        val zCabRed = Color.rgb(120, 128, 134)
+        val zCabRed = Color.rgb(220, 38, 38)
         thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
         trackTintList = android.content.res.ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -777,7 +777,7 @@ class MainActivity : ComponentActivity() {
                 popup.menu.add("Parent Approvals").setOnMenuItemClickListener { renderUserApprovals(); true }
             } else if (currentRole == "driver") {
                 popup.menu.add("Driver Home").setOnMenuItemClickListener { renderDriver(); true }
-                popup.menu.add("Assigned Duties").setOnMenuItemClickListener { showDriverDutySchedules(); true }
+                popup.menu.add("Duty Schedules & Assigned Duties").setOnMenuItemClickListener { showDriverDutySchedules(); true }
                 popup.menu.add("Live Vehicle Map").setOnMenuItemClickListener { openDriverLiveMapPicker(); true }
             } else {
                 popup.menu.add("Parent Home").setOnMenuItemClickListener { renderParent(); true }
@@ -3305,6 +3305,73 @@ class MainActivity : ComponentActivity() {
             renderDutyManagement()
         }, LinearLayout.LayoutParams(-1, dp(44)))
 
+        // One shared horizontal school selector for Admin Workplace; show only the selected school's two shifts.
+        var selectedAdminInstitution = "siet_college"
+        val adminSchoolPicker = card().apply { setPadding(dp(10), dp(10), dp(10), dp(10)) }
+        adminSchoolPicker.addView(label("SELECT SCHOOL  •  SWIPE →", 11f,
+            if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(69, 107, 87), true))
+        val adminSchoolScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            isSmoothScrollingEnabled = true
+        }
+        val adminSchoolRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        adminSchoolScroll.addView(adminSchoolRow)
+        val adminSchoolButtons = linkedMapOf<String, TextView>()
+        val adminSchools = listOf(
+            "siet_college" to "SIET College",
+            "anjuman_school" to "Anjuman School",
+            "ahi_academy" to "AHI Academy for Women",
+            "al_hira_model_school" to "Al Hira Model School"
+        )
+        fun refreshAdminSchoolPicker() {
+            institutionCards.forEach { (dutyKey, view) ->
+                val schoolKey = when {
+                    dutyKey.startsWith("siet_college") -> "siet_college"
+                    dutyKey.startsWith("anjuman_school") -> "anjuman_school"
+                    dutyKey.startsWith("ahi_academy") -> "ahi_academy"
+                    dutyKey.startsWith("al_hira_model_school") -> "al_hira_model_school"
+                    else -> ""
+                }
+                view.visibility = if (schoolKey == selectedAdminInstitution) View.VISIBLE else View.GONE
+            }
+            adminSchoolButtons.forEach { (key, tab) ->
+                val selected = key == selectedAdminInstitution
+                tab.setTextColor(if (selected) Color.WHITE else if (composeNightMode) Color.rgb(228, 236, 231) else Color.rgb(6, 78, 59))
+                tab.background = GradientDrawable().apply {
+                    setColor(if (selected) Color.rgb(4, 120, 87) else if (composeNightMode) Color.rgb(38, 53, 46) else Color.rgb(245, 250, 247))
+                    setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(209, 232, 218))
+                    cornerRadius = dp(22).toFloat()
+                }
+            }
+        }
+        adminSchools.forEach { (key, schoolName) ->
+            val tab = TextView(this).apply {
+                text = schoolName
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                maxLines = 1
+                minWidth = dp(180)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    selectedAdminInstitution = key
+                    refreshAdminSchoolPicker()
+                }
+            }
+            adminSchoolButtons[key] = tab
+            adminSchoolRow.addView(tab, LinearLayout.LayoutParams(dp(190), dp(48)).apply { marginEnd = dp(8) })
+        }
+        adminSchoolPicker.addView(adminSchoolScroll, LinearLayout.LayoutParams(-1, dp(54)))
+        body.addView(adminSchoolPicker)
+        refreshAdminSchoolPicker()
+
         body.addView(dashboard)
         body.addView(space(8))
         body.addView(addStudentPanel)
@@ -3436,14 +3503,14 @@ class MainActivity : ComponentActivity() {
         // Do not mix in separately-created dutySchedules or unrelated duties.
         currentWorkspace = "Assigned Driver Groups"
         renderShell(
-            "MY ASSIGNED DUTIES",
-            "Your assigned school groups.",
+            "MY DUTY SCHEDULES & ASSIGNED DUTIES",
+            "Your assigned school groups, pickup times and drop schedules.",
             true
         )
         body.addView(dutyOutlineButton("⌂  HOME") { renderHome() },
             LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
         body.addView(label("DRIVER WORKSPACE • YOUR ASSIGNED GROUPS ONLY", 15f, Color.rgb(22, 132, 76), true))
-        body.addView(label("These are the school groups assigned to you.", 11f, Color.rgb(69, 107, 87)))
+        body.addView(label("This page shows your assigned school groups and their pickup / drop schedules.", 11f, if (composeNightMode) Color.rgb(190, 220, 202) else Color.rgb(69, 107, 87)))
         body.addView(space(6))
         renderAssignedDutyGroups(body, onlyCurrentDriver = true)
         body.addView(space(8))
@@ -3549,7 +3616,7 @@ class MainActivity : ComponentActivity() {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                     }
-                    pickerHeader.addView(label("SELECT INSTITUTION", 11f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(69, 107, 87), true))
+                    pickerHeader.addView(label("SELECT SCHOOL  •  SWIPE →", 11f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(69, 107, 87), true))
                     pickerCard.addView(pickerHeader)
                     val institutionScroll = android.widget.HorizontalScrollView(this).apply {
                         isHorizontalScrollBarEnabled = false
@@ -3591,14 +3658,13 @@ class MainActivity : ComponentActivity() {
                     institutionOptions.forEach { (key, title) ->
                         val option = TextView(this).apply {
                             text = title
-                            textSize = 13f
+                            textSize = 12f
                             typeface = Typeface.DEFAULT_BOLD
                             gravity = Gravity.CENTER
-                            setSingleLine(true)
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                            minWidth = dp(128)
+                            maxLines = 1
+                            minWidth = dp(180)
                             minimumHeight = dp(48)
-                            setPadding(dp(16), dp(10), dp(16), dp(10))
+                            setPadding(dp(12), dp(10), dp(12), dp(10))
                             isClickable = true
                             isFocusable = true
                             setOnClickListener {
@@ -3607,7 +3673,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         institutionButtons[key] = option
-                        institutionRows.addView(option, LinearLayout.LayoutParams(-2, dp(48)).apply {
+                        institutionRows.addView(option, LinearLayout.LayoutParams(dp(190), dp(48)).apply {
                             marginEnd = dp(8)
                         })
                     }
@@ -5066,7 +5132,11 @@ class MainActivity : ComponentActivity() {
                     val enabled = doc.getBoolean("accountDisabled") != true && doc.getBoolean("accountEnabled") != false
                     info.addView(label(if (enabled) "ACCESS ENABLED" else "ACCESS DISABLED", 10f, if (enabled) Color.rgb(0, 210, 100) else Color.RED, true))
                     row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-                    val toggle = redSwitch().apply { isChecked = enabled; text = if (enabled) "ON" else "OFF" }
+                    val toggle = redSwitch().apply {
+                        isChecked = enabled
+                        text = if (enabled) "ON" else "OFF"
+                        setTextColor(if (enabled) Color.rgb(0, 150, 75) else Color.rgb(190, 25, 35))
+                    }
                     toggle.setOnCheckedChangeListener { _, next ->
                         toggle.isEnabled = false
                         db.collection("users").document(doc.id).update(mapOf(
@@ -5076,11 +5146,13 @@ class MainActivity : ComponentActivity() {
                             "accountStatusUpdatedBy" to (auth.currentUser?.uid ?: "")
                         )).addOnSuccessListener {
                             toggle.isEnabled = true
+                            toggle.setTextColor(if (next) Color.rgb(0, 150, 75) else Color.rgb(190, 25, 35))
                             toast(if (next) "Account enabled" else "Account disabled")
                         }.addOnFailureListener { e ->
                             toggle.setOnCheckedChangeListener(null)
                             toggle.isChecked = !next
                             toggle.text = if (next) "OFF" else "ON"
+                            toggle.setTextColor(if (!next) Color.rgb(0, 150, 75) else Color.rgb(190, 25, 35))
                             toggle.isEnabled = true
                             toast("Account status update failed: " + e.localizedMessage)
                         }

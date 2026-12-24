@@ -158,7 +158,7 @@ fun ZCabDutyDashboardScreen(
                 )
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.zcab_logo),
+                    painter = painterResource(id = if (isNightMode) R.drawable.zcab_logo_night else R.drawable.zcab_logo),
                     contentDescription = "Z-CAB crown logo",
                     modifier = Modifier.size(58.dp).padding(5.dp)
                 )
@@ -329,16 +329,16 @@ fun ZCabDutyDashboardScreen(
                 // New Admin + Driver home: keep this page focused only on assigning and managing duties.
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("DUTY ASSIGNMENT",
-                        color = if (isNightMode) Color(0xFFF4FFF8) else Color(0xFF101A16),
+                        color = if (isNightMode) Color.White else Color(0xFF101A16),
                         fontSize = 19.sp, fontWeight = FontWeight.Black)
                     Text("Create, assign and manage today's Z-CAB duties",
-                        color = if (isNightMode) Color(0xFFD2E5DB) else Color(0xFF526174),
+                        color = if (isNightMode) Color(0xFFE7F7EE) else Color(0xFF526174),
                         fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Surface(
-                    color = if (isNightMode) Color(0xFF14291F) else Color(0xFFE7F5F0),
+                    color = if (isNightMode) Color(0xFF101C16) else Color(0xFFE7F5F0),
                     shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ZCabGreen),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF49C99A) else ZCabGreen),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
