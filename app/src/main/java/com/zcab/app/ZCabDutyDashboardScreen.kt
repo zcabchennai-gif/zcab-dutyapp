@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val ZCabPageBg = Color(0xFF07100D)
-private val ZCabWhite = Color(0xFFFFFFFF)
+private val ZCabWhite = Color(0xFF111C18)
 private val ZCabGreen = Color(0xFF087F5B)
 private val ZCabGreenBright = Color(0xFF10B981)
 private val ZCabGreenLight = Color(0xFF183A2D)
@@ -430,7 +430,7 @@ fun ZCabDutyDashboardScreen(
                     }
                 }
                 if (assignedDutyGroups.none { it.driverUid == currentUserUid && it.enabled }) {
-                    Surface(color = ZCabWhite, shape = RoundedCornerShape(20.dp),
+                    Surface(color = if (isNightMode) Color(0xFF111C18) else Color.White, shape = RoundedCornerShape(20.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
                         modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(20.dp),
@@ -550,7 +550,7 @@ private fun ActionGrid(items: List<ActionItem>) {
 private fun ActionTile(item: ActionItem, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     Surface(
-        color = ZCabWhite,
+        color = if (LocalZCabNightMode.current) Color(0xFF111C18) else Color.White,
         shape = RoundedCornerShape(18.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
         shadowElevation = 2.dp,
