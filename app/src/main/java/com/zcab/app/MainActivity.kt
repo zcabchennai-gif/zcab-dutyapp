@@ -6189,7 +6189,7 @@ class MainActivity : ComponentActivity() {
         brand.addView(label("Z-CAB DRIVER DUTY", 18f, gold, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(space(6))
-        header.addView(button("🔔  2").apply { setOnClickListener { toast("No new duty notifications.") } })
+        header.addView(button("🔔").apply { setOnClickListener { toast("No new duty notifications.") } })
         content.addView(header)
         // Re-apply safe-area padding after the driver screen is attached.
         ViewCompat.requestApplyInsets(root)
