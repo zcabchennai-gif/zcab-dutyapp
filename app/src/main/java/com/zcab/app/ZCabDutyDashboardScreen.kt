@@ -128,6 +128,9 @@ fun ZCabDutyDashboardScreen(
     BackHandler(enabled = menuExpanded) {
         menuExpanded = false
     }
+    BackHandler(enabled = confirmSignOut) {
+        confirmSignOut = false
+    }
     BackHandler(enabled = selectedWorkspace != homeWorkspace) {
         selectedWorkspace = homeWorkspace
         selectedBottomNav = "HOME"
@@ -147,17 +150,25 @@ fun ZCabDutyDashboardScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.zcab_logo),
-                contentDescription = "Z-CAB crown logo",
-                modifier = Modifier.size(58.dp)
-            )
+            Surface(
+                color = if (isNightMode) Color(0xFF17251E) else Color.White,
+                shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE4EAE7)
+                )
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.zcab_logo),
+                    contentDescription = "Z-CAB crown logo",
+                    modifier = Modifier.size(58.dp).padding(5.dp)
+                )
+            }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Z-CAB", color = if (isNightMode) Color.White else ZCabGreen,
+                Text("Z-CAB", color = if (isNightMode) Color(0xFFF4FFF8) else Color(0xFF087F5B),
                     fontSize = 25.sp, fontWeight = FontWeight.Black)
                 Text("Z-CAB DUTY MANAGEMENT",
-                    color = if (isNightMode) Color(0xFFB8E6D0) else Color(0xFF075B42),
+                    color = if (isNightMode) Color(0xFFD1FAE5) else Color(0xFF075B42),
                     fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
@@ -258,47 +269,71 @@ fun ZCabDutyDashboardScreen(
                 OutlinedButton(
                     onClick = { menuExpanded = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(13.dp)
-                ) {
-                    Text("≡ MENU", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    modifier = Modifier.widthIn(min = 220.dp, max = 280.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = if (isNightMode) Color(0xFF17251E) else Color.White,
-                    tonalElevation = 2.dp,
-                    shadowElevation = 10.dp,
+                    shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(
-                        1.dp, if (isNightMode) Color(0xFF416653) else Color(0xFFD5E5DC)
+                        1.5.dp, if (isNightMode) Color(0xFF49C99A) else Color(0xFF087F5B)
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (isNightMode) Color(0xFF8CF0C5) else Color(0xFF087F5B)
                     )
                 ) {
-                    val menuTextColor = if (isNightMode) Color(0xFFF1F7F3) else Color(0xFF17251E)
-                    DropdownMenuItem(text = { Text("Admin Workplace", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
-                        menuExpanded = false
-                        onManageDutyGroups()
-                    })
-                    DropdownMenuItem(text = { Text("Driver", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
-                        menuExpanded = false
-                        onOpenDedicatedDriverHome()
-                    })
-                    DropdownMenuItem(text = { Text("Parent Approvals", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
-                        menuExpanded = false
-                        onOpenUserApprovals()
-                    })
-                    DropdownMenuItem(text = { Text("PERMISSIONS", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
-                        menuExpanded = false
-                        onOpenPermissions()
-                    })
-                    DropdownMenuItem(text = { Text("About Z-CAB", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
-                        menuExpanded = false
-                        onOpenAbout()
-                    })
-                    DropdownMenuItem(text = { Text("Sign Out", color = if (isNightMode) Color(0xFFFFB4AB) else Color(0xFFB3261E), fontWeight = FontWeight.Bold) }, onClick = {
-                        menuExpanded = false
-                        confirmSignOut = true
-                    })
+                    Text("≡ MENU", fontWeight = FontWeight.Black, fontSize = 12.sp,
+                        color = if (isNightMode) Color(0xFF8CF0C5) else Color(0xFF087F5B))
+                }
+                if (menuExpanded) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(Color.Black.copy(alpha = if (isNightMode) 0.66f else 0.48f))
+                            .clickable(
+                                indication = null,
+                                interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource()
+                            ) { menuExpanded = false }
+                    ) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 8.dp)
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource()
+                                ) { },
+                            color = if (isNightMode) Color(0xFF14231C) else Color(0xFFF7F3FA),
+                            shape = RoundedCornerShape(18.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp, if (isNightMode) Color(0xFF3E8061) else Color(0xFFD8CDE1)
+                            ),
+                            shadowElevation = 18.dp
+                        ) {
+                            Column(Modifier.padding(vertical = 6.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Z-CAB MENU", color = if (isNightMode) Color(0xFF8CF0C5) else Color(0xFF087F5B),
+                                        fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { menuExpanded = false }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Close menu",
+                                            tint = if (isNightMode) Color.White else Color(0xFF17251E))
+                                    }
+                                }
+                                val menuColor = if (isNightMode) Color(0xFFEAF7F0) else Color(0xFF17251E)
+                                @Composable fun MenuEntry(title: String, action: () -> Unit, danger: Boolean = false) {
+                                    DropdownMenuItem(
+                                        text = { Text(title, color = if (danger) Color(0xFFDC5555) else menuColor,
+                                            fontWeight = if (danger) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp) },
+                                        onClick = { menuExpanded = false; action() },
+                                        modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp)
+                                    )
+                                }
+                                MenuEntry("Admin Workplace", onManageDutyGroups)
+                                MenuEntry("Driver", onOpenDedicatedDriverHome)
+                                MenuEntry("Parent Approvals", onOpenUserApprovals)
+                                MenuEntry("Permissions", onOpenPermissions)
+                                MenuEntry("About Z-CAB", onOpenAbout)
+                                MenuEntry("Sign Out", { confirmSignOut = true }, danger = true)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -326,14 +361,19 @@ fun ZCabDutyDashboardScreen(
         if (isAdmin && selectedWorkspace == "ADMIN_DRIVER") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (isNightMode) "DARK MODE" else "LIGHT MODE",
-                    color = if (isNightMode) Color(0xFFD1E5DA) else Color(0xFF065F46), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.width(6.dp))
-                Switch(checked = !isNightMode, onCheckedChange = {
+                    color = if (isNightMode) Color(0xFFE0F5E9) else Color(0xFF065F46),
+                    fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.width(8.dp))
+                Switch(checked = !isNightMode, onCheckedChange = { lightModeOn ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggleNightMode(!it)
-                }, modifier = Modifier.height(28.dp),
-                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF06704A),
-                        uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF8C9B95), uncheckedBorderColor = Color(0xFF4F5E58)))
+                    onToggleNightMode(!lightModeOn)
+                }, modifier = Modifier.height(32.dp),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF06704A),
+                        checkedBorderColor = Color(0xFF06704A),
+                        uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFF66736D),
+                        uncheckedBorderColor = Color(0xFF66736D)
+                    ))
             }
         }
 
@@ -382,7 +422,7 @@ fun ZCabDutyDashboardScreen(
                 // New Admin + Driver home: keep this page focused only on assigning and managing duties.
                 SectionTitle("DUTY ASSIGNMENT", "Create, assign and manage today's Z-CAB duties")
                 Surface(
-                    color = if (isNightMode) Color(0xFF17372C) else Color(0xFFE7F5F0),
+                    color = if (isNightMode) Color(0xFF14291F) else Color(0xFFE7F5F0),
                     shape = RoundedCornerShape(20.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, ZCabGreen),
                     modifier = Modifier.fillMaxWidth()
@@ -403,13 +443,20 @@ fun ZCabDutyDashboardScreen(
                                 "2   Save a Student or create a New Group.",
                                 "3   Pick students in Step 2 and tap ASSIGN SELECTED TO GROUP."
                             ).forEach { step ->
-                                Text(step, color = if (isNightMode) Color(0xFFE8F3ED) else Color(0xFF17251E),
+                                Text(step, color = if (isNightMode) Color(0xFFF0FFF6) else Color(0xFF17251E),
                                     fontSize = 12.sp, lineHeight = 17.sp)
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Highlight Next Button", color = if (isNightMode) Color(0xFFE8F3ED) else Color(0xFF245344),
                                     fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                Switch(checked = highlightNextButton, onCheckedChange = { highlightNextButton = it })
+                                Switch(
+                                    checked = highlightNextButton,
+                                    onCheckedChange = { highlightNextButton = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF087F5B),
+                                        uncheckedThumbColor = Color.White, uncheckedTrackColor = if (isNightMode) Color(0xFF66736D) else Color(0xFF9AA8A1)
+                                    )
+                                )
                             }
                         }
                     }
