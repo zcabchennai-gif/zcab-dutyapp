@@ -769,25 +769,59 @@ class MainActivity : ComponentActivity() {
     private fun addHamburgerMenu(container: LinearLayout) {
         val menuButton = dutyOutlineButton("☰ MENU") { }
         menuButton.setOnClickListener {
-            val popup = android.widget.PopupMenu(this, menuButton)
+            val menuItems = mutableListOf<Pair<String, () -> Unit>>()
             if (currentRole == "admin") {
-                popup.menu.add("Admin + Driver").setOnMenuItemClickListener { renderHome(); true }
-                popup.menu.add("Driver (Home)").setOnMenuItemClickListener { renderDriver(); true }
-                popup.menu.add("Admin Workplace").setOnMenuItemClickListener { renderDutyManagement(); true }
-                popup.menu.add("Parent Approvals").setOnMenuItemClickListener { renderUserApprovals(); true }
+                menuItems.add("Admin + Driver" to { renderHome() })
+                menuItems.add("Driver (Home)" to { renderDriver() })
+                menuItems.add("Admin Workplace" to { renderDutyManagement() })
+                menuItems.add("Parent Approvals" to { renderUserApprovals() })
             } else if (currentRole == "driver") {
-                popup.menu.add("Driver Home").setOnMenuItemClickListener { renderDriver(); true }
-                popup.menu.add("Duty Schedules & Assigned Duties").setOnMenuItemClickListener { showDriverDutySchedules(); true }
-                popup.menu.add("Live Vehicle Map").setOnMenuItemClickListener { openDriverLiveMapPicker(); true }
+                menuItems.add("Driver Home" to { renderDriver() })
+                menuItems.add("Duty Schedules & Assigned Duties" to { showDriverDutySchedules() })
+                menuItems.add("Live Vehicle Map" to { openDriverLiveMapPicker() })
             } else {
-                popup.menu.add("Parent Home").setOnMenuItemClickListener { renderParent(); true }
-                popup.menu.add("My Child's Trips").setOnMenuItemClickListener { renderParent(); true }
-                popup.menu.add("Live Vehicle Map").setOnMenuItemClickListener { renderParentLiveGroupPicker(); true }
+                menuItems.add("Parent Home" to { renderParent() })
+                menuItems.add("My Child's Trips" to { renderParent() })
+                menuItems.add("Live Vehicle Map" to { renderParentLiveGroupPicker() })
             }
-            popup.menu.add("Permissions").setOnMenuItemClickListener { renderAppPermissions(); true }
-            popup.menu.add("About Z-CAB").setOnMenuItemClickListener { renderAbout(); true }
-            popup.menu.add("Sign Out").setOnMenuItemClickListener { signOut(); true }
-            popup.show()
+            menuItems.add("Permissions" to { renderAppPermissions() })
+            menuItems.add("About Z-CAB" to { renderAbout() })
+            menuItems.add("Sign Out" to { signOut() })
+            val menuPanel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(if (composeNightMode) Color.rgb(23, 37, 30) else Color.WHITE)
+                    setStroke(dp(1), if (composeNightMode) Color.rgb(49, 83, 66) else Color.rgb(209, 232, 218))
+                    cornerRadius = dp(14).toFloat()
+                }
+            }
+            val popup = android.widget.PopupWindow(
+                menuPanel, menuButton.width.coerceAtLeast(dp(220)), ViewGroup.LayoutParams.WRAP_CONTENT, true
+            ).apply {
+                isOutsideTouchable = true
+                elevation = dp(10).toFloat()
+                setBackgroundDrawable(GradientDrawable().apply {
+                    setColor(if (composeNightMode) Color.rgb(23, 37, 30) else Color.WHITE)
+                    cornerRadius = dp(14).toFloat()
+                })
+            }
+            menuItems.forEach { (title, action) ->
+                val item = TextView(this).apply {
+                    text = title
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(if (composeNightMode) Color.rgb(235, 245, 239) else Color.rgb(6, 40, 30))
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(11), dp(14), dp(11))
+                    minHeight = dp(44)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { popup.dismiss(); action() }
+                }
+                menuPanel.addView(item, LinearLayout.LayoutParams(-1, -2))
+            }
+            popup.showAsDropDown(menuButton, 0, dp(2))
         }
         container.addView(menuButton, LinearLayout.LayoutParams(-1, dp(44)))
     }
