@@ -404,12 +404,12 @@ fun ZCabDutyDashboardScreen(
                     )
                 }
                 Surface(
-                    color = if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFE5E7EB),
+                    color = if (isNightMode) Color(0xFF19372B) else if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFE5E7EB),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.weight(1f).clickable { onToggleDuty(!isDutyOn) }
                 ) {
                     Text(if (isDutyOn) "● DUTY ON" else "○ DUTY OFF",
-                        color = if (isDutyOn) Color(0xFF047857) else Color(0xFF4B5563),
+                        color = if (isNightMode) Color(0xFFB9F6D5) else if (isDutyOn) Color(0xFF047857) else Color(0xFF4B5563),
                         fontSize = 18.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(16.dp))
                 }
@@ -420,7 +420,14 @@ fun ZCabDutyDashboardScreen(
         when {
             isAdmin && selectedWorkspace == "ADMIN_DRIVER" -> {
                 // New Admin + Driver home: keep this page focused only on assigning and managing duties.
-                SectionTitle("DUTY ASSIGNMENT", "Create, assign and manage today's Z-CAB duties")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("DUTY ASSIGNMENT",
+                        color = if (isNightMode) Color(0xFFF4FFF8) else Color(0xFF101A16),
+                        fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("Create, assign and manage today's Z-CAB duties",
+                        color = if (isNightMode) Color(0xFFD2E5DB) else Color(0xFF526174),
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
                 Surface(
                     color = if (isNightMode) Color(0xFF14291F) else Color(0xFFE7F5F0),
                     shape = RoundedCornerShape(20.dp),
