@@ -2200,8 +2200,18 @@ class MainActivity : ComponentActivity() {
             list.addView(label(docs.size.toString() + "/10 STUDENTS", 12f, Color.rgb(69, 107, 87), true))
             docs.forEach { d ->
                 val item = card()
-                item.addView(label(d.getString("studentName") ?: "Student", 14f, gold, true))
-                item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + "\u2066" + d.getString("parentPhone").orEmpty() + "\u2069", 11f, Color.rgb(69, 107, 87)))
+                val studentName = d.getString("studentName").orEmpty().trim().ifBlank { "Student" }
+                val parentName = d.getString("parentName").orEmpty().trim()
+                val parentPhone = d.getString("parentPhone").orEmpty().trim()
+                item.addView(label(studentName, 14f, gold, true))
+                val parentDisplayName = parentName.takeIf { it.isNotBlank() && !it.equals(studentName, ignoreCase = true) }
+                if (parentDisplayName != null || parentPhone.isNotBlank()) {
+                    val parentLine = if (parentDisplayName != null && parentPhone.isNotBlank())
+                        "Parent: $parentDisplayName • " + "\u2066" + parentPhone + "\u2069"
+                    else if (parentDisplayName != null) "Parent: $parentDisplayName"
+                    else "Parent: " + "\u2066" + parentPhone + "\u2069"
+                    item.addView(label(parentLine, 11f, Color.rgb(69, 107, 87)))
+                }
                 d.getString("parentPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
                     item.addView(dutyOutlineButton("CALL PARENT") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(38)))
                 }
@@ -2828,10 +2838,20 @@ class MainActivity : ComponentActivity() {
                 val shift = if (key.endsWith("_morning")) "Morning" else "Afternoon"
                 studentSnapshots[key].orEmpty().forEach { student ->
                     val row = card()
-                    row.addView(label(student.getString("studentName").orEmpty(), 14f, ink, true))
+                    val studentName = student.getString("studentName").orEmpty().trim()
+                    val parentName = student.getString("parentName").orEmpty().trim()
+                    val parentPhone = student.getString("parentPhone").orEmpty().trim()
+                    row.addView(label(studentName.ifBlank { "Student" }, 14f, ink, true))
                     row.addView(label("$shift • Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Not set" } +
                         " • Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Not set" }, 11f, Color.rgb(69, 107, 87)))
-                    row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + "\u2066" + student.getString("parentPhone").orEmpty() + "\u2069", 11f, Color.rgb(69, 107, 87)))
+                    val parentDisplayName = parentName.takeIf { it.isNotBlank() && !it.equals(studentName, ignoreCase = true) }
+                    if (parentDisplayName != null || parentPhone.isNotBlank()) {
+                        val parentLine = if (parentDisplayName != null && parentPhone.isNotBlank())
+                            "Parent: $parentDisplayName • " + "\u2066" + parentPhone + "\u2069"
+                        else if (parentDisplayName != null) "Parent: $parentDisplayName"
+                        else "Parent: " + "\u2066" + parentPhone + "\u2069"
+                        row.addView(label(parentLine, 11f, Color.rgb(69, 107, 87)))
+                    }
                     if (canPost) {
                         val quickUpdates = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
                         val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") { }.apply { applyBellIcon(this) }
@@ -3928,7 +3948,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    val studentName = student.getString("studentName") ?: "Student"
+                                    val studentName = student.getString("studentName").orEmpty().trim().ifBlank { "Student" }
                                     val pickupStatus = student.getString("pickupStatus") ?: "Waiting for pickup"
                                     val dropStatus = student.getString("dropStatus") ?: "Waiting for drop-off"
                                     val journeyStage = when {
@@ -4008,11 +4028,15 @@ class MainActivity : ComponentActivity() {
                                             }.show()
                                     }.apply { textSize = 9f }, LinearLayout.LayoutParams(dp(72), dp(34)))
                                     row.addView(studentTitleRow)
-                                    val parentName = student.getString("parentName").orEmpty()
-                                    val parentPhone = student.getString("parentPhone").orEmpty()
+                                    val parentName = student.getString("parentName").orEmpty().trim()
+                                    val parentPhone = student.getString("parentPhone").orEmpty().trim()
+                                    val parentDisplayName = parentName.takeIf { it.isNotBlank() && !it.equals(studentName, ignoreCase = true) }
                                     row.addView(label(
-                                        if (parentName.isBlank() && parentPhone.isBlank()) "⚠ Missing parent details"
-                                        else "Parent: " + parentName.ifBlank { "Not added" } + " • " + "\u2066" + parentPhone.ifBlank { "No phone" } + "\u2069",
+                                        if (parentDisplayName == null && parentPhone.isBlank()) "⚠ Missing parent details"
+                                        else if (parentDisplayName != null && parentPhone.isNotBlank())
+                                            "Parent: $parentDisplayName • " + "\u2066" + parentPhone + "\u2069"
+                                        else if (parentDisplayName != null) "Parent: $parentDisplayName"
+                                        else "Parent: " + "\u2066" + parentPhone + "\u2069",
                                         12f,
                                         if (parentPhone.isBlank()) Color.rgb(180, 83, 9) else ink,
                                         true
