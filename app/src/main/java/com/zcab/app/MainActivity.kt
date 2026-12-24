@@ -6205,19 +6205,6 @@ class MainActivity : ComponentActivity() {
         renderAssignedDutyGroups(assignedDutyPanel, onlyCurrentDriver = true, showHeading = true)
         content.addView(assignedDutyPanel, LinearLayout.LayoutParams(-1, -2))
 
-        val progress = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(12), dp(10), dp(12))
-        }
-        val offDutyStep = label("◉\nOFF DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
-        val onDutyStep = label("●\nON DUTY", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
-        val goToStep = label("➜\nGO TO", 13f, Color.rgb(69, 107, 87), true).apply { gravity = Gravity.CENTER }
-        listOf(offDutyStep, onDutyStep, goToStep).forEach { step ->
-            progress.addView(step, LinearLayout.LayoutParams(0, dp(54), 1f))
-        }
-        content.addView(progress)
-
         val mapFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -6296,8 +6283,6 @@ class MainActivity : ComponentActivity() {
             dutyStatusBanner.setTextColor(if (dutyOn) Color.rgb(80, 210, 130) else gold)
             dutyToggle.text = if (dutyOn) "ON  ●" else "OFF  ○"
             dutyToggle.backgroundTintList = android.content.res.ColorStateList.valueOf(if (dutyOn) Color.rgb(5, 150, 105) else Color.rgb(120, 128, 134))
-            offDutyStep.setTextColor(if (dutyOn) Color.rgb(69, 107, 87) else Color.rgb(22, 132, 76))
-            onDutyStep.setTextColor(if (dutyOn) Color.rgb(22, 132, 76) else Color.rgb(69, 107, 87))
         }
         dutyToggle.setOnClickListener {
             val next = !dutyOn
