@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
     private var currentDriverId = ""
     private var composeUsers by mutableStateOf<List<ZCabUserItem>>(emptyList())
     private var composeTrips by mutableStateOf<List<ZCabTripItem>>(emptyList())
+    private var composeParentDuties by mutableStateOf<List<ZCabParentDutyItem>>(emptyList())
+    private var composeParentTripUpdates by mutableStateOf<List<ZCabParentTripUpdate>>(emptyList())
     private var composeDutyOn by mutableStateOf(false)
     private var composeNightMode by mutableStateOf(false)
     private var composeAssignedDutyGroups by mutableStateOf<List<ZCabDutyGroupItem>>(emptyList())
@@ -89,6 +91,8 @@ class MainActivity : ComponentActivity() {
     private var pendingContactImportGroup: String? = null
     private var parentNoticeListener: ListenerRegistration? = null
     private var parentGroupDutiesListener: ListenerRegistration? = null
+    private var parentDashboardListener: ListenerRegistration? = null
+    private var parentDashboardUpdatesListener: ListenerRegistration? = null
     private var selectedParentStudentId: String? = null
     private var dutyHistoryListener: ListenerRegistration? = null
     private val seenGroupNotices = mutableSetOf<String>()
@@ -107,6 +111,77 @@ class MainActivity : ComponentActivity() {
         applySystemBarTheme()
         val user = auth.currentUser
         if (user == null) renderAuth() else loadProfile(user.uid)
+    }
+
+    private fun listenParentDashboardDuties() {
+        parentDashboardListener?.remove()
+        parentDashboardUpdatesListener?.remove()
+        composeParentDuties = emptyList()
+        composeParentTripUpdates = emptyList()
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank() || currentRole !in listOf("parent", "student")) return
+        parentDashboardListener = db.collectionGroup("students")
+            .whereEqualTo("parentUid", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    toast("Parent duty details could not load: ${error.localizedMessage}")
+                    composeParentDuties = emptyList()
+                    return@addSnapshotListener
+                }
+                val students = snapshot?.documents.orEmpty().filter { it.getBoolean("active") != false }
+                composeParentDuties = students.map { student ->
+                    val groupKey = student.reference.parent.parent?.id.orEmpty()
+                    ZCabParentDutyItem(
+                        studentId = student.reference.path,
+                        studentName = student.getString("studentName").orEmpty().ifBlank { "Student" },
+                        groupKey = groupKey,
+                        groupTitle = groupKey,
+                        shiftName = student.getString("shiftName").orEmpty(),
+                        driverName = "",
+                        driverPhone = "",
+                        pickupStatus = student.getString("pickupStatus").orEmpty(),
+                        dropStatus = student.getString("dropStatus").orEmpty()
+                    )
+                }
+                students.forEach { student ->
+                    val groupRef = student.reference.parent.parent ?: return@forEach
+                    groupRef.get().addOnSuccessListener { group ->
+                                val phone = group.getString("driverPhone").orEmpty()
+                                composeParentDuties = composeParentDuties.map { duty ->
+                                    if (duty.studentId == student.reference.path) duty.copy(
+                                        groupTitle = group.getString("dutyTitle")?.takeIf { it.isNotBlank() }
+                                            ?: duty.groupKey,
+                                        driverName = group.getString("driverName").orEmpty(),
+                                        driverPhone = phone
+                                    ) else duty
+                                }
+                    }.addOnFailureListener { failure ->
+                        toast("Parent group details could not load: ${failure.localizedMessage}")
+                    }
+                }
+            }
+        parentDashboardUpdatesListener = db.collection("dutyHistory")
+            .whereEqualTo("parentUid", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    toast("Parent trip updates could not load: ${error.localizedMessage}")
+                    composeParentTripUpdates = emptyList()
+                    return@addSnapshotListener
+                }
+                composeParentTripUpdates = snapshot?.documents.orEmpty()
+                    .sortedByDescending { it.getTimestamp("eventAt")?.toDate()?.time ?: 0L }
+                    .take(30)
+                    .map { update ->
+                        ZCabParentTripUpdate(
+                            groupKey = update.getString("groupKey").orEmpty(),
+                            message = update.getString("status")?.takeIf { it.isNotBlank() }
+                                ?: update.getString("eventType")?.replace('_', ' ') ?: "Trip update",
+                            actor = update.getString("actorRole")?.replaceFirstChar { it.uppercase(Locale.getDefault()) }
+                                ?: "Z-CAB",
+                            time = update.getTimestamp("eventAt")?.toDate()?.let { formatIst(it) }.orEmpty()
+                        )
+                    }
+            }
     }
 
     companion object {
@@ -559,6 +634,8 @@ class MainActivity : ComponentActivity() {
         adminWorkspaceListeners.clear()
         parentNoticeListener?.remove()
         parentGroupDutiesListener?.remove()
+        parentDashboardListener?.remove()
+        parentDashboardUpdatesListener?.remove()
         super.onDestroy()
     }
 
@@ -1162,6 +1239,7 @@ class MainActivity : ComponentActivity() {
         dutyHistoryListener = null
         currentWorkspace = "Dashboard"
         listenAssignedDutyGroups()
+        listenParentDashboardDuties()
         tripListener?.remove()
         approvalsListener?.remove()
         usersListener?.remove()
@@ -1208,7 +1286,11 @@ class MainActivity : ComponentActivity() {
                             name = doc.getString("displayName") ?: "New account",
                             email = doc.getString("email") ?: "",
                             role = doc.getString("role") ?: "pending",
-                            requestedRole = doc.getString("requestedRole") ?: ""
+                            requestedRole = doc.getString("requestedRole") ?: "",
+                            driverId = doc.getString("driverId").orEmpty(),
+                            driverEnabled = doc.getBoolean("driverEnabled") == true,
+                            accountEnabled = doc.getBoolean("accountEnabled") != false,
+                            accountDisabled = doc.getBoolean("accountDisabled") == true
                         )
                     }
             }
@@ -1230,6 +1312,8 @@ class MainActivity : ComponentActivity() {
                     users = composeUsers,
                     trips = composeTrips,
                     assignedDutyGroups = composeAssignedDutyGroups,
+                    parentDuties = composeParentDuties,
+                    parentTripUpdates = composeParentTripUpdates,
                     onToggleDuty = { next ->
                         val uid = auth.currentUser?.uid
                         if (uid != null) {
@@ -1256,6 +1340,13 @@ class MainActivity : ComponentActivity() {
                     onOpenParentWorkspace = { if (currentRole == "admin") renderParentCheck() else renderParent() },
                     onOpenParentMap = {
                         if (currentRole == "admin") renderParentCheck() else renderParentLiveGroupPicker()
+                    },
+                    onCallDriver = { phone -> dialPhone(phone) },
+                    onWhatsAppDriver = { phone, studentName ->
+                        openWhatsAppMessage(phone, "Hello, I am the parent of $studentName. Could you please share a trip update?")
+                    },
+                    onOpenParentDutyMap = { key, title ->
+                        showLiveVehicleMap(title, db.collection("dutyGroupControls").document(key))
                     },
                     onOpenDutySchedules = { showDriverDutySchedules() },
                     onOpenAssignedDutyGroups = { showDriverDutySchedules() },
