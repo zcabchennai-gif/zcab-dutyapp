@@ -2257,7 +2257,6 @@ class MainActivity : ComponentActivity() {
                 }.apply { textSize = 9f }, LinearLayout.LayoutParams(0, dp(30), 1f))
                 item.addView(attendanceRow)
                 val contactRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                val parentPhone = d.getString("parentPhone").orEmpty()
                 if (parentPhone.isNotBlank()) {
                     contactRow.addView(dutyOutlineButton("CALL PARENT") { dialPhone(parentPhone) }, LinearLayout.LayoutParams(0, dp(44), 1f))
                     contactRow.addView(space(5))
