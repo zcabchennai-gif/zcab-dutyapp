@@ -5914,7 +5914,7 @@ class MainActivity : ComponentActivity() {
             .whereEqualTo("parentUid", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.e("ZCAB_NOTICE", "Parent notice listener failed", error)
+                    android.util.Log.e("ZCAB_NOTICE", "Parent notice listener failed", error)
                     val errorText = error.localizedMessage ?: error.message ?: "Unknown error"
                     if (errorText != lastNoticeErrorText) {
                         lastNoticeErrorText = errorText
@@ -5932,7 +5932,7 @@ class MainActivity : ComponentActivity() {
                     val dropAt = doc.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L
                     val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
                     val latestAt = maxOf(pickupAt, dropAt, updatedAt)
-                    val changedAt: Long
+                    var changedAt = 0L
                     val event = when (change.type) {
                         com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
                             changedAt = maxOf(pickupAt, dropAt)
