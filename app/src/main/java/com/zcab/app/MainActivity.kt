@@ -5909,35 +5909,73 @@ class MainActivity : ComponentActivity() {
     private fun listenForParentGroupNotices() {
         parentNoticeListener?.remove()
         val uid = auth.currentUser?.uid ?: return
+        var lastNoticeErrorText: String? = null
         parentNoticeListener = db.collectionGroup("students")
             .whereEqualTo("parentUid", uid)
             .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) return@addSnapshotListener
+                if (error != null) {
+                    Log.e("ZCAB_NOTICE", "Parent notice listener failed", error)
+                    val errorText = error.localizedMessage ?: error.message ?: "Unknown error"
+                    if (errorText != lastNoticeErrorText) {
+                        lastNoticeErrorText = errorText
+                        toast("Parent updates unavailable: $errorText")
+                    }
+                    return@addSnapshotListener
+                }
+                lastNoticeErrorText = null
+                if (snapshot == null) return@addSnapshotListener
                 snapshot.documentChanges.forEach { change ->
                     val doc = change.document
                     val pickup = doc.getString("pickupStatus") ?: "Waiting for pickup"
                     val drop = doc.getString("dropStatus") ?: "Waiting for drop-off"
-                    val changedAt = when {
-                        change.type == com.google.firebase.firestore.DocumentChange.Type.ADDED ->
-                            doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
-                        else -> {
-                            val pickupChanged = if (change.type == com.google.firebase.firestore.DocumentChange.Type.MODIFIED)
-                                (doc.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L) else 0L
-                            val dropChanged = if (change.type == com.google.firebase.firestore.DocumentChange.Type.MODIFIED)
-                                (doc.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L) else 0L
-                            maxOf(pickupChanged, dropChanged)
+                    val pickupAt = doc.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L
+                    val dropAt = doc.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L
+                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                    val latestAt = maxOf(pickupAt, dropAt, updatedAt)
+                    val changedAt: Long
+                    val event = when (change.type) {
+                        com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> {
+                            changedAt = maxOf(pickupAt, dropAt)
+                            when {
+                                pickupAt > dropAt -> when {
+                                    pickup.equals("Trip started", true) -> "trip started"
+                                    pickup.equals("En Route", true) -> "child is en route to destination"
+                                    pickup.equals("Child onboard", true) -> "child onboard"
+                                    pickup.equals("Pickup arrived", true) -> "driver arrived at pickup"
+                                    else -> null
+                                }
+                                dropAt > 0L -> when {
+                                    drop.equals("Reached Home", true) -> "home reached"
+                                    drop.equals("Arrived", true) || drop.equals("Dropped off", true) -> "school/destination reached"
+                                    else -> null
+                                }
+                                else -> null
+                            }
                         }
-                    }
-                    if (changedAt == 0L) return@forEach
+                        com.google.firebase.firestore.DocumentChange.Type.ADDED -> {
+                            if (latestAt == 0L || System.currentTimeMillis() - latestAt > 15 * 60 * 1000L) {
+                                return@forEach
+                            }
+                            changedAt = latestAt
+                            if (pickupAt >= dropAt) {
+                                when {
+                                    pickup.equals("Trip started", true) -> "trip started"
+                                    pickup.equals("En Route", true) -> "child is en route to destination"
+                                    pickup.equals("Child onboard", true) -> "child onboard"
+                                    pickup.equals("Pickup arrived", true) -> "driver arrived at pickup"
+                                    else -> null
+                                }
+                            } else {
+                                when {
+                                    drop.equals("Reached Home", true) -> "home reached"
+                                    drop.equals("Arrived", true) || drop.equals("Dropped off", true) -> "school/destination reached"
+                                    else -> null
+                                }
+                            }
+                        }
+                        else -> null
+                    } ?: return@forEach
                     val child = doc.getString("studentName") ?: "Your child"
-                    val event = when {
-                        drop.equals("Reached Home", true) -> "home reached"
-                        drop.equals("Arrived", true) || drop.equals("Dropped off", true) -> "school/destination reached"
-                        pickup.equals("En Route", true) -> "child is en route to destination"
-                        pickup.equals("Child onboard", true) -> "child onboard"
-                        pickup.equals("Pickup arrived", true) -> "driver arrived at pickup"
-                        else -> return@forEach
-                    }
                     val key = doc.reference.path + "|" + changedAt + "|" + event
                     if (!seenGroupNotices.add(key)) return@forEach
                     showChildStatusNotification(child, event)
@@ -5945,7 +5983,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
     }
-
     private fun showChildStatusNotification(childName: String, status: String) {
         val channelId = "zcab_child_trip_updates"
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
