@@ -119,11 +119,15 @@ fun ZCabDutyDashboardScreen(
     }
     var selectedBottomNav by rememberSaveable { mutableStateOf("HOME") }
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var quickHelpExpanded by rememberSaveable { mutableStateOf(true) }
     var highlightNextButton by rememberSaveable { mutableStateOf(true) }
     val homeWorkspace = if (isAdmin) "ADMIN_DRIVER" else if (parentRole) "PARENT" else "DRIVER"
 
     // Android system Back returns from the secondary workspace to the account's home workspace.
+    BackHandler(enabled = menuExpanded) {
+        menuExpanded = false
+    }
     BackHandler(enabled = selectedWorkspace != homeWorkspace) {
         selectedWorkspace = homeWorkspace
         selectedBottomNav = "HOME"
@@ -258,33 +262,65 @@ fun ZCabDutyDashboardScreen(
                 ) {
                     Text("≡ MENU", fontWeight = FontWeight.Black, fontSize = 12.sp)
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("Admin Workplace") }, onClick = {
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    modifier = Modifier.widthIn(min = 220.dp, max = 280.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = if (isNightMode) Color(0xFF17251E) else Color.White,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 10.dp,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp, if (isNightMode) Color(0xFF416653) else Color(0xFFD5E5DC)
+                    )
+                ) {
+                    val menuTextColor = if (isNightMode) Color(0xFFF1F7F3) else Color(0xFF17251E)
+                    DropdownMenuItem(text = { Text("Admin Workplace", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
                         menuExpanded = false
                         onManageDutyGroups()
                     })
-                    DropdownMenuItem(text = { Text("Driver") }, onClick = {
+                    DropdownMenuItem(text = { Text("Driver", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
                         menuExpanded = false
                         onOpenDedicatedDriverHome()
                     })
-                    DropdownMenuItem(text = { Text("Parent Approvals") }, onClick = {
+                    DropdownMenuItem(text = { Text("Parent Approvals", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
                         menuExpanded = false
                         onOpenUserApprovals()
                     })
-                    DropdownMenuItem(text = { Text("PERMISSIONS") }, onClick = {
+                    DropdownMenuItem(text = { Text("PERMISSIONS", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
                         menuExpanded = false
                         onOpenPermissions()
                     })
-                    DropdownMenuItem(text = { Text("About Z-CAB") }, onClick = {
+                    DropdownMenuItem(text = { Text("About Z-CAB", color = menuTextColor, fontWeight = FontWeight.SemiBold) }, onClick = {
                         menuExpanded = false
                         onOpenAbout()
                     })
-                    DropdownMenuItem(text = { Text("Sign Out") }, onClick = {
+                    DropdownMenuItem(text = { Text("Sign Out", color = if (isNightMode) Color(0xFFFFB4AB) else Color(0xFFB3261E), fontWeight = FontWeight.Bold) }, onClick = {
                         menuExpanded = false
-                        onSignOut()
+                        confirmSignOut = true
                     })
                 }
             }
+        }
+
+        if (confirmSignOut) {
+            AlertDialog(
+                onDismissRequest = { confirmSignOut = false },
+                title = { Text("Sign out of Z-CAB?") },
+                text = { Text("You will need to sign in again to open your account.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmSignOut = false
+                        onSignOut()
+                    }) { Text("SIGN OUT", color = if (isNightMode) Color(0xFFFFB4AB) else Color(0xFFB3261E)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmSignOut = false }) { Text("CANCEL") }
+                },
+                containerColor = if (isNightMode) Color(0xFF17251E) else Color.White,
+                titleContentColor = if (isNightMode) Color.White else Color(0xFF17251E),
+                textContentColor = if (isNightMode) Color(0xFFD7E5DC) else Color(0xFF40534A)
+            )
         }
 
         if (isAdmin && selectedWorkspace == "ADMIN_DRIVER") {
