@@ -2454,29 +2454,65 @@ class MainActivity : ComponentActivity() {
             val students = roster.documents
             val names = students.map { it.getString("studentName").orEmpty().ifBlank { "Student" } }.toTypedArray()
             val reached = if (eventType == "CHILD_REACHED_HOME") "home" else "school"
-            AlertDialog.Builder(this).setTitle("Choose student • reached " + reached)
-                .setItems(names) { _, index ->
-                    val selected = students[index]
-                    val studentName = selected.getString("studentName").orEmpty().ifBlank { "Student" }
-                    val status = if (eventType == "CHILD_REACHED_HOME") "$shiftName: $studentName reached home." else "$shiftName: $studentName reached school."
-                    // Update the student record as well as the history feed. The Parent
-                    // workspace listens to these status timestamps to show an arrival alert.
-                    val arrivedValue = if (eventType == "CHILD_REACHED_HOME") "Reached Home" else "Arrived"
+            val arrivedValue = if (eventType == "CHILD_REACHED_HOME") "Reached Home" else "Arrived"
+            AlertDialog.Builder(this)
+                .setTitle("Reached $reached • ${students.size} students")
+                .setMessage("Send '$reached' alert to all ${students.size} students in this group and stop live GPS?")
+                .setPositiveButton("ALL — REACHED ${reached.uppercase()}") { _, _ ->
                     val now = Timestamp.now()
-                    selected.reference.update(mapOf(
-                        "dropStatus" to arrivedValue,
-                        "dropUpdatedAt" to now,
-                        "updatedAt" to now,
-                        "lastArrivalEvent" to eventType,
-                        "lastArrivalAt" to now,
-                        "lastArrivalBy" to (auth.currentUser?.uid ?: "")
-                    )).addOnSuccessListener {
-                        logDutyHistory(groupKey, eventType, selected.reference, status)
-                        toast("Arrival update saved for $studentName.")
-                    }.addOnFailureListener { error ->
-                        toast("Parent arrival update failed: " + error.localizedMessage)
+                    val batch = db.batch()
+                    students.forEach { student ->
+                        batch.update(student.reference, mapOf(
+                            "dropStatus" to arrivedValue,
+                            "dropUpdatedAt" to now,
+                            "updatedAt" to now,
+                            "lastArrivalEvent" to eventType,
+                            "lastArrivalAt" to now,
+                            "lastArrivalBy" to (auth.currentUser?.uid ?: "")
+                        ))
                     }
-                }.setNegativeButton("CANCEL", null).show()
+                    batch.commit()
+                        .addOnSuccessListener {
+                            android.util.Log.i("ZCAB_NOTICE", "$arrivedValue sent to ${students.size} students for $groupKey")
+                            students.forEach { student ->
+                                val studentName = student.getString("studentName").orEmpty().ifBlank { "Student" }
+                                val status = "$shiftName: $studentName reached $reached."
+                                logDutyHistory(groupKey, eventType, student.reference, status)
+                            }
+                            stopGroupGpsSharing(groupKey)
+                            toast("$arrivedValue sent to all ${students.size} students. Live GPS stopped.")
+                        }
+                        .addOnFailureListener { error ->
+                            android.util.Log.e("ZCAB_NOTICE", "Group arrival update failed for $groupKey", error)
+                            toast("Parent arrival update failed: " + (error.localizedMessage ?: "Unknown error"))
+                        }
+                }
+                .setNeutralButton("SINGLE STUDENT") { _, _ ->
+                    AlertDialog.Builder(this).setTitle("Choose student • reached " + reached)
+                        .setItems(names) { _, index ->
+                            val selected = students[index]
+                            val studentName = selected.getString("studentName").orEmpty().ifBlank { "Student" }
+                            val status = if (eventType == "CHILD_REACHED_HOME") "$shiftName: $studentName reached home." else "$shiftName: $studentName reached school."
+                            // Update the student record as well as the history feed. The Parent
+                            // workspace listens to these status timestamps to show an arrival alert.
+                            val now = Timestamp.now()
+                            selected.reference.update(mapOf(
+                                "dropStatus" to arrivedValue,
+                                "dropUpdatedAt" to now,
+                                "updatedAt" to now,
+                                "lastArrivalEvent" to eventType,
+                                "lastArrivalAt" to now,
+                                "lastArrivalBy" to (auth.currentUser?.uid ?: "")
+                            )).addOnSuccessListener {
+                                logDutyHistory(groupKey, eventType, selected.reference, status)
+                                toast("Arrival update saved for $studentName.")
+                            }.addOnFailureListener { error ->
+                                toast("Parent arrival update failed: " + error.localizedMessage)
+                            }
+                        }.setNegativeButton("CANCEL", null).show()
+                }
+                .setNegativeButton("CANCEL", null)
+                .show()
         }.addOnFailureListener { error -> toast("Student list unavailable: " + error.localizedMessage) }
     }
     private fun renderDutyManagement() {
