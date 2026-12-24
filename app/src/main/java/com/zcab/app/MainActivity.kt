@@ -2201,7 +2201,7 @@ class MainActivity : ComponentActivity() {
             docs.forEach { d ->
                 val item = card()
                 item.addView(label(d.getString("studentName") ?: "Student", 14f, gold, true))
-                item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + d.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
+                item.addView(label("Parent: " + d.getString("parentName").orEmpty() + " • " + "\u2066" + d.getString("parentPhone").orEmpty() + "\u2069", 11f, Color.rgb(69, 107, 87)))
                 d.getString("parentPhone")?.takeIf { it.isNotBlank() }?.let { phoneNumber ->
                     item.addView(dutyOutlineButton("CALL PARENT") { dialPhone(phoneNumber) }, LinearLayout.LayoutParams(-1, dp(38)))
                 }
@@ -2831,7 +2831,7 @@ class MainActivity : ComponentActivity() {
                     row.addView(label(student.getString("studentName").orEmpty(), 14f, ink, true))
                     row.addView(label("$shift • Pickup: " + student.getString("pickupTime").orEmpty().ifBlank { "Not set" } +
                         " • Drop: " + student.getString("dropTime").orEmpty().ifBlank { "Not set" }, 11f, Color.rgb(69, 107, 87)))
-                    row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + student.getString("parentPhone").orEmpty(), 11f, Color.rgb(69, 107, 87)))
+                    row.addView(label("Parent: " + student.getString("parentName").orEmpty() + " • " + "\u2066" + student.getString("parentPhone").orEmpty() + "\u2069", 11f, Color.rgb(69, 107, 87)))
                     if (canPost) {
                         val quickUpdates = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
                         val schoolUpdate = dutyOutlineButton("REACHED SCHOOL") { }.apply { applyBellIcon(this) }
@@ -4012,7 +4012,7 @@ class MainActivity : ComponentActivity() {
                                     val parentPhone = student.getString("parentPhone").orEmpty()
                                     row.addView(label(
                                         if (parentName.isBlank() && parentPhone.isBlank()) "⚠ Missing parent details"
-                                        else "Parent: " + parentName.ifBlank { "Not added" } + " • " + parentPhone.ifBlank { "No phone" },
+                                        else "Parent: " + parentName.ifBlank { "Not added" } + " • " + "\u2066" + parentPhone.ifBlank { "No phone" } + "\u2069",
                                         12f,
                                         if (parentPhone.isBlank()) Color.rgb(180, 83, 9) else ink,
                                         true
