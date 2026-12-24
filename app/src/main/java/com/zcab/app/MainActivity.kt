@@ -5177,7 +5177,7 @@ class MainActivity : ComponentActivity() {
         val raw = value.trim()
         if (raw.isBlank()) return "Not set"
         val normalized = raw.replace(Regex("(?i)(\\d)(am|pm)$"), "$1 $2")
-        val patterns = listOf("HH:mm", "H:mm", "hh:mm a", "h:mm a")
+        val patterns = listOf("hh:mm a", "h:mm a", "HH:mm", "H:mm")
         for (pattern in patterns) {
             val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).parse(normalized) }.getOrNull()
             if (parsed != null) return SimpleDateFormat("h:mm a", Locale.US).format(parsed)
