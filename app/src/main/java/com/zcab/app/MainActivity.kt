@@ -2926,12 +2926,38 @@ class MainActivity : ComponentActivity() {
                 card().apply {
                     setPadding(dp(10), dp(10), dp(10), dp(10))
                     elevation = dp(1).toFloat()
-                    addView(label(title, 16f, gold, true))
                 }
             }
-            groupCard.addView(space(5))
-            val shiftLabel = label("SHIFT • " + subtitle, 12f, Color.rgb(20, 145, 62), true)
-            groupCard.addView(shiftLabel)
+            val shiftLabel = label("SHIFT • " + subtitle, 12f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(20, 145, 62), true)
+            val driverStatus = label("Assigned driver: Not set", 12f, if (composeNightMode) Color.rgb(225, 235, 229) else Color.rgb(30, 60, 45), true)
+            val panelHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+            }
+            val headerDetails = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            headerDetails.addView(label(title, 16f, if (composeNightMode) Color.WHITE else ink, true))
+            headerDetails.addView(shiftLabel)
+            headerDetails.addView(driverStatus)
+            panelHeader.addView(headerDetails, LinearLayout.LayoutParams(0, -2, 1f))
+            val expandArrow = label("▼", 18f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(6, 120, 75), true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(8), dp(8), dp(8))
+            }
+            panelHeader.addView(expandArrow, LinearLayout.LayoutParams(dp(44), dp(44)))
+            groupCard.addView(panelHeader)
+            val panelBody = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+            }
+            groupCard.addView(panelBody)
+            panelHeader.setOnClickListener {
+                val expanded = panelBody.visibility != View.VISIBLE
+                panelBody.visibility = if (expanded) View.VISIBLE else View.GONE
+                expandArrow.text = if (expanded) "▲" else "▼"
+            }
             // Dedicated editable TIME column for this duty shift. Unknown schedules stay visibly unset.
             val timeColumn = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -2978,7 +3004,7 @@ class MainActivity : ComponentActivity() {
                 }, initial.get(java.util.Calendar.HOUR_OF_DAY), initial.get(java.util.Calendar.MINUTE), false).show()
             }
             timeColumn.addView(timeValue, LinearLayout.LayoutParams(-1, dp(40)))
-            groupCard.addView(timeColumn, LinearLayout.LayoutParams(-1, dp(64)))
+            panelBody.addView(timeColumn, LinearLayout.LayoutParams(-1, dp(64)))
             val defaultGroupTime = when (key) {
                 "anjuman_school_morning" -> "07:30"
                 "anjuman_school_afternoon" -> "08:20"
@@ -2986,8 +3012,6 @@ class MainActivity : ComponentActivity() {
                 "siet_college_afternoon" -> "13:00"
                 else -> ""
             }
-            val driverStatus = label("Assigned driver: Not set", 12f, Color.rgb(30, 60, 45), true)
-            groupCard.addView(driverStatus)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             val enabled = redSwitch().apply { text = "DUTY GROUP OFF"; textSize = 13f; minHeight = dp(48); setTextColor(Color.rgb(190, 35, 45)) }
             controls.addView(enabled, LinearLayout.LayoutParams(-1, dp(50)))
@@ -3113,7 +3137,7 @@ class MainActivity : ComponentActivity() {
             }
             driverActions.addView(unassignDriver, LinearLayout.LayoutParams(dp(112), dp(46)))
             controls.addView(driverActions)
-            groupCard.addView(controls)
+            panelBody.addView(controls)
             groupCard.addView(space(5))
             adminWorkspaceListeners.add(groupRef.addSnapshotListener { doc, error ->
                 if (error != null) {
@@ -3168,9 +3192,9 @@ class MainActivity : ComponentActivity() {
 
             val manage = dutyOutlineButton("MANAGE " + subtitle.substringBefore(" •").uppercase() + " STUDENTS") { renderDutyGroup(key, title) }
             manage.text = "MANAGE STUDENTS • " + subtitle.substringBefore(" •").uppercase()
-            groupCard.addView(manage, LinearLayout.LayoutParams(-1, dp(48)))
-            val studentCountLabel = label("STUDENTS: LOADING / 10", 10f, Color.rgb(69, 107, 87), true)
-            groupCard.addView(studentCountLabel)
+            panelBody.addView(manage, LinearLayout.LayoutParams(-1, dp(48)))
+            val studentCountLabel = label("STUDENTS: LOADING / 10", 10f, if (composeNightMode) Color.rgb(190, 205, 196) else Color.rgb(69, 107, 87), true)
+            panelBody.addView(studentCountLabel)
             adminWorkspaceListeners.add(groupRef.collection("students").addSnapshotListener { roster, rosterError ->
                 if (rosterError != null) {
                     studentCountLabel.text = "STUDENTS: COUNT UNAVAILABLE"
