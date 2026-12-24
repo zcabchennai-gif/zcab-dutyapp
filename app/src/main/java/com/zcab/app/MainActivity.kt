@@ -5256,7 +5256,12 @@ class MainActivity : ComponentActivity() {
                     val toggle = redSwitch().apply {
                         isChecked = enabled
                         text = if (enabled) "ON" else "OFF"
-                        setTextColor(if (enabled) Color.rgb(0, 150, 75) else Color.rgb(190, 25, 35))
+                        typeface = Typeface.DEFAULT_BOLD
+                        trackTintList = android.content.res.ColorStateList(
+                            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                            intArrayOf(Color.rgb(22, 128, 66), Color.rgb(220, 38, 38))
+                        )
+                        setTextColor(if (enabled) Color.WHITE else Color.rgb(190, 25, 35))
                     }
                     toggle.setOnCheckedChangeListener { _, next ->
                         toggle.isEnabled = false
@@ -5267,13 +5272,13 @@ class MainActivity : ComponentActivity() {
                             "accountStatusUpdatedBy" to (auth.currentUser?.uid ?: "")
                         )).addOnSuccessListener {
                             toggle.isEnabled = true
-                            toggle.setTextColor(if (next) Color.rgb(0, 150, 75) else Color.rgb(190, 25, 35))
+                            toggle.setTextColor(if (next) Color.WHITE else Color.rgb(190, 25, 35))
                             toast(if (next) "Account enabled" else "Account disabled")
                         }.addOnFailureListener { e ->
                             toggle.setOnCheckedChangeListener(null)
                             toggle.isChecked = !next
                             toggle.text = if (next) "OFF" else "ON"
-                            toggle.setTextColor(if (!next) Color.rgb(0, 150, 75) else Color.rgb(190, 25, 35))
+                            toggle.setTextColor(if (!next) Color.WHITE else Color.rgb(190, 25, 35))
                             toggle.isEnabled = true
                             toast("Account status update failed: " + e.localizedMessage)
                         }
