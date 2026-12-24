@@ -6047,12 +6047,16 @@ class MainActivity : ComponentActivity() {
             }
     }
     private fun showChildStatusNotification(childName: String, status: String) {
-        val channelId = "zcab_child_trip_updates"
+        val channelId = "zcab_child_trip_updates_v2"
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(NotificationChannel(
                 channelId, "Child trip updates", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "Pickup and school arrival updates from Z-CAB drivers." })
+            ).apply {
+                description = "Pickup, trip start, and arrival updates from Z-CAB drivers."
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 250L, 150L, 250L)
+            })
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -6060,11 +6064,26 @@ class MainActivity : ComponentActivity() {
             toast("Allow notifications to receive child trip updates.")
             return
         }
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        } else {
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val contentIntent = android.app.PendingIntent.getActivity(
+            this,
+            (childName + status).hashCode(),
+            openIntent,
+            pendingFlags
+        )
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Z-CAB • Child trip update")
             .setContentText("$childName — $status")
             .setStyle(NotificationCompat.BigTextStyle().bigText("$childName — $status"))
+            .setContentIntent(contentIntent)
             .setColor(Color.rgb(46, 160, 92))
             .setColorized(true)
             .setAutoCancel(true)
