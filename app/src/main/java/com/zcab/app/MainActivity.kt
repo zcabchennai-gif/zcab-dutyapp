@@ -806,12 +806,13 @@ class MainActivity : ComponentActivity() {
         }
         row.addView(
             label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f,
-                if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(6, 95, 70), true),
-            LinearLayout.LayoutParams(0, dp(42), 1f)
+                if (composeNightMode) Color.rgb(235, 245, 239) else Color.rgb(6, 95, 70), true),
+            LinearLayout.LayoutParams(-2, dp(42))
         )
+        row.addView(space(8))
         row.addView(Switch(this).apply {
             isChecked = !composeNightMode
-            contentDescription = "Light mode on, dark mode off"
+            contentDescription = if (composeNightMode) "Dark mode active; switch to Light Mode" else "Light mode active; switch to Dark Mode"
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             trackTintList = android.content.res.ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -890,55 +891,9 @@ class MainActivity : ComponentActivity() {
         heading.addView(brand, LinearLayout.LayoutParams(-1, -2))
         // Shared four-workspace navigation across Admin, Driver, groups and approvals.
         // Workspace switcher intentionally removed; authorized admin pages are inside MENU.
-        if (auth.currentUser != null && title != "Approval pending") {
+        if (auth.currentUser != null) {
             heading.addView(space(8))
-            if (title == "ADMIN WORKPLACE" || title == "APPROVAL CENTRE" ||
-                title == "ALL GROUPS & STUDENTS") {
-                addHamburgerMenu(heading)
-            } else {
-            val navigation = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val viewButton = dutyOutlineButton(if (desktopMode) "PHONE VIEW" else "FULL VIEW") {
-                desktopMode = !desktopMode
-                getSharedPreferences("zcab_ui_preferences", MODE_PRIVATE).edit().putBoolean("desktop_mode", desktopMode).apply()
-                applyDesktopMode()
-                when (currentWorkspace) {
-                    "Dashboard" -> renderHome()
-                    "Duty Management" -> renderDutyManagement()
-                    "All groups & students" -> renderAllGroupsAndStudents()
-                    "All Groups & Students" -> renderAllGroupsAndStudents()
-                    "Duty Group" -> renderHome()
-                    "Admin" -> renderAdmin()
-                    "Assigned Driver Groups" -> renderAssignedDutyGroups(body)
-                    "Student Groups" -> renderStudentGroupsDirectory()
-                    "Booking" -> renderBooking()
-                    "User Approvals" -> renderUserApprovals()
-                    "Booking Approvals" -> renderBookingApprovals()
-                    "About" -> renderAbout()
-                    "App Permissions" -> renderAppPermissions()
-                    "Duty History" -> renderDutyHistory()
-                    "Parent" -> renderParent()
-                    "Driver" -> renderDriver()
-                    else -> renderHome()
-                }
-            }
-            navigation.addView(viewButton, LinearLayout.LayoutParams(0, dp(44), 1f))
-            navigation.addView(space(6))
-            navigation.addView(dutyOutlineButton("⌂ HOME") { renderHome() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-            navigation.addView(space(6))
-            navigation.addView(dutyOutlineButton("PERMISSIONS") { renderAppPermissions() }.apply { textSize = 9f; isSingleLine = true }, LinearLayout.LayoutParams(0, dp(44), 1f))
-            if (showBack) {
-                navigation.addView(space(6))
-                navigation.addView(dutyOutlineButton("← BACK") { renderHome() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-            } else {
-                navigation.addView(space(6))
-                navigation.addView(button("SIGN OUT").apply { setOnClickListener { signOut() } }, LinearLayout.LayoutParams(0, dp(44), 1f))
-            }
-            heading.addView(navigation, LinearLayout.LayoutParams(-1, -2))
             addHamburgerMenu(heading)
-            }
             addThemeSwitchRow(heading) {
                 when (currentWorkspace) {
                     "Admin Workplace" -> renderDutyManagement()
@@ -3230,8 +3185,8 @@ class MainActivity : ComponentActivity() {
 
         // Screenshot-inspired dashboard overview, backed by the existing six Firestore duty groups.
         val dashboard = card().apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
-        dashboard.addView(label("ADMIN WORKSPACE", 22f, Color.rgb(15, 23, 42), true))
-        dashboard.addView(label("ALL Z-CAB DUTY GROUPS", 12f, Color.rgb(37, 78, 130), true))
+        dashboard.addView(label("ADMIN WORKSPACE", 22f, ink, true))
+        dashboard.addView(label("ALL Z-CAB DUTY GROUPS", 12f, if (composeNightMode) Color.rgb(190, 235, 211) else Color.rgb(37, 78, 130), true))
         dashboard.addView(space(8))
         val dateActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val dateStatus = label("● SYNCED • TODAY", 11f, Color.rgb(4, 120, 87), true)
@@ -3249,7 +3204,7 @@ class MainActivity : ComponentActivity() {
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fun statTile(caption: String, value: String, tint: Int): LinearLayout = card().apply {
             setPadding(dp(8), dp(9), dp(8), dp(9))
-            addView(label(caption, 9f, Color.rgb(100, 116, 139), true))
+            addView(label(caption, 9f, if (composeNightMode) Color.rgb(190, 205, 196) else Color.rgb(100, 116, 139), true))
             addView(label(value, 22f, tint, true))
         }
         val totalStat = statTile("TOTAL GROUPS", groups.size.toString(), Color.rgb(37, 99, 180))
@@ -3269,7 +3224,7 @@ class MainActivity : ComponentActivity() {
                     liveStudentCounts[key] = students.documents.size
                     val overCapacity = liveStudentCounts.values.count { it > 10 }
                     capacityStat.removeAllViews()
-                    capacityStat.addView(label("OVER CAPACITY", 9f, Color.rgb(100, 116, 139), true))
+                    capacityStat.addView(label("OVER CAPACITY", 9f, if (composeNightMode) Color.rgb(190, 205, 196) else Color.rgb(100, 116, 139), true))
                     capacityStat.addView(label(overCapacity.toString(), 22f, Color.rgb(180, 83, 9), true))
                 })
         }
@@ -3282,10 +3237,10 @@ class MainActivity : ComponentActivity() {
             val docs = snapshot?.documents.orEmpty().filter { doc -> groups.any { it.first == doc.id } }
             val assignedCount = docs.count { !it.getString("driverUid").isNullOrBlank() }
             assignedStat.removeAllViews()
-            assignedStat.addView(label("ASSIGNED", 9f, Color.rgb(100, 116, 139), true))
+            assignedStat.addView(label("ASSIGNED", 9f, if (composeNightMode) Color.rgb(190, 205, 196) else Color.rgb(100, 116, 139), true))
             assignedStat.addView(label(assignedCount.toString(), 22f, Color.rgb(4, 120, 87), true))
             unassignedStat.removeAllViews()
-            unassignedStat.addView(label("UNASSIGNED", 9f, Color.rgb(100, 116, 139), true))
+            unassignedStat.addView(label("UNASSIGNED", 9f, if (composeNightMode) Color.rgb(190, 205, 196) else Color.rgb(100, 116, 139), true))
             unassignedStat.addView(label((groups.size - assignedCount).coerceAtLeast(0).toString(), 22f, Color.rgb(185, 28, 28), true))
         })
 

@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val ZCabPageBg = Color(0xFF07100D)
-private val ZCabWhite = Color(0xFF111C18)
+private val ZCabWhite = Color(0xFFFFFFFF)
 private val ZCabGreen = Color(0xFF087F5B)
 private val ZCabGreenBright = Color(0xFF10B981)
 private val ZCabGreenLight = Color(0xFF183A2D)
@@ -319,16 +319,7 @@ fun ZCabDutyDashboardScreen(
                         )
                     )
                 }
-                Surface(
-                    color = if (isNightMode) Color(0xFF19372B) else if (isDutyOn) Color(0xFFE9FBF4) else Color(0xFFE5E7EB),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier.weight(1f).clickable { onToggleDuty(!isDutyOn) }
-                ) {
-                    Text(if (isDutyOn) "● DUTY ON" else "○ DUTY OFF",
-                        color = if (isNightMode) Color(0xFFB9F6D5) else if (isDutyOn) Color(0xFF047857) else Color(0xFF4B5563),
-                        fontSize = 18.sp, fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(16.dp))
-                }
+
             }
         }
 
@@ -418,30 +409,6 @@ fun ZCabDutyDashboardScreen(
             }
 
             else -> {
-                // Three large duty controls matching the supplied dashboard reference.
-                Surface(color = if (isNightMode) Color(0xFF17251E) else Color(0xFFF0F3F8),
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF315342) else Color(0xFFE1E8EF))) {
-                    Row(Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        listOf("OFF DUTY", "ON DUTY", "GO TO").forEach { action ->
-                            val selected = (action == "ON DUTY" && isDutyOn) || (action == "OFF DUTY" && !isDutyOn)
-                            Surface(color = if (selected) ZCabGreen else Color.Transparent, shape = RoundedCornerShape(11.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    when (action) {
-                                        "ON DUTY" -> if (!isDutyOn) onToggleDuty(true)
-                                        "OFF DUTY" -> if (isDutyOn) onToggleDuty(false)
-                                        else -> onOpenDriverMap()
-                                    }
-                                }) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(vertical = 10.dp)) {
-                                    Text(action, color = if (selected) Color.White else if (isNightMode) Color(0xFFCFDED5) else Color(0xFF526174),
-                                        fontSize = 12.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                    }
-                }
                 Surface(color = if (isNightMode) Color(0xFF153729) else Color(0xFFECFDF5),
                     shape = RoundedCornerShape(14.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (isNightMode) Color(0xFF246448) else Color(0xFFB7F2D7)),
@@ -485,7 +452,7 @@ fun ZCabDutyDashboardScreen(
                 }
                 SectionTitle("DRIVER HOME", "Your daily duties and controls")
                 Surface(
-                    color = ZCabWhite,
+                    color = if (isNightMode) Color(0xFF111C18) else Color.White,
                     shape = RoundedCornerShape(20.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, ZCabBorder),
                     modifier = Modifier.fillMaxWidth()
