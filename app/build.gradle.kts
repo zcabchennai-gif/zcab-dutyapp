@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,15 +7,26 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+val generateZCabLauncherLogo by tasks.registering {
+    val encodedLogo = layout.projectDirectory.file("src/main/assets/zcab_launcher_logo.b64")
+    val generatedLogo = layout.buildDirectory.file("generated/zcabLauncherRes/drawable/zcab_launcher_logo.png")
+    outputs.file(generatedLogo)
+    doLast {
+        val output = generatedLogo.get().asFile
+        output.parentFile.mkdirs()
+        output.writeBytes(Base64.getDecoder().decode(encodedLogo.asFile.readText().trim()))
+    }
+}
+
 android {
     namespace = "com.zcab.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.zcab.app"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 8
-        versionName = "3.6.0"
+        targetSdk = 36
+        versionCode = 102
+        versionName = "9.9.3"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
@@ -22,6 +35,9 @@ android {
     }
 }
 
+android.sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/zcabLauncherRes"))
+tasks.named("preBuild").configure { dependsOn(generateZCabLauncherLogo) }
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -29,6 +45,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui")
