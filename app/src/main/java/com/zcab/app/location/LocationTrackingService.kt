@@ -169,7 +169,8 @@ class LocationTrackingService : Service() {
                                     "groupTripUpdatedAt" to Timestamp.now()
                                 ))
                             }
-                            group.getBoolean("enabled") == true &&
+                            group.id == groupKey &&
+                                group.getBoolean("enabled") == true &&
                                 group.getBoolean("groupTripActive") == true &&
                                 !expired
                         }
@@ -217,7 +218,10 @@ class LocationTrackingService : Service() {
                     val speed = if (location.hasSpeed()) ((location.speed * 3.6) * 10.0).roundToInt() / 10.0 else 0.0
                     db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get()
                         .addOnSuccessListener { groups ->
-                            groups.documents.filter { it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true }
+                            groups.documents.filter {
+                                it.id == groupKey && it.getBoolean("enabled") == true &&
+                                    it.getBoolean("groupTripActive") == true
+                            }
                                 .forEach { group ->
                                     group.reference.update(mapOf(
                                         "driverLat" to location.latitude,

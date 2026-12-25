@@ -31,6 +31,8 @@ Android school and college transport duty-management app with an emerald interfa
 ## Firebase setup
 Follow [FIREBASE_SETUP_V3.md](FIREBASE_SETUP_V3.md). The Android Firebase config is stored at `app/google-services.json`.
 
+Deploy the Firestore query/index changes with `firebase deploy --only firestore:indexes`. The optional **Check for Update** action in About reads the latest GitHub Release and opens its APK asset when one is published; it does not install APKs silently.
+
 ## Build APK
 1. Open the **Actions** tab.
 2. Select **Z-CAB V9 Phase A Android APK**.

@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private var approvalsListener: ListenerRegistration? = null
     private var groupStudentsListener: ListenerRegistration? = null
     private val dutyGroupStudentCountListeners = mutableMapOf<String, ListenerRegistration>()
+    private val dutyGroupStudentCounts = mutableMapOf<String, Int>()
     private val studentRosterListeners = mutableListOf<ListenerRegistration>()
     private val adminWorkspaceListeners = mutableListOf<ListenerRegistration>()
     private var pendingGpsTripId: String? = null
@@ -124,11 +125,15 @@ class MainActivity : ComponentActivity() {
             .whereEqualTo("parentUid", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    toast("Parent duty details could not load: ${error.localizedMessage}")
-                    composeParentDuties = emptyList()
+                    android.util.Log.e("ZCAB_PARENT", "Parent duty query failed", error)
+                    loadParentDutiesFromApprovedBookings(uid)
                     return@addSnapshotListener
                 }
                 val students = snapshot?.documents.orEmpty().filter { it.getBoolean("active") != false }
+                if (students.isEmpty()) {
+                    loadParentDutiesFromApprovedBookings(uid)
+                    return@addSnapshotListener
+                }
                 composeParentDuties = students.map { student ->
                     val groupKey = student.reference.parent.parent?.id.orEmpty()
                     ZCabParentDutyItem(
@@ -140,23 +145,31 @@ class MainActivity : ComponentActivity() {
                         driverName = "",
                         driverPhone = "",
                         pickupStatus = student.getString("pickupStatus").orEmpty(),
-                        dropStatus = student.getString("dropStatus").orEmpty()
+                        dropStatus = student.getString("dropStatus").orEmpty(),
+                        pickupTime = student.getString("pickupTime").orEmpty(),
+                        dropTime = student.getString("dropTime").orEmpty(),
+                        pickupAddress = student.getString("pickupAddress").orEmpty(),
+                        dropAddress = student.getString("dropAddress").orEmpty(),
+                        pickupUpdatedAtMillis = student.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L,
+                        dropUpdatedAtMillis = student.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L
                     )
                 }
                 students.forEach { student ->
                     val groupRef = student.reference.parent.parent ?: return@forEach
                     groupRef.get().addOnSuccessListener { group ->
-                                val phone = group.getString("driverPhone").orEmpty()
-                                composeParentDuties = composeParentDuties.map { duty ->
-                                    if (duty.studentId == student.reference.path) duty.copy(
-                                        groupTitle = group.getString("dutyTitle")?.takeIf { it.isNotBlank() }
-                                            ?: duty.groupKey,
-                                        driverName = group.getString("driverName").orEmpty(),
-                                        driverPhone = phone
-                                    ) else duty
-                                }
+                        composeParentDuties = composeParentDuties.map { duty ->
+                            if (duty.studentId == student.reference.path) duty.copy(
+                                groupTitle = group.getString("dutyTitle")?.takeIf { it.isNotBlank() } ?: duty.groupKey,
+                                driverName = group.getString("driverName").orEmpty(),
+                                driverPhone = group.getString("driverPhone").orEmpty(),
+                                tripStartedAtMillis = group.getTimestamp("groupTripStartedAt")?.toDate()?.time ?: 0L,
+                                delayMinutes = group.getLong("driverDelayMinutes") ?: 0L,
+                                delayReason = group.getString("driverDelayReason").orEmpty(),
+                                vehicleNumber = group.getString("vehicleNumber").orEmpty()
+                            ) else duty
+                        }
                     }.addOnFailureListener { failure ->
-                        toast("Parent group details could not load: ${failure.localizedMessage}")
+                        android.util.Log.e("ZCAB_PARENT", "Parent group details could not load", failure)
                     }
                 }
             }
@@ -164,7 +177,7 @@ class MainActivity : ComponentActivity() {
             .whereEqualTo("parentUid", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    toast("Parent trip updates could not load: ${error.localizedMessage}")
+                    android.util.Log.e("ZCAB_PARENT", "Parent trip updates query failed", error)
                     composeParentTripUpdates = emptyList()
                     return@addSnapshotListener
                 }
@@ -181,6 +194,68 @@ class MainActivity : ComponentActivity() {
                             time = update.getTimestamp("eventAt")?.toDate()?.let { formatIst(it) }.orEmpty()
                         )
                     }
+            }
+    }
+
+    private fun loadParentDutiesFromApprovedBookings(uid: String) {
+        db.collection("bookings").whereEqualTo("parentUid", uid).get()
+            .addOnSuccessListener { bookings ->
+                val approved = bookings.documents.filter {
+                    it.getString("status") == "Approved" && it.getString("groupKey").orEmpty().isNotBlank()
+                }
+                if (approved.isEmpty()) {
+                    composeParentDuties = emptyList()
+                    return@addOnSuccessListener
+                }
+                val results = java.util.Collections.synchronizedList(mutableListOf<ZCabParentDutyItem>())
+                val loads = approved.map { booking ->
+                    val groupKey = booking.getString("groupKey").orEmpty()
+                    val studentId = booking.getString("groupStudentId").orEmpty().ifBlank { booking.id }
+                    val groupRef = db.collection("dutyGroupControls").document(groupKey)
+                    com.google.android.gms.tasks.Tasks.whenAllSuccess<com.google.firebase.firestore.DocumentSnapshot>(
+                        groupRef.collection("students").document(studentId).get(), groupRef.get()
+                    ).continueWith { task ->
+                        val student = task.result?.getOrNull(0) as? com.google.firebase.firestore.DocumentSnapshot
+                        val group = task.result?.getOrNull(1) as? com.google.firebase.firestore.DocumentSnapshot
+                        if (student?.exists() == true && group?.exists() == true) {
+                            results.add(
+                                ZCabParentDutyItem(
+                                    studentId = student.reference.path,
+                                    studentName = student.getString("studentName")
+                                        ?: booking.getString("passengerName").orEmpty().ifBlank { "Student" },
+                                    groupKey = groupKey,
+                                    groupTitle = group.getString("dutyTitle").orEmpty().ifBlank { groupKey },
+                                    shiftName = student.getString("shiftName").orEmpty(),
+                                    driverName = group.getString("driverName").orEmpty(),
+                                    driverPhone = group.getString("driverPhone").orEmpty(),
+                                    pickupStatus = student.getString("pickupStatus").orEmpty(),
+                                    dropStatus = student.getString("dropStatus").orEmpty(),
+                                    pickupTime = student.getString("pickupTime").orEmpty(),
+                                    dropTime = student.getString("dropTime").orEmpty(),
+                                    pickupAddress = student.getString("pickupAddress").orEmpty(),
+                                    dropAddress = student.getString("dropAddress").orEmpty(),
+                                    pickupUpdatedAtMillis = student.getTimestamp("pickupUpdatedAt")?.toDate()?.time ?: 0L,
+                                    dropUpdatedAtMillis = student.getTimestamp("dropUpdatedAt")?.toDate()?.time ?: 0L,
+                                    tripStartedAtMillis = group.getTimestamp("groupTripStartedAt")?.toDate()?.time ?: 0L,
+                                    delayMinutes = group.getLong("driverDelayMinutes") ?: 0L,
+                                    delayReason = group.getString("driverDelayReason").orEmpty(),
+                                    vehicleNumber = group.getString("vehicleNumber").orEmpty()
+                                )
+                            )
+                        }
+                        null
+                    }
+                }
+                com.google.android.gms.tasks.Tasks.whenAllComplete(loads)
+                    .addOnSuccessListener { composeParentDuties = results.toList() }
+                    .addOnFailureListener { error ->
+                        android.util.Log.e("ZCAB_PARENT", "Approved booking fallback failed", error)
+                        composeParentDuties = emptyList()
+                    }
+            }
+            .addOnFailureListener { error ->
+                android.util.Log.e("ZCAB_PARENT", "Approved bookings could not load", error)
+                composeParentDuties = emptyList()
             }
     }
 
@@ -484,24 +559,43 @@ class MainActivity : ComponentActivity() {
         val now = Timestamp.now()
         db.runTransaction { transaction ->
             val group = transaction.get(ref)
-            if (group.getBoolean("groupTripActive") == true) {
+            val uid = auth.currentUser?.uid.orEmpty()
+            val tripDriverUid = group.getString("driverUid").orEmpty().ifBlank { uid }
+            val assignedGroups = transaction.get(
+                db.collection("dutyGroupControls").whereEqualTo("driverUid", tripDriverUid)
+            ).documents
+            val conflict = assignedGroups.any { other ->
+                val endsAt = other.getTimestamp("liveShareEndsAt")?.toDate()?.time
+                other.id != groupKey && other.getString("driverUid") == tripDriverUid &&
+                    other.getBoolean("enabled") == true &&
+                    other.getBoolean("groupTripActive") == true &&
+                    (endsAt == null || endsAt > now.toDate().time)
+            }
+            if (!group.exists() || group.getBoolean("enabled") != true ||
+                (currentRole != "admin" && group.getString("driverUid") != uid)) {
+                throw IllegalStateException("This duty is not assigned to your account.")
+            }
+            if (group.getBoolean("groupTripActive") == true || conflict) {
                 false
             } else {
-                transaction.update(ref, mapOf(
+                val tripFields = mutableMapOf<String, Any>(
                     "groupTripActive" to true,
                     "groupTripStartedAt" to now,
                     "groupTripUpdatedAt" to now,
                     "liveShareActive" to true,
                     "liveShareStartedAt" to now,
-                    "liveShareEndsAt" to Timestamp(Date(now.toDate().time + 60L * 60L * 1000L)),
-                    "updatedBy" to (auth.currentUser?.uid ?: ""),
-                    "updatedAt" to now
-                ))
+                    "liveShareEndsAt" to Timestamp(Date(now.toDate().time + 60L * 60L * 1000L))
+                )
+                if (currentRole == "admin") {
+                    tripFields["updatedBy"] = uid
+                    tripFields["updatedAt"] = now
+                }
+                transaction.update(ref, tripFields)
                 true
             }
         }.addOnSuccessListener { started ->
             if (!started) {
-                toast("Trip Running")
+                toast("A trip is already LIVE for this driver. Stop it before starting another.")
                 return@addOnSuccessListener
             }
                 val intent = Intent(this, LocationTrackingService::class.java).apply {
@@ -545,11 +639,29 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopGroupGpsSharing(groupKey: String) {
-        val uid = auth.currentUser?.uid ?: return
-        db.collection("dutyGroupControls").document(groupKey).update(mapOf("groupTripActive" to false, "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""), "updatedAt" to Timestamp.now()))
+        if (auth.currentUser == null) return
+        val now = Timestamp.now()
+        val groupRef = db.collection("dutyGroupControls").document(groupKey)
+        db.runTransaction { transaction ->
+            val group = transaction.get(groupRef)
+            val stopFields = mutableMapOf<String, Any>(
+                "groupTripActive" to false, "liveShareActive" to false,
+                "groupTripUpdatedAt" to now
+            )
+            if (currentRole == "admin") {
+                stopFields["updatedBy"] = auth.currentUser?.uid.orEmpty()
+                stopFields["updatedAt"] = now
+            }
+            transaction.update(groupRef, stopFields)
+            null
+        }
             .addOnSuccessListener {
-                db.collection("dutyGroupControls").whereEqualTo("driverUid", uid).get().addOnSuccessListener { groups ->
-                    val anotherActive = groups.documents.any { it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true }
+                db.collection("dutyGroupControls").whereEqualTo("driverUid", auth.currentUser?.uid).get().addOnSuccessListener { groups ->
+                    val anotherActive = groups.documents.any {
+                        val end = it.getTimestamp("liveShareEndsAt")?.toDate()?.time
+                        it.getBoolean("enabled") == true && it.getBoolean("groupTripActive") == true &&
+                            (end == null || end > System.currentTimeMillis())
+                    }
                     if (!anotherActive) {
                         val intent = Intent(this, LocationTrackingService::class.java).apply { action = LocationTrackingService.ACTION_STOP }
                         try { startService(intent) } catch (_: Exception) { }
@@ -576,18 +688,23 @@ class MainActivity : ComponentActivity() {
                 val sharing = doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true
                 val fresh = stamp?.toDate()?.let { System.currentTimeMillis() - it.time <= 60_000L } == true
                 if (sharing && fresh) {
-                    status.text = "LIVE • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating")
+                    val end = doc.getTimestamp("liveShareEndsAt")?.toDate()?.time ?: 0L
+                    val secondsLeft = ((end - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+                    val countdown = if (end > 0L) " • %02d:%02d remaining".format(
+                        Locale.ROOT, secondsLeft / 60L, secondsLeft % 60L
+                    ) else ""
+                    status.text = "LIVE$countdown • " + (stamp?.toDate()?.let { formatIst(it) } ?: "GPS updating")
                     map.evaluateJavascript("updateVehicle(" + lat + "," + lng + ")", null)
                 } else {
                     status.text = if (doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true)
                         "Driver live GPS is ON, but the location is not fresh yet."
-                    else "Driver live GPS is OFF. Ask the Driver to tap START 1-HOUR LIVE."
+                    else "Driver live GPS is OFF. Ask the Driver to tap START TRIP."
                     map.evaluateJavascript("hideVehicle()", null)
                 }
             } else {
                 status.text = if (doc.getBoolean("groupTripActive") == true || doc.getBoolean("isTrackingLive") == true)
                     "Driver live GPS is ON, but no location has arrived yet."
-                else "Driver live GPS is OFF. Ask the Driver to tap START 1-HOUR LIVE."
+                else "Driver live GPS is OFF. Ask the Driver to tap START TRIP."
                 map.evaluateJavascript("hideVehicle()", null)
             }
         }
@@ -971,7 +1088,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(16), dp(2), dp(16), dp(2))
         }
         row.addView(
-            label(if (composeNightMode) "DARK MODE" else "LIGHT MODE", 12f,
+            label("LIGHT MODE", 12f,
                 if (composeNightMode) Color.rgb(235, 245, 239) else Color.rgb(6, 95, 70), true),
             LinearLayout.LayoutParams(-2, dp(42))
         )
@@ -1066,6 +1183,11 @@ class MainActivity : ComponentActivity() {
                     "User Approvals" -> renderUserApprovals()
                     "All groups & students", "All Groups & Students" -> renderAllGroupsAndStudents()
                     "Duty Group" -> currentDutyGroupKey?.let { renderDutyGroup(it, currentDutyGroupTitle) } ?: renderHome()
+                    "Parent" -> renderParent()
+                    "Parent workspace" -> renderParent()
+                    "Parent Check" -> renderParentCheck()
+                    "Booking" -> showBooking()
+                    "About" -> renderAbout()
                     "Driver" -> renderDriver()
                     else -> renderHome()
                 }
@@ -1133,8 +1255,8 @@ class MainActivity : ComponentActivity() {
         val labels = mapOf(
             "anjuman_school_morning" to "Anjuman School • Morning pickup • 7:30 AM",
             "anjuman_school_afternoon" to "Anjuman School • Second Morning Pick-Up • 8:20 AM",
-            "siet_college_morning" to "SIET College • First Shift • 7:00 AM",
-            "siet_college_afternoon" to "SIET College • Second Shift • 1:00 PM",
+            "siet_college_morning" to "SIET College • First Shift • 7:00 AM–1:00 PM",
+            "siet_college_afternoon" to "SIET College • Second Shift • 11:45 AM–5:30 PM",
             "ahi_academy_morning" to "AHI Academy for Women • Morning",
             "ahi_academy_afternoon" to "AHI Academy for Women • Afternoon",
             "al_hira_model_school_morning" to "Al Hira Model School • Morning",
@@ -1175,7 +1297,14 @@ class MainActivity : ComponentActivity() {
                 }
                 previousAssignedKeys = currentKeys
                 firstAssignmentSnapshot = false
-                composeAssignedDutyGroups = assignedGroups
+                val countsBeforeRefresh = composeAssignedDutyGroups.associate { it.key to it.studentCount }
+                composeAssignedDutyGroups = assignedGroups.map { group ->
+                    group.copy(
+                        studentCount = dutyGroupStudentCounts[group.key]
+                            ?: countsBeforeRefresh[group.key]
+                            ?: group.studentCount
+                    )
+                }
                 dutyGroupStudentCountListeners.keys
                     .filter { it !in currentKeys }
                     .toList()
@@ -1188,6 +1317,7 @@ class MainActivity : ComponentActivity() {
                                     if (studentError != null) {
                                         toast("Student count unavailable for ${group.title}: ${studentError.localizedMessage}")
                                     } else if (students != null) {
+                                        dutyGroupStudentCounts[group.key] = students.size()
                                         composeAssignedDutyGroups = composeAssignedDutyGroups.map { current ->
                                             if (current.key == group.key) current.copy(studentCount = students.size()) else current
                                         }
@@ -1367,6 +1497,10 @@ class MainActivity : ComponentActivity() {
                     onWhatsAppAdmin = { openAdminWhatsApp() },
                     onOpenAbout = { renderAbout() },
                     onStartGroupTrip = { key, title -> requestGroupGpsForDuty(key, title) },
+                    onStopGroupTrip = { key ->
+                        stopGroupGpsSharing(key)
+                        logDutyHistory(key, "LIVE_LOCATION_STOPPED", status = "Trip and live location stopped.")
+                    },
                     onOpenGroupStudents = { key, title -> renderDutyGroup(key, title) },
                     onAssignGroupDriver = { key, title -> renderDutyGroup(key, title) },
                     onReachedSchool = { key ->
@@ -2225,7 +2359,7 @@ class MainActivity : ComponentActivity() {
                         "anjuman_school_morning" -> "07:30"
                         "anjuman_school_afternoon" -> "08:20"
                         "siet_college_morning" -> "07:00"
-                        "siet_college_afternoon" -> "13:00"
+                        "siet_college_afternoon" -> "11:45"
                         else -> saved.getString("scheduleTime").orEmpty()
                     }
                     val shiftName = if (groupKey == "anjuman_school_afternoon") "Morning" else if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
@@ -2583,7 +2717,7 @@ class MainActivity : ComponentActivity() {
                 "anjuman_school_morning" -> "07:30"
                 "anjuman_school_afternoon" -> "08:20"
                 "siet_college_morning" -> "07:00"
-                "siet_college_afternoon" -> "13:00"
+                "siet_college_afternoon" -> "11:45"
                 else -> ""
             }
             val groupRef = db.collection("dutyGroupControls").document(key)
@@ -2755,18 +2889,12 @@ class MainActivity : ComponentActivity() {
                 panel.addView(space(5))
                 panel.addView(trackingStatus)
                 val trackingActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val startLive = dutyOutlineButton("START 1-HOUR LIVE") {
+                val startLive = dutyOutlineButton("START TRIP • 1-HOUR LIVE") {
                     requestGroupGpsForDuty(key, "$schoolName • $shiftName")
                 }
-                val stopLive = dutyOutlineButton("STOP LIVE") {
-                    groupRef.update(mapOf(
-                        "liveShareActive" to false, "groupTripActive" to false,
-                        "groupTripUpdatedAt" to Timestamp.now(), "updatedBy" to (auth.currentUser?.uid ?: ""),
-                        "updatedAt" to Timestamp.now()
-                    )).addOnSuccessListener {
-                        stopGroupGpsSharing(key)
-                        logDutyHistory(key, "LIVE_LOCATION_STOPPED", status = "$shiftName live location stopped.")
-                    }.addOnFailureListener { e -> toast("Live location could not stop: " + e.localizedMessage) }
+                val stopLive = dutyOutlineButton("STOP TRIP") {
+                    stopGroupGpsSharing(key)
+                    logDutyHistory(key, "LIVE_LOCATION_STOPPED", status = "$shiftName trip and live location stopped.")
                 }
                 trackingActions.addView(startLive, LinearLayout.LayoutParams(0, dp(44), 1f))
                 trackingActions.addView(space(5))
@@ -3228,7 +3356,7 @@ class MainActivity : ComponentActivity() {
                     "anjuman_school_morning" -> "07:30"
                     "anjuman_school_afternoon" -> "08:20"
                     "siet_college_morning" -> "07:00"
-                    "siet_college_afternoon" -> "13:00"
+                    "siet_college_afternoon" -> "11:45"
                     else -> ""
                 }
                 val parsed = runCatching {
@@ -3260,7 +3388,7 @@ class MainActivity : ComponentActivity() {
                 "anjuman_school_morning" -> "07:30"
                 "anjuman_school_afternoon" -> "08:20"
                 "siet_college_morning" -> "07:00"
-                "siet_college_afternoon" -> "13:00"
+                "siet_college_afternoon" -> "11:45"
                 else -> ""
             }
             val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
@@ -3296,7 +3424,7 @@ class MainActivity : ComponentActivity() {
                                 "anjuman_school_morning" -> "07:30"
                                 "anjuman_school_afternoon" -> "08:20"
                                 "siet_college_morning" -> "07:00"
-                                "siet_college_afternoon" -> "13:00"
+                                "siet_college_afternoon" -> "11:45"
                                 else -> ""
                             }
                             val shiftName = if (key == "anjuman_school_afternoon") "Morning" else if (key.endsWith("_morning")) "Morning" else "Afternoon"
@@ -5755,11 +5883,16 @@ class MainActivity : ComponentActivity() {
                                 "anjuman_school_morning" -> "07:30"
                                 "anjuman_school_afternoon" -> "08:20"
                                 "siet_college_morning" -> "07:00"
-                                "siet_college_afternoon" -> "13:00"
+                                "siet_college_afternoon" -> "11:45"
                                 else -> ""
                             }
                             val shiftName = if (groupKey == "anjuman_school_afternoon") "Morning" else if (groupKey.endsWith("_morning")) "Morning" else "Afternoon"
                             val bookingPickupTime = booking.getString("pickupTime").orEmpty().ifBlank { defaultScheduleTime }
+                            val defaultDropTime = when (groupKey) {
+                                "siet_college_morning" -> "13:00"
+                                "siet_college_afternoon" -> "17:30"
+                                else -> ""
+                            }
                             val student = hashMapOf<String, Any>(
                                 "studentName" to booking.getString("passengerName").orEmpty().ifBlank { "Passenger" },
                                 "parentName" to booking.getString("parentName").orEmpty().ifBlank { "Parent" },
@@ -5769,7 +5902,7 @@ class MainActivity : ComponentActivity() {
                                 "dropAddress" to booking.getString("dropAddress").orEmpty(),
                                 "dropMapUrl" to "",
                                 "pickupTime" to bookingPickupTime,
-                                "dropTime" to booking.getString("dropTime").orEmpty(),
+                                "dropTime" to booking.getString("dropTime").orEmpty().ifBlank { defaultDropTime },
                                 "shiftName" to shiftName,
                                 "scheduleDays" to "EVERY_DAY",
                                 "reminderEnabled" to defaultScheduleTime.isNotBlank(),
@@ -6024,6 +6157,7 @@ class MainActivity : ComponentActivity() {
         details.addView(space(8))
         details.addView(label("Version $versionName  •  Build $versionCode", 14f, ink, true))
         details.addView(label("Package: $packageName", 11f, Color.rgb(69, 107, 87)))
+        details.addView(dutyOutlineButton("CHECK FOR UPDATE") { checkForAppUpdate(versionName) }, LinearLayout.LayoutParams(-1, dp(46)))
         details.addView(space(14))
 
         details.addView(label("FOUR SIMPLE WORKSPACES", 13f, gold, true))
@@ -6055,6 +6189,65 @@ class MainActivity : ComponentActivity() {
         body.addView(details)
         body.addView(space(12))
         body.addView(dutyOutlineButton("⌂  BACK TO Z-CAB HOME") { renderHome() })
+    }
+
+    private fun checkForAppUpdate(currentVersion: String) {
+        toast("Checking GitHub Releases…")
+        Thread {
+            try {
+                val connection = java.net.URL(
+                    "https://api.github.com/repos/zcabchennai-gif/zcab-dutyapp/releases/latest"
+                ).openConnection() as java.net.HttpURLConnection
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 10_000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "Z-CAB-Android")
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val release = org.json.JSONObject(response)
+                val latestVersion = release.optString("tag_name").removePrefix("v").removePrefix("V")
+                val releaseUrl = release.optString("html_url")
+                val assets = release.optJSONArray("assets")
+                val apkUrl = (0 until (assets?.length() ?: 0))
+                    .mapNotNull { assets?.optJSONObject(it) }
+                    .firstOrNull { it.optString("name").endsWith(".apk", true) }
+                    ?.optString("browser_download_url")
+                    ?.takeIf { it.startsWith("https://") }
+                runOnUiThread {
+                    if (latestVersion.isBlank() || compareVersionNames(latestVersion, currentVersion) <= 0) {
+                        toast("Z-CAB is up to date.")
+                    } else {
+                        val target = apkUrl ?: releaseUrl
+                        AlertDialog.Builder(this)
+                            .setTitle("Z-CAB update available")
+                            .setMessage("Version $latestVersion is available. Open GitHub Releases to download it?")
+                            .setPositiveButton("OPEN RELEASE") { _, _ ->
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target)))
+                                } catch (error: Exception) {
+                                    toast("Could not open the release: ${error.localizedMessage}")
+                                }
+                            }
+                            .setNegativeButton("LATER", null)
+                            .show()
+                    }
+                }
+            } catch (error: Exception) {
+                android.util.Log.e("ZCAB_UPDATE", "GitHub release check failed", error)
+                runOnUiThread { toast("Could not check for updates. Please try again later.") }
+            }
+        }.start()
+    }
+
+    private fun compareVersionNames(latest: String, installed: String): Int {
+        val latestParts = latest.split(Regex("[^0-9]+")).filter(String::isNotBlank).mapNotNull(String::toLongOrNull)
+        val installedParts = installed.split(Regex("[^0-9]+")).filter(String::isNotBlank).mapNotNull(String::toLongOrNull)
+        for (index in 0 until maxOf(latestParts.size, installedParts.size)) {
+            val latestPart = latestParts.getOrElse(index) { 0L }
+            val installedPart = installedParts.getOrElse(index) { 0L }
+            if (latestPart != installedPart) return latestPart.compareTo(installedPart)
+        }
+        return 0
     }
 
     private fun renderAppPermissions() {
@@ -6123,17 +6316,17 @@ class MainActivity : ComponentActivity() {
             .addSnapshotListener { snapshot, error ->
                 list.removeAllViews()
                 if (error != null) {
-                    val detail = error.localizedMessage.orEmpty()
-                    val indexHint = if (detail.contains("FAILED_PRECONDITION", true) || detail.contains("index", true))
-                        " A students collection-group index is required. Deploy firestore.indexes.json from this project." else ""
-                    list.addView(empty("Unable to sync your child's group duties: " + detail + indexHint))
+                    android.util.Log.e("ZCAB_PARENT", "Parent group duties query failed", error)
+                    list.addView(empty("Updates are taking a moment to load. Please retry."))
+                    renderParentBookingFallback(list, uid)
                     return@addSnapshotListener
                 }
                 val students = snapshot?.documents.orEmpty().filter { it.getBoolean("active") != false }
                     .sortedBy { it.getString("pickupTime").orEmpty() }
                 if (students.isEmpty()) {
                     selectedParentStudentId = null
-                    list.addView(empty("No group students are linked to this Parent account yet. Ask Admin to approve your booking and add it to Anjuman Morning or Afternoon."))
+                    list.addView(empty("No group students are linked yet. Checking approved booking assignments…"))
+                    renderParentBookingFallback(list, uid)
                     return@addSnapshotListener
                 }
                 val selectedStudent = students.firstOrNull { it.id == selectedParentStudentId } ?: students.first()
@@ -6174,12 +6367,28 @@ class MainActivity : ComponentActivity() {
                             pickupStatus.equals("Trip started", true) || pickupStatus.equals("Pickup arrived", true) -> 1
                             else -> 0
                         }
-                        item.addView(label(
-                            listOf("Not Started", "Started", "Picked Up", "School")
-                                .mapIndexed { step, title -> if (step <= journeyStep) "● $title" else "○ $title" }
-                                .joinToString("   →   "),
-                            11f, gold, true
-                        ))
+                        val tracker = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER
+                        }
+                        listOf("Not Started", "Started", "Picked Up", "School").forEachIndexed { step, title ->
+                            val chip = TextView(this).apply {
+                                text = "${step + 1}. $title"
+                                textSize = 9f
+                                typeface = Typeface.DEFAULT_BOLD
+                                gravity = Gravity.CENTER
+                                setTextColor(if (step <= journeyStep) Color.WHITE else ink)
+                                setPadding(dp(5), dp(8), dp(5), dp(8))
+                                background = GradientDrawable().apply {
+                                    setColor(if (step <= journeyStep) Color.rgb(5, 120, 87) else panel)
+                                    cornerRadius = dp(10).toFloat()
+                                    setStroke(dp(1), if (step <= journeyStep) Color.rgb(5, 120, 87) else Color.rgb(104, 130, 115))
+                                }
+                            }
+                            tracker.addView(chip, LinearLayout.LayoutParams(0, -2, 1f))
+                            if (step < 3) tracker.addView(space(3))
+                        }
+                        item.addView(tracker)
                         val updateFeed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                         updateFeed.addView(label("SCHOOL GROUP UPDATES", 12f, Color.rgb(4, 120, 87), true))
                         updateFeed.addView(label("Only Admin and the assigned Driver can send updates. Parents can view them here.", 10f, Color.rgb(69, 107, 87)))
@@ -6196,7 +6405,23 @@ class MainActivity : ComponentActivity() {
                                     updateFeed.addView(bubble)
                                 }
                             }
+
                         item.addView(label("Drop status: " + (student.getString("dropStatus") ?: "Waiting for drop-off"), 12f, gold, true))
+                        val delayMinutes = group.getLong("driverDelayMinutes") ?: 0L
+                        if (delayMinutes > 0L) {
+                            val reason = group.getString("driverDelayReason").orEmpty().ifBlank { "Traffic" }
+                            item.addView(label("+${delayMinutes} min • $reason", 12f, Color.rgb(190, 130, 20), true))
+                        }
+                        item.addView(dutyOutlineButton("TODAY'S TRIP LOG") {
+                            val pickupAt = student.getTimestamp("pickupUpdatedAt")?.toDate()?.let { formatIst(it) } ?: "Not recorded"
+                            val dropAt = student.getTimestamp("dropUpdatedAt")?.toDate()?.let { formatIst(it) } ?: "Not recorded"
+                            val startedAt = group.getTimestamp("groupTripStartedAt")?.toDate()?.let { formatIst(it) } ?: "Not recorded"
+                            AlertDialog.Builder(this)
+                                .setTitle("Today's Trip Log • ${student.getString("shiftName").orEmpty().ifBlank { "Duty" }}")
+                                .setMessage("Trip started: $startedAt\\nPickup update: $pickupAt\\nDrop update: $dropAt")
+                                .setPositiveButton("CLOSE", null)
+                                .show()
+                        }, LinearLayout.LayoutParams(-1, dp(40)))
                         item.addView(dutyOutlineButton("FOLLOW LIVE VEHICLE ON MAP") {
                             showLiveVehicleMap(groupTitle, groupRef)
                         }, LinearLayout.LayoutParams(-1, dp(42)))
@@ -6216,6 +6441,50 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    private fun renderParentBookingFallback(container: LinearLayout, uid: String) {
+        db.collection("bookings").whereEqualTo("parentUid", uid).get()
+            .addOnSuccessListener { bookings ->
+                val approved = bookings.documents.filter {
+                    it.getString("status") == "Approved" && it.getString("groupKey").orEmpty().isNotBlank()
+                }
+                approved.forEach { booking ->
+                    val groupKey = booking.getString("groupKey").orEmpty()
+                    val studentId = booking.getString("groupStudentId").orEmpty().ifBlank { booking.id }
+                    val groupRef = db.collection("dutyGroupControls").document(groupKey)
+                    groupRef.collection("students").document(studentId).get()
+                        .addOnSuccessListener { student ->
+                            groupRef.get().addOnSuccessListener { group ->
+                                if (!student.exists() || !group.exists()) return@addOnSuccessListener
+                                val studentName = student.getString("studentName")
+                                    ?: booking.getString("passengerName").orEmpty().ifBlank { "Student" }
+                                val cardView = card()
+                                cardView.addView(label(studentName, 16f, gold, true))
+                                cardView.addView(label(
+                                    "${group.getString("dutyTitle").orEmpty().ifBlank { groupKey }} • " +
+                                        student.getString("shiftName").orEmpty(), 12f, ink, true
+                                ))
+                                cardView.addView(label("Assigned driver: ${group.getString("driverName").orEmpty().ifBlank { "Not assigned" }}", 12f, ink))
+                                cardView.addView(label("Pickup: ${student.getString("pickupTime").orEmpty()} • ${student.getString("pickupStatus").orEmpty().ifBlank { "Assigned" }}", 12f, ink))
+                                cardView.addView(label("Drop: ${student.getString("dropTime").orEmpty()} • ${student.getString("dropStatus").orEmpty().ifBlank { "Scheduled" }}", 12f, ink))
+                                cardView.addView(dutyOutlineButton("FOLLOW LIVE VEHICLE ON MAP") {
+                                    showLiveVehicleMap(group.getString("dutyTitle").orEmpty().ifBlank { groupKey }, groupRef)
+                                }, LinearLayout.LayoutParams(-1, dp(42)))
+                                group.getString("driverPhone")?.takeIf { it.isNotBlank() }?.let { phone ->
+                                    cardView.addView(dutyOutlineButton("CALL DRIVER") { dialPhone(phone) }, LinearLayout.LayoutParams(-1, dp(40)))
+                                    cardView.addView(dutyOutlineButton("WHATSAPP DRIVER") {
+                                        openWhatsAppMessage(phone, "Hello, I am the parent of $studentName. Could you please share a trip update?")
+                                    }, LinearLayout.LayoutParams(-1, dp(40)))
+                                }
+                                container.addView(cardView)
+                            }
+                        }
+                }
+            }
+            .addOnFailureListener { error ->
+                android.util.Log.e("ZCAB_PARENT", "Approved parent bookings could not load", error)
+            }
+    }
+
     private fun listenForParentGroupNotices() {
         parentNoticeListener?.remove()
         val uid = auth.currentUser?.uid ?: return
@@ -6228,7 +6497,7 @@ class MainActivity : ComponentActivity() {
                     val errorText = error.localizedMessage ?: error.message ?: "Unknown error"
                     if (errorText != lastNoticeErrorText) {
                         lastNoticeErrorText = errorText
-                        toast("Parent updates unavailable: $errorText")
+                        toast("Updates are taking a moment to load. Please retry.")
                     }
                     return@addSnapshotListener
                 }
@@ -6549,6 +6818,8 @@ class MainActivity : ComponentActivity() {
         listenTrips(trips, "parent")
         body.addView(space(16))
         body.addView(button("LIVE VEHICLE MAP • MY CHILDREN").apply { setOnClickListener { renderParentLiveGroupPicker() } }, LinearLayout.LayoutParams(-1, dp(46)))
+        body.addView(space(8))
+        body.addView(dutyOutlineButton("CALL Z-CAB ADMIN SUPPORT") { dialPhone("9940071351") }, LinearLayout.LayoutParams(-1, dp(44)))
         body.addView(space(8))
         val groups = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(groups)

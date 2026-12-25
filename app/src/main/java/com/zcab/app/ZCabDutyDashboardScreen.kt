@@ -103,7 +103,17 @@ data class ZCabParentDutyItem(
     val driverName: String,
     val driverPhone: String,
     val pickupStatus: String,
-    val dropStatus: String
+    val dropStatus: String,
+    val pickupTime: String = "",
+    val dropTime: String = "",
+    val pickupAddress: String = "",
+    val dropAddress: String = "",
+    val pickupUpdatedAtMillis: Long = 0L,
+    val dropUpdatedAtMillis: Long = 0L,
+    val tripStartedAtMillis: Long = 0L,
+    val delayMinutes: Long = 0L,
+    val delayReason: String = "",
+    val vehicleNumber: String = ""
 )
 
 data class ZCabParentTripUpdate(
@@ -149,6 +159,7 @@ fun ZCabDutyDashboardScreen(
     onWhatsAppAdmin: () -> Unit,
     onOpenAbout: () -> Unit,
     onStartGroupTrip: (String, String) -> Unit,
+    onStopGroupTrip: (String) -> Unit,
     onOpenGroupStudents: (String, String) -> Unit,
     onAssignGroupDriver: (String, String) -> Unit,
     onReachedSchool: (String) -> Unit,
@@ -303,14 +314,6 @@ fun ZCabDutyDashboardScreen(
                     }
                 }
             }
-        }
-
-        if (isAdmin && selectedWorkspace != "DRIVER") {
-            OutlinedButton(
-                onClick = { selectedWorkspace = "DRIVER"; selectedBottomNav = "HOME" },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = if (isNightMode) Color(0xFF8CF0C5) else Color(0xFF087F5B))
-            ) { Text("← Back to Driver", fontWeight = FontWeight.Black) }
         }
 
         if (confirmSignOut) {
@@ -469,11 +472,13 @@ fun ZCabDutyDashboardScreen(
                                 color = if (isNightMode) ZCabDarkMuted else ZCabLightMuted, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
-                                    onClick = { onStartGroupTrip(group.key, group.title) },
-                                    enabled = !group.tripActive,
+                                    onClick = {
+                                        if (group.tripActive) onStopGroupTrip(group.key)
+                                        else onStartGroupTrip(group.key, group.title)
+                                    },
                                     modifier = Modifier.weight(1f),
                                     colors = dashboardOutlinedButtonColors(isNightMode)
-                                ) { Text(if (group.tripActive) "TRIP RUNNING" else "START TRIP", fontSize = 10.sp) }
+                                ) { Text(if (group.tripActive) "STOP TRIP" else "START TRIP", fontSize = 10.sp) }
                                 OutlinedButton(onClick = { onOpenGroupStudents(group.key, group.title) },
                                     colors = dashboardOutlinedButtonColors(isNightMode),
                                     modifier = Modifier.weight(1f)) { Text("STUDENTS", fontSize = 10.sp) }
@@ -519,8 +524,22 @@ fun ZCabDutyDashboardScreen(
                         InfoCard(
                             "${selectedDuty.studentName} • ${selectedDuty.groupTitle}",
                             "Driver: ${selectedDuty.driverName.ifBlank { "Not assigned" }} • " +
-                                (selectedDuty.shiftName.ifBlank { "Duty group" })
+                                (selectedDuty.shiftName.ifBlank { "Duty group" }) +
+                                "\nVehicle: " + selectedDuty.vehicleNumber.ifBlank { "Not listed" }
                         )
+                        InfoCard(
+                            "MORNING SLOT • HOME → SCHOOL",
+                            "Pickup ${selectedDuty.pickupTime.ifBlank { "Not set" }} • " +
+                                selectedDuty.pickupAddress.ifBlank { "Home pickup" }
+                        )
+                        InfoCard(
+                            "AFTERNOON / EVENING • SCHOOL → HOME",
+                            "Drop ${selectedDuty.dropTime.ifBlank { "Not set" }} • " +
+                                selectedDuty.dropAddress.ifBlank { "Home drop" }
+                        )
+                        if (selectedDuty.delayMinutes > 0L) {
+                            InfoCard("+${selectedDuty.delayMinutes} min • ${selectedDuty.delayReason.ifBlank { "Traffic" }}", "Driver delay update")
+                        }
                         val step = when {
                             selectedDuty.dropStatus.equals("Arrived", true) ||
                                 selectedDuty.dropStatus.equals("Dropped off", true) -> 3
@@ -563,6 +582,16 @@ fun ZCabDutyDashboardScreen(
                                 InfoCard(update.message, "${update.actor} • ${update.time}")
                             }
                         }
+                        val startedAt = selectedDuty.tripStartedAtMillis.takeIf { it > 0L }?.let {
+                            java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(it))
+                        } ?: "Not recorded"
+                        val pickupAt = selectedDuty.pickupUpdatedAtMillis.takeIf { it > 0L }?.let {
+                            java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(it))
+                        } ?: "Not recorded"
+                        val dropAt = selectedDuty.dropUpdatedAtMillis.takeIf { it > 0L }?.let {
+                            java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(it))
+                        } ?: "Not recorded"
+                        InfoCard("TODAY'S TRIP LOG", "Trip started $startedAt • Pickup $pickupAt • Drop $dropAt")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton(
                                 "CALL DRIVER",
@@ -696,12 +725,17 @@ fun ZCabDutyDashboardScreen(
                         ) else if (selectedGroup.tripActive) "TRIP RUNNING" else "Trip not started",
                         selectedGroup.title
                     )
-                    ActionButton(
-                        if (selectedGroup.tripActive) "TRIP RUNNING" else "START TRIP",
-                        { onStartGroupTrip(selectedGroup.key, selectedGroup.title) },
-                        Modifier.fillMaxWidth(),
-                        enabled = !selectedGroup.tripActive
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionButton(
+                            if (selectedGroup.tripActive) "TRIP RUNNING" else "START TRIP",
+                            { onStartGroupTrip(selectedGroup.key, selectedGroup.title) },
+                            Modifier.weight(1f),
+                            enabled = !selectedGroup.tripActive
+                        )
+                        if (selectedGroup.tripActive) {
+                            ActionButton("STOP TRIP", { onStopGroupTrip(selectedGroup.key) }, Modifier.weight(1f))
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionButton("REACHED SCHOOL", { onReachedSchool(selectedGroup.key) }, Modifier.weight(1f))
                         ActionButton("REACHED HOME", { onReachedHome(selectedGroup.key) }, Modifier.weight(1f))
