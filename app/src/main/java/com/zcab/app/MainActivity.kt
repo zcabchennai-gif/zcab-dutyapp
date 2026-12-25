@@ -561,9 +561,15 @@ class MainActivity : ComponentActivity() {
             val group = transaction.get(ref)
             val uid = auth.currentUser?.uid.orEmpty()
             val tripDriverUid = group.getString("driverUid").orEmpty().ifBlank { uid }
-            val assignedGroups = transaction.get(
-                db.collection("dutyGroupControls").whereEqualTo("driverUid", tripDriverUid)
-            ).documents
+            val knownGroupKeys = listOf(
+                "anjuman_school_morning", "anjuman_school_afternoon",
+                "siet_college_morning", "siet_college_afternoon",
+                "ahi_academy_morning", "ahi_academy_afternoon",
+                "al_hira_model_school_morning", "al_hira_model_school_afternoon"
+            )
+            val assignedGroups = knownGroupKeys.filter { it != groupKey }.map { key ->
+                transaction.get(db.collection("dutyGroupControls").document(key))
+            }
             val conflict = assignedGroups.any { other ->
                 val endsAt = other.getTimestamp("liveShareEndsAt")?.toDate()?.time
                 other.id != groupKey && other.getString("driverUid") == tripDriverUid &&
