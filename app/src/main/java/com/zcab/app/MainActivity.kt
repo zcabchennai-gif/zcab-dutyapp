@@ -1335,18 +1335,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showDriverDutyAssignedNotification(groupTitle: String) {
-        val channelId = "zcab_driver_group_assigned_v2"
+        ZCabNotificationChannels.ensure(this)
+        val channelId = ZCabNotificationChannels.ID
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(channelId, "Driver group assignments", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Loud alerts when Admin assigns a school duty group."
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0, 700, 250, 700, 250, 1000)
-                    setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, null)
-                }
-            )
-        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), APP_PERMISSION_REQUEST)
@@ -1359,7 +1350,6 @@ class MainActivity : ComponentActivity() {
             .setContentText(groupTitle)
             .setStyle(NotificationCompat.BigTextStyle().bigText("$groupTitle has been assigned to you. Open My Assigned Duties to view every student, pickup and drop detail."))
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .build()
         try {
@@ -6569,17 +6559,9 @@ class MainActivity : ComponentActivity() {
             }
     }
     private fun showChildStatusNotification(childName: String, status: String) {
-        val channelId = "zcab_child_trip_updates_v2"
+        ZCabNotificationChannels.ensure(this)
+        val channelId = ZCabNotificationChannels.ID
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(
-                channelId, "Child trip updates", NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Pickup, trip start, and arrival updates from Z-CAB drivers."
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0L, 250L, 150L, 250L)
-            })
-        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), APP_PERMISSION_REQUEST)
@@ -6610,7 +6592,6 @@ class MainActivity : ComponentActivity() {
             .setColorized(true)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .build()
         try { manager.notify((childName + status).hashCode(), notification) }
         catch (_: SecurityException) { toast("Allow notifications in Android Settings to receive trip alerts.") }

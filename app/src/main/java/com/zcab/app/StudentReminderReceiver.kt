@@ -13,7 +13,6 @@ import java.util.Calendar
 
 object StudentReminderScheduler {
     private const val ACTION_REMIND = "com.zcab.app.action.STUDENT_DUTY_REMINDER"
-    private const val CHANNEL_ID = "zcab_student_duty_reminders"
 
     fun schedule(context: Context, groupKey: String, studentId: String, studentName: String, time: String) {
         val parts = time.split(":")
@@ -63,16 +62,8 @@ class StudentReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val studentName = intent.getStringExtra("studentName") ?: "Student"
         val groupKey = intent.getStringExtra("groupKey") ?: "duty"
-        val channelId = "zcab_student_duty_reminders"
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                android.app.NotificationChannel(
-                    channelId, "Student duty reminders",
-                    android.app.NotificationManager.IMPORTANCE_HIGH
-                ).apply { description = "Pickup and drop reminders for assigned students" }
-            )
-        }
+        ZCabNotificationChannels.ensure(context)
+        val channelId = ZCabNotificationChannels.ID
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Z-CAB • Student reminder")
