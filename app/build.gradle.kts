@@ -25,8 +25,8 @@ android {
         applicationId = "com.zcab.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 102
-        versionName = "9.9.3"
+        versionCode = 133
+        versionName = "12.13-complete-service-ui"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
